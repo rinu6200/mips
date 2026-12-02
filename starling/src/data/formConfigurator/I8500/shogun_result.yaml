@@ -1,0 +1,133 @@
+# #############################################################################
+#
+# This work (c) MIPS, a GlobalFoundries Company ("MIPS 
+# Tech") and its applicable affiliates.  All rights reserved.  Rights
+# reserved under the copyright laws of the United States of America
+# and other applicable countries.
+#
+# MIPS TECH PROPRIETARY / RESTRICTED CONFIDENTIAL - HEIGHTENED 
+# STANDARD OF CARE AND HEIGHTENED USE AND ACCESS RESTRICTIONS 
+# REQUIRED AS PER CONTRACT
+#
+# This code is confidential and proprietary to MIPS Tech and its 
+# applicable affiliates and may be disclosed only as permitted in 
+# writing by MIPS Tech.  Any copying, reproducing, modifying, use or 
+# disclosure of this code (in whole or in part) that is not expressly
+# permitted in writing by MIPS Tech is strictly prohibited.  At a 
+# minimum, this code is protected under trade secret, unfair 
+# competition and copyright laws of the United States and other 
+# countries.  Violations thereof may result in criminal penalties and 
+# fines.
+#
+# MIPS Tech reserves the right to change the code to improve 
+# function, design or otherwise.  MIPS Tech does not assume any 
+# liability arising out of the application or use of this code, or of 
+# any error or omission in such code.  Any warranties, whether 
+# express, statutory, implied or otherwise, including but not limited 
+# to the implied warranties of merchantability or fitness for a 
+# particular purpose, are excluded.  Except as expressly provided in 
+# any written license agreement from MIPS Tech, the furnishing of 
+# this code does not give recipient any license to any intellectual 
+# property rights, including any patent rights, that cover this code.
+#
+# The code shall not be exported or transferred for the purpose of 
+# reexporting in violation of any U.S. or non-U.S. regulation, 
+# treaty, Executive Order, law, statute, amendment or supplement 
+# thereto.
+#
+# This code may only be disclosed to the United States or other 
+# government (any, a "Government"), or to Government users, with 
+# prior written consent from MIPS Tech.  This code constitutes one or 
+# more of the following: commercial computer software, commercial 
+# computer software documentation or other commercial items.  If the 
+# user of this code, or any related documentation of any kind, 
+# including related technical data or manuals, is an agency, 
+# department, or other entity of the Government, the use, 
+# duplication, reproduction, release, modification, disclosure, or 
+# transfer of this code, or any related documentation of any kind, is
+# restricted in accordance with Federal Acquisition Regulation 12.212
+# for U.S. civilian agencies and Defense Federal Acquisition 
+# Regulation Supplement 227.7202 for U.S. military agencies.  
+# The use of this code by the Government is further restricted in
+# accordance with the terms of the license agreement(s) and/or 
+# applicable contract terms and conditions covering this code from 
+# MIPS Tech.
+#
+# #############################################################################
+#
+#
+# Delivery Information for customer, project, and identifiers.  
+DeliveryConfiguration:
+  Customer: "Microsoft" # Must have Customer name to enforce entitlements.
+  Project: "C4" #Customer will define their project.  Need to store poject names for custoemr to select again.
+  IPBlock: "css" #What block is being created.  Do we create different Yaml for different blocks?
+  IP: "I8500" # Identify the IP.   Config tool will support product numbers.
+  ReleaseIPVersion: "" # Need to capture product versions where customers may have different versions of the same IP.   MIPS need to provide drop down for valid versions of the IP.
+  ConfigDescriptor: "4C_4T_2I_1ML2" # Customer enters this to distinguish configurations where there might be conflicting IP. 
+  CodeName: "Shogun" # May need code name of IP for the validation and packaging flows. Do we need CPUName? Not exposed to customer.
+  RequestDate: "11-1-2025"  # Capture when the request occurred.
+  JiraIdentifier: "https://wavecomp.atlassian.net/browse/REL-??"  #Need to have REL ticket to connect for updating.  Work with Josepph to figure out CLI Jira creation.
+  DeliveryPackageName: "Microsoft.C4.css.I8500.4C_4T_2I_1ML2.tar.gz" #Proposing standard format of release package name <Customer>.<Project>.<IPBlock>.<IP>.<ConfigDescriptor>.tar.gz  Maybe add date as well.
+  DeliveryRevisionTag: "" # Is this a Github or Perforce tag?  Need to capture the tag reproduce the deliverable.  Updated by packaging process and included in delivery.  Metadata for the portal.
+
+# Begin the IP configuration here.   Need to consider the flow of the configuration options.  Customer to configure from top down.
+# Also need to understand how we enforce dependency checking or limiting the selections to 
+# necessary and supported options.  Consider adding comment before each option to explain the selection.
+I8500Configuration: # Shogun
+  CMOptions:
+    num_clusters: "2"  # Number of clusters in the mips_soc. Default to 2.  Do not show in Config tool.
+    num_cores: "4"
+    num_iocus: "2"
+    ace: "Yes" 
+    mem_width: "256"  # ACE/AXI Bus Width
+    c_mem_ext_clk_en: "No" #Not shown in config tool.
+    #CoreCMRatio: "1:1"  Not a value currently.  May need to support this in future.
+    regtc_impl: "Yes" 
+    num_aux: "1"
+    aux0_data_width: "64"
+    aux1_data_width: "" #Only 1 Aux Port.  N/A for this config?
+    aux2_data_width: "" #Only 1 Aux Port.  N/A for this config?
+    aux3_data_width: "" #Only 1 Aux Port.  N/A for this config?
+    num_relay_stages_cm_mcp_core: "2"  # Do not show in config tool.
+    num_pipes: "1" # Do not show in config tool.
+    ugcr: "No"
+    disable_dvm: "No" # Default value.  Do not show in config tool.
+  L2CacheOptions:
+    l2_cache_size: "1024"  # in kB
+    l2_pref: "Yes" # Always enabled.   Do not show in config tool.
+    l2_mem_sdb_override: "16" #Do not show overrides in config tool.
+    l2_pfu_sdb_override: "8" #Do not show overrides in config tool.
+    l2_num_intv_override: ""  #ACE is 0, no snoops, so should be N/A.  Do not show overrides in config tool.
+    l2_missq_override: "64" #Do not show overrides in command tool.
+  CoreOptions:
+    l1_icache_size: "64"  # in kB
+    l1_dcache_size: "80"  # in kB.  80 is only supported for MSFT with L1BC.
+    dspram_size: "64" # in kB.
+    ispram_size: "" # in kB.  No value.  Remove ISPRAM.   Do we need an indicator to remove blank values?
+    num_harts: "4" #Command line has num_vpus? What is the right feature name?
+    vtlb_size: "32" #in kB.  Changed feature name from vtlb_per_hart.  Do Nto show in config tool.
+    fpu_present: "Yes" # Default Value.  Do not show in config tool.
+    l1bc: "Yes"  #Microsoft Only. Do not show in config tool.
+  IOCUOptions:
+    iocu_size: "large"  #Do we need to specify the IOCU values below based on the seleceted size?
+    iocu_num_reads: "8" #Overrides the size pre-selects.  Do not show in config tool.
+    #iocu_num_reads: 16" #Value set by iocu_size.  Overridden in this config. 
+    iocu_num_writes: "12" #value set by iocu_size.  Do not show in config tool
+    iocu_sdb_ids: "16" #value set by iocu_size.  Do not show in config tool.
+    iocu_user_width: "8"
+  ProtectionOptions:
+    ecc: "Yes" # Always Present.  Do not show in config tool.
+    axi_addr_parity: "No"
+    axi_data_parity: "No"
+  InterruptOptions:
+    num_irqs: "8"
+  TraceOptions:
+    n-trace: "Yes" #Spreadsheet value.  Why not in the command line?
+    tru_mem: "6" #Command line is "tru_mem".  What is the feature_name?
+    tru_ext_bus_type: "tc"  # MIPS trace for now?
+    tru_PIB_size: "" #Dependent on tru_ext_bus_type = PIB.
+
+# Capture relevant tooling and environmental information here.   In addition to the EDA tool chain, are there
+# other useful informaiton we need the customer to provide?
+FrontEndEDATool: "Synopsys"  # What tool is used?  Cadence, Synopsys?
+

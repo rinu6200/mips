@@ -1,0 +1,23 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - npm cache clean --force
+        - npm ci
+    build:
+      commands:
+        - npm run build
+    postBuild:
+      commands:
+        # Copy static assets to standalone server directory
+        - cp -r .next/static .next/standalone/.next/static
+        - mkdir -p .next/standalone/public
+        - cp -r public/* .next/standalone/public/ 2>/dev/null || true
+  artifacts:
+    baseDirectory: .next
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - .next/cache/**/*

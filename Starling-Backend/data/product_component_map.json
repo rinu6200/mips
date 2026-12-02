@@ -1,0 +1,4718 @@
+[
+  {
+    "product_id": "3270-0",
+    "product_name": "DW AC aacPlusv2 Encoder",
+    "product_description": "aacPlusv2 Encoder software optimized for AS2xx processor cores",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "6"
+    ]
+  },
+  {
+    "product_id": "4794-0",
+    "product_name": "DWC ARC 770D Core",
+    "product_description": "ARC 770D 32-bit microprocessor for Host applications has special features that accelerate Linux and Android performance includes all ARC 750 features Cache, MMU, DSP, FPU, CCM, multipliers, custom instructions interfaces: BVCI, AHB, AXI",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "15",
+      "16",
+      "24"
+    ]
+  },
+  {
+    "product_id": "7339-0",
+    "product_name": "DWC ARC Audio DualCore Add-On",
+    "product_description": "ARC Audio Dual-Core processor capabilities for a single-core ARC AS221SFX Audio processors (8045-0) or a single-core based SoundWave Audio Subsystem (9542-0).",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "13"
+    ]
+  },
+  {
+    "product_id": "7451-0",
+    "product_name": "DWC Sensor IP Subsystem w/ EM4",
+    "product_description": "The Smart Sensor <(>&<)> Control IP Subsystem w/ EM4 is an integrated, hardware and software IP solution for a range of sensor and embedded control applications. It consists of a ARC® EM4, tightly coupled peripherals, hardware accelerators, a software library of DSP functions and I/O drivers.",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "79"
+    ]
+  },
+  {
+    "product_id": "7849-0",
+    "product_name": "DWC ARC HS36 Core",
+    "product_description": "The ARC HS36 is a high performance CPU Core targeted at high end embedded applications like Storage SSDs. The HS36 features close coupled memories, caches and has optional RTT, FPU and MPU.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "7850-0",
+    "product_name": "DWC ARC HS34 Core",
+    "product_description": "The ARC HS34 is a high performance CPU Core targeted at high end embedded applications like Storage SSDs. The HS34 features close coupled memories and has optional RTT, FPU and MPU.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "8022-0",
+    "product_name": "DWC ARC 601 Core",
+    "product_description": "[CORE-ARC601] ARC 601 32-bit microprocessor 5-stage pipeline the smallest ARC processor - 24-bit program counter, 8 interrupts close coupled memory, optional multiplier, and support for custom instructions supported bus interfaces: BVCI, AHB, AXI",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "13",
+      "16",
+      "24"
+    ]
+  },
+  {
+    "product_id": "8023-0",
+    "product_name": "DWC ARC 605 Core",
+    "product_description": "[CORE-ARC605] ARC 605 32-bit microprocessor 5-stage pipeline low power, small size - larger than ARC 601 but has 32-bit program counter, 32 interrupts close coupled memory, optional multipliers and custom instructions bus interfaces: BVCI, AHB, AXI",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "13",
+      "16",
+      "24"
+    ]
+  },
+  {
+    "product_id": "8024-0",
+    "product_name": "DWC ARC 610D Core",
+    "product_description": "[CORE-ARC610D] ARC 610D 32-bit 5-stage microprocessor for embedded - with options: ARC XY advanced DSP and floating point includes all ARC 605 features close coupled memory, optional multipliers and custom instructions interfaces: BVCI, AHB, AXI",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "13",
+      "16",
+      "24"
+    ]
+  },
+  {
+    "product_id": "8025-0",
+    "product_name": "DWC ARC 625D Core",
+    "product_description": "[CORE-ARC625D] ARC 625D 32b 5-stage processor - midrange embedded - with instruction & data cache & optional Memory Protection Unit - includes all ARC 610 features DSP, FPU, CCM, optional multipliers and custom instructions interfaces: BVCI, AHB, AXI",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "13",
+      "16",
+      "24"
+    ]
+  },
+  {
+    "product_id": "8026-0",
+    "product_name": "DWC ARC 710D Core",
+    "product_description": "[CORE-ARC710D ] ARC 710D 32b microprocessor 7-stage pipeline high-performance embedded - with optional ARC XY advanced DSP and floating point supports close coupled memory, optional multipliers & custom instructions interfaces: BVCI, AHB, AXI",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "15",
+      "16",
+      "24"
+    ]
+  },
+  {
+    "product_id": "8027-0",
+    "product_name": "DWC ARC 725D Core",
+    "product_description": "[CORE-ARC725D] ARC 725D 32-bit 7-stage processor high-performance general purpose - with instruction & data cache - includes all ARC 710 features DSP, FPU, CCM, optional multipliers and custom instructions bus interfaces: BVCI, AHB, AXI",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "15",
+      "16",
+      "24"
+    ]
+  },
+  {
+    "product_id": "8028-0",
+    "product_name": "DWC ARC 750D Core",
+    "product_description": "[CORE-ARC750D] ARC 750D 32b 7-stage processor Host applications runs Linux & other high-end operating systems memory management unit - includes ARC 725 features Cache, DSP, FPU, CCM, multipliers, custom instructions interfaces: BVCI, AHB, AXI",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "15",
+      "16",
+      "24"
+    ]
+  },
+  {
+    "product_id": "8032-0",
+    "product_name": "DWC ARC FPX Option for ARC Cores",
+    "product_description": "Optional Floating Point Unit (FPU) for ARC EM4, EM6, 610D, 625D, 710D, 725D, 750D, <(>&<)> 770D microprocessors. Supports single precision, double precision, or both. 1/10 the size of comparable floating point coprocessors. Separately licensed for processor cores.",
+    "product_line": "ARC-Classic",
+    "product_family": "ARC",
+    "components": [
+      "11"
+    ]
+  },
+  {
+    "product_id": "8034-0",
+    "product_name": "DWC ARC SmaRT Option for ARC Cores",
+    "product_description": "[CORE-SMART] Optional Real-time Trace debug for ARC 600 and 700 family microprocessors easier debugging of programs written for ARC processors - separately licensed for processor cores",
+    "product_line": "ARC-Classic",
+    "product_family": "ARC",
+    "components": [
+      "12"
+    ]
+  },
+  {
+    "product_id": "8039-0",
+    "product_name": "DWC ARC MM MQX-RTOS",
+    "product_description": "[MQX-MMRTOS-BIN] MM MQX-RTOS BIN Multimedia version of MQX real-time operating system (RTOS) that includes support for Energy PRO Power Management and MFS file system - binary version that customers can sublicense to their customer",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "61"
+    ]
+  },
+  {
+    "product_id": "8042-0",
+    "product_name": "DWC ARC MQX RTOS BIN",
+    "product_description": "Fast and small footprint real-time operating system (RTOS) for DesignWare ARC processors supporting all cores and configuration options. This BIN version entitles customers to open up the MQX API and sublicense MQX to their customers.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "62"
+    ]
+  },
+  {
+    "product_id": "8043-0",
+    "product_name": "DWC ARC MQX RTOS CSL",
+    "product_description": "Fast and small footprint real-time operating system (RTOS) for DesignWare ARC processors supporting all cores and configuration options. This CSL version does not allow customers to open up the MQX API to their customers.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "62"
+    ]
+  },
+  {
+    "product_id": "8045-0",
+    "product_name": "DWC ARC Sound 211 SFX",
+    "product_description": "[SUB-AS211SFX] ARC Sound 211 SFX - 5-stage pipeline with Dual Multiplier/Accumulator (MAC) and DSP optimized for audio applications includes Power Management CORE-EP",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "13",
+      "16",
+      "24"
+    ]
+  },
+  {
+    "product_id": "8046-0",
+    "product_name": "DWC ARC Sound 221 BD",
+    "product_description": "[SUB-AS221BD] ARC Sound 221 BD for Blu-ray HD audio Dual-Cores with 5-stage pipelines - Dual MAC and DSP optimized for Blu-ray and High Definition audio applications includes Power Management CORE-EP",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "13",
+      "16",
+      "24"
+    ]
+  },
+  {
+    "product_id": "8047-0",
+    "product_name": "DWC ARC Video 401V",
+    "product_description": "[SUB-AV401V] ARC 401V basic standard definition video subsystem ARC 750 host processor with 128-bit SIMD accelerator and entropy decoder hardware - supports D1 decode",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "10"
+    ]
+  },
+  {
+    "product_id": "8048-0",
+    "product_name": "DWC ARC Video 404V",
+    "product_description": "[SUB-AV404V] ARC 404V standard definition video subsystem ARC 750 host processor with 128-bit SIMD accelerator, entropy decoder and entropy encoder hardware supports D1 decode and CIF encode",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "10"
+    ]
+  },
+  {
+    "product_id": "8049-0",
+    "product_name": "DWC ARC Video 407V",
+    "product_description": "[SUB-AV407V] ARC 407V standard definition video subsystem ARC 750 host processor with 128-bit SIMD accelerator, entropy decoder, entropy encoder and motion estimation hardware supports D1 decode and D1 encode",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "10"
+    ]
+  },
+  {
+    "product_id": "8050-0",
+    "product_name": "DWC ARC Video 417V",
+    "product_description": "[SUB-AV417V] ARC 417V high-performance standard definition video subsystem ARC 750 host processor with Dual 128-bit SIMD accelerators, entropy decoder, entropy encoder and motion estimation hardware supports D1 decode and D1 encode",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "10"
+    ]
+  },
+  {
+    "product_id": "8110-0",
+    "product_name": "DW ARC MetaWare Compiler",
+    "product_description": "MetaWare Compiler - the premium C/C++ compiler available for ARC processors offering smallest footprint and highest performance. Includes linker and assembler as well as runtime libraries in source code format. Comes with Eclipse based IDE.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "63"
+    ]
+  },
+  {
+    "product_id": "8111-0",
+    "product_name": "DW ARC MetaWare Debugger",
+    "product_description": "MetaWare Debugger - the premium debugger and profiler available for ARC processors supporting all configuration options. Includes Instruction Set Simulator and debugger GUI.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "63",
+      "73"
+    ]
+  },
+  {
+    "product_id": "8112-0",
+    "product_name": "DW ARC MetaWare Devel Toolkit",
+    "product_description": "MetaWare Development Toolkit - complete package that combines the ARC MetaWare Compiler and ARC MetaWare Debugger.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "63",
+      "73"
+    ]
+  },
+  {
+    "product_id": "8765-0",
+    "product_name": "DW AC DTS M6 Decoder",
+    "product_description": "ARC Audio DTS M6 Decoder optimized for AS2xx processor cores",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "34"
+    ]
+  },
+  {
+    "product_id": "9169-0",
+    "product_name": "DWC ARC EM4 Core",
+    "product_description": "ARC EM4 32-bit Processor core based on ARCv2 ISA. It features high performance efficiency, 240 interrupts, close coupled memory, optional multipliers, support for custom instructions, AHB, AHB-Lite or BVCI bus interfaces and multi-core JTAG debug",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "24",
+      "37"
+    ]
+  },
+  {
+    "product_id": "9170-0",
+    "product_name": "DWC ARC EM6 Core",
+    "product_description": "ARC EM4 32-bit Processor core based on ARCv2 ISA. It features high performance efficiency, 240 interrupts, close coupled memory and caches, optional multipliers, support for custom instructions, AHB, AHB-Lite or BVCI bus interfaces and multi-core JTAG debug",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "24",
+      "37"
+    ]
+  },
+  {
+    "product_id": "9216-0",
+    "product_name": "DW ARC nSIM Turbo",
+    "product_description": "Fast instruction set simulator for the ARC EM, ARC600, ARC700 and AS200 families. Offers JIT performance. Includes OSCI TLM wrapper as well as TLM Integration Library for Virtualizer/VDK.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "73"
+    ]
+  },
+  {
+    "product_id": "9217-0",
+    "product_name": "DW ARC nSIM Pro",
+    "product_description": "Fast Instruction Set Simulator for all ARC Processor families. Offers JIT performance as well as Near Cycle Accurate (NCAM) profiling support on selected cores. Includes OSCI TLM wrapper as well as TLM Integration Library for Virtualizer/VDK. Includes ARC HS VDK.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "73"
+    ]
+  },
+  {
+    "product_id": "9328-0",
+    "product_name": "DW AC SRS WOW HD",
+    "product_description": "SRS WOW HD audio software for ARC AS2xx audio processors",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "81",
+      "83"
+    ]
+  },
+  {
+    "product_id": "9329-0",
+    "product_name": "DW AC DolbyDigital 5.1 Decoder",
+    "product_description": "Dolby Digital 5.1 Decoder software for ARC AS2xx audio processors",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "22"
+    ]
+  },
+  {
+    "product_id": "9366-0",
+    "product_name": "DW AC AMR-WB+ Decoder",
+    "product_description": "AMR WB+ Decoder # optimized for AS2xx family core - Adaptive Multi-Rate Wideband (AMR WB+) speech codec extends GSM AMR WB to support stereo signals and higher sampling frequencies for mobile telecommunication, VoIP networks, and DVB",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "9"
+    ]
+  },
+  {
+    "product_id": "9367-0",
+    "product_name": "DW AC Dolby Virtual Speaker",
+    "product_description": "Dolby Virtual Speaker # optimized for the AS211 and AS221 cores # Dolby® Virtual Speaker transforms multi-channel audio into a virtual surround experience over just two speakers.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "31"
+    ]
+  },
+  {
+    "product_id": "9370-0",
+    "product_name": "DW AC DD 5.1 Creator",
+    "product_description": "Dolby Digital 5.1 Creator # optimized for AS211 and AS221BD cores # audio encoder used with camcorders and digital cameras for Dolby Digital 5.1 surround",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "21"
+    ]
+  },
+  {
+    "product_id": "9371-0",
+    "product_name": "DW AC DRA Decoder",
+    "product_description": "DRA Decoder # optimized for AS211 and AS221 # Dynamic Resolution Adaptation decoder codec for HD audio compression for the Chinese market",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "33"
+    ]
+  },
+  {
+    "product_id": "9372-0",
+    "product_name": "DW AC Dolby TrueHD Decoder",
+    "product_description": "Dolby True HD Decoder # optimized for AS211 and AS221BD cores # audio decoder for Blu-ray Disc and HD DVD surround audio",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "30"
+    ]
+  },
+  {
+    "product_id": "9377-0",
+    "product_name": "DW AC MPEG4 AAC-LC Decoder",
+    "product_description": "MPEG4 AAC-LC Decoder # optimized for ARC EMxD and HS4XD cores - audio decoder used in Apple iPod and many audio playback devices such as personal media players, mobile handsets, picture frames, etc.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "3"
+    ]
+  },
+  {
+    "product_id": "9378-0",
+    "product_name": "DW AC aacPlus v2 Decoder",
+    "product_description": "aacPlus v2 Decoder # optimized for AS2xx family # audio codec also known as HE AAC, eAAC+ - used, with broadcast standards such as DVB-H, DVB-SH (ETSI TS 102 005), ISDB-Tb, DAB+ (ETSI TS 102 563), DMB and OpenCable",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "5"
+    ]
+  },
+  {
+    "product_id": "9379-0",
+    "product_name": "DW AC AMR-NB Codec",
+    "product_description": "AMR-NB Codec # optimized for AS2xx family - GSM Adaptive Multi-Rate Narrow Band (AMR or AMR NB) speech codec used in the GSM and UMTS mobile telephony systems - format is often used to record speech audio or ringtones also",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "7"
+    ]
+  },
+  {
+    "product_id": "9380-0",
+    "product_name": "DW AC AMR-WB Codec",
+    "product_description": "AMR-WB Codec # optimized for AS2xx family - GSM Adaptive Multi-Rate Wideband (AMR WB) speech codec is used in the UMTS & CDMA2000 and 3GPP mobile telephony systems - supports wideband speech with a 16kHz sampling for higher speech quality",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "8"
+    ]
+  },
+  {
+    "product_id": "9383-0",
+    "product_name": "DW AC FLAC Decoder",
+    "product_description": "FLAC Decoder # optimized for AS2xx family - FLAC stands for Free Lossless Audio Codec, an audio format similar to MP3, but lossless, meaning that audio is compressed in FLAC without any loss in quality.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "47"
+    ]
+  },
+  {
+    "product_id": "9384-0",
+    "product_name": "DW AC G.726 Codec",
+    "product_description": "G.726 Codec # optimized for AS2xx family - standardized codec that uses ADPCM compression used to record & transmit voice data -typical applications: audio record for camcorder, voice recorder for portable media players & VoIP applications",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "49"
+    ]
+  },
+  {
+    "product_id": "9385-0",
+    "product_name": "DW AC Bluetooth LC SBC Codec",
+    "product_description": "Bluetooth LC SBC codec # optimized for AS2xx family - targeted at Bluetooth applications & mandatory for applications that implement the Advanced Audio Distribution Profile (A2DP) used to stream music over Bluetooth to wireless headsets",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "19"
+    ]
+  },
+  {
+    "product_id": "9386-0",
+    "product_name": "DW AC Monkey's Audio Decoder",
+    "product_description": "Monkey's Audio Decoder # optimized for AS2xx family - comparable to FLAC, it's a lossless codec so the compressed files sound exactly the same as uncompressed files",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "58"
+    ]
+  },
+  {
+    "product_id": "9387-0",
+    "product_name": "DW AC MP3 Low Power Decoder",
+    "product_description": "MP3 Low Power Decoder # optimized for AS2xx family # low power MP3 decoder for music playback on portable media players, handsets, picture frames and set top boxes",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "60"
+    ]
+  },
+  {
+    "product_id": "9389-0",
+    "product_name": "DW AC MPEG4 AAC-LC Encoder",
+    "product_description": "MPEG4 AAC-LC Encoder WT - optimized for ARC EMxD and HS4xD  # supports slow complexity profile (with tools); for fast music or movie ripping on portable media players or media servers",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "4"
+    ]
+  },
+  {
+    "product_id": "9391-0",
+    "product_name": "DW AC Sample Rate Converter",
+    "product_description": "Sample Rate Converter # optimized for AS2xx family - for conversion of sound w/a specific input sample rate to sound w/a different output sample rate - used in audio processing chains where different audio streams need to be aligned & mixed",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "80"
+    ]
+  },
+  {
+    "product_id": "9392-0",
+    "product_name": "DW AC Vorbis Decoder",
+    "product_description": "ARC Vorbis Decoder # optimized for AS2xx family - Vorbis is an audio compression used to store and play digital music, such as MP3 or AAC - it is completely free, open and unpatented",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "88"
+    ]
+  },
+  {
+    "product_id": "9393-0",
+    "product_name": "DW AC WMA 9/10 Pro Decoder",
+    "product_description": "ARC WMA 9/10 Decoder # optimized for AS2xx family - Microsoft Windows Media Audio decoder used for music streaming for personal media players, music phones, media servers, picture frames, and set top boxes",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "96"
+    ]
+  },
+  {
+    "product_id": "9395-0",
+    "product_name": "DW AC DD Stereo Creator",
+    "product_description": "Dolby Digital Stereo Creator # optimized for AS2xx cores - audio encoder used with DVD playback, camcorders and digital cameras for Dolby Digital stereo",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "23"
+    ]
+  },
+  {
+    "product_id": "9396-0",
+    "product_name": "DW AC MP3 Encoder",
+    "product_description": "MPEG-1/2 Layer 3 (MP3) Encoder for AS2xx processors.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "59"
+    ]
+  },
+  {
+    "product_id": "9397-0",
+    "product_name": "DW AC WMA Decoder",
+    "product_description": "WMA Decoder # optimized for AS2xx, 625D, <(>&<)> 725D cores - Windows Media Audio decoder used for music streaming for personal media players, music phones, media servers, picture frames, and set top boxes",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "95"
+    ]
+  },
+  {
+    "product_id": "9407-0",
+    "product_name": "DW AC SRS TruVolume",
+    "product_description": "SRS TruVolume # optimized for AS2xx cores - audio post-processing SW that provides a consistent volume level by analyzing the original audio stream for Digital TV, Set Top Box, A/V receivers, home theater systems and car entertainment.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "82"
+    ]
+  },
+  {
+    "product_id": "9408-0",
+    "product_name": "DW AC SRS TruSurround HD",
+    "product_description": "SRS TruSurround HD4 optimized for AS2xx cores - audio post-processing SW used to reproduce a surround experience over two speakers or headphones. Accepts up to 6.1 input channels and renders a virtual surround sound for 2.0 - 3.1 speaker configurations t",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "81"
+    ]
+  },
+  {
+    "product_id": "9409-0",
+    "product_name": "DW AC Dolby ProLogicIIz",
+    "product_description": "Dolby ProLogicIIz optimized for AS2xx cores - delivers up to 9.1 surround sound out of stereo or 5.1 (Dolby Digital?«) sources. Dolby Pro Logic IIz adds a height component, expanding 5.1 or 7.1 to 9.1 output for Blu-ray Disc, Home Theater systems, Digita",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "29"
+    ]
+  },
+  {
+    "product_id": "9410-0",
+    "product_name": "DW AC Dolby ProLogicIIx",
+    "product_description": "Dolby ProLogicIIx # optimized for AS2xx cores - delivers up to 7.1 surround sound out of stereo or 5.1 (Dolby Digital®) sources for Blu-ray Disc#, Home Theater systems, Digital TV and Audio/Video receivers and portable media devices.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "28"
+    ]
+  },
+  {
+    "product_id": "9542-0",
+    "product_name": "DWC Audio Subsystem",
+    "product_description": "Audio Subsystem, including single core audio processor, AXI/AHB interface, digital interfaces (I2S, S/PDIF), interfaces to analog codecs (analog codecs are excluded!), Media Streaming Framework SW, Host Interface SW, excluding software codecs.",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "17"
+    ]
+  },
+  {
+    "product_id": "9543-0",
+    "product_name": "DWC Audio Subsystem DC",
+    "product_description": "Audio Subsystem, including dual core audio processor, AXI/AHB interface, digital interfaces (I2S, S/PDIF), interfaces to analog codecs (analog codecs are excluded!), Media Streaming Framework SW, Host Interface SW, excluding software codecs.",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "17"
+    ]
+  },
+  {
+    "product_id": "9839-0",
+    "product_name": "DWC ARC Secure Option - ARC600",
+    "product_description": "DWC ARC 600 secure pipeline enables the ARC 600 to execute encrypted code.",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "13",
+      "16"
+    ]
+  },
+  {
+    "product_id": "9971-0",
+    "product_name": "DW ARC xCAM Generate ARC600",
+    "product_description": "Cycle-Accurate Model generator for ARC600",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "97"
+    ]
+  },
+  {
+    "product_id": "9972-0",
+    "product_name": "DW ARC xCAM Generate ARC700",
+    "product_description": "Cycle-Accurate Model generator for ARC700",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "97"
+    ]
+  },
+  {
+    "product_id": "9973-0",
+    "product_name": "DW ARC xCAM Generate ARC EM",
+    "product_description": "Cycle-Accurate Model generator for ARC EM",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "97"
+    ]
+  },
+  {
+    "product_id": "9975-0",
+    "product_name": "DW ARC xCAM Model Runtime",
+    "product_description": "Cycle-Accurate Model Runtime",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "97"
+    ]
+  },
+  {
+    "product_id": "9980-0",
+    "product_name": "DW AC Dolby Volume",
+    "product_description": "Dolby Volume Audio Software for ARC Audio Processors",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "32"
+    ]
+  },
+  {
+    "product_id": "9982-0",
+    "product_name": "DWC ARC SEP Option - ARC EM",
+    "product_description": "ARC SEP (Safety Enhancement Package) Option is an add-on option to the existing ARC EM4 and EM6 processors, enabling customers to ease the automotive qualification process of ARC based SoCs.",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "38"
+    ]
+  },
+  {
+    "product_id": "A074-0",
+    "product_name": "DW AC Dolby MS11",
+    "product_description": "ARC Audio Dolby MS11 optimized for AS2xx processor cores.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "27"
+    ]
+  },
+  {
+    "product_id": "A270-0",
+    "product_name": "DW ARC xCAM Generate ARC HS",
+    "product_description": "Cycle-Accurate Model generator for ARC HS",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "97"
+    ]
+  },
+  {
+    "product_id": "A279-0",
+    "product_name": "DWC ARC HS34x2 CORE",
+    "product_description": "The ARC HS234 is a high performance Dual-Core CPU targeted at high end embedded applications. The HS234 features close coupled memories and has optional RTT, FPU and MPU.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "A280-0",
+    "product_name": "DWC ARC HS34x4 CORE",
+    "product_description": "The ARC HS434 is a high performance Quad-Core CPU targeted at high end embedded applications. The HS434 features close coupled memories and has optional RTT, FPU and MPU.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "A281-0",
+    "product_name": "DWC ARC HS36x2 CORE",
+    "product_description": "The ARC HS236 is a high performance Dual-Core CPU targeted at high end embedded applications. The HS236 features L1 cache and close coupled memories and has optional RTT, FPU and MPU.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "A282-0",
+    "product_name": "DWC ARC HS36x4 CORE",
+    "product_description": "The ARC HS436 is a high performance Quad-Core CPU targeted at high end embedded applications. The HS436 features L1 cache and close coupled memories and has optional RTT, FPU and MPU.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "A346-0",
+    "product_name": "DWC ARC RTT Option for ARCv2",
+    "product_description": "The ARC RTT option is a Real Time Trace IP option for the ARCv2 family of Processor cores. It provides full real-time debugging information and enables tracing of the core. Please check with Marketing for the RTT availability for the ARC EM Family.",
+    "product_line": "ARC-Classic",
+    "product_family": "ARC",
+    "components": [
+      "76"
+    ]
+  },
+  {
+    "product_id": "A412-0",
+    "product_name": "DW ARC MetaWare For Safety",
+    "product_description": "This product is a version of the MetaWare Development Toolkit that has been certified as ASIL-D ready.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "63",
+      "67",
+      "73"
+    ]
+  },
+  {
+    "product_id": "A413-0",
+    "product_name": "DW ARC MetaWare Comp Safety",
+    "product_description": "This product is a version of the MetaWare Compiler that has been certified as ASIL-D ready.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "63",
+      "67"
+    ]
+  },
+  {
+    "product_id": "A603-0",
+    "product_name": "DWC ARC HS38 CORE",
+    "product_description": "The ARC HS38 is a high performance 32-bit processor targeted at high end embedded applications running Linux or other high-end Operating Systems. The HS38 features MMU, L1 cache, close coupled memories and has optional RTT, and FPU.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "A604-0",
+    "product_name": "DWC ARC HS38x2 CORE",
+    "product_description": "The ARC HS238 is a high performance, dual-core 32-bit processor targeted at high end embedded applications running Linux or other high-end Operating Systems. The HS38 features MMU, coherent L1 cache, close coupled memories and has optional L2 cache, RTT, and FPU.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "A605-0",
+    "product_name": "DWC ARC HS38x4 CORE",
+    "product_description": "The ARC HS438 is a high performance, quad-core 32-bit processor targeted at high end embedded applications running Linux or other high-end Operating Systems. The HS38 features MMU, coherent L1 cache, close coupled memories and has optional L2 cache, RTT, and FPU.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "A611-0",
+    "product_name": "DWC Sensor/Cntrl IP Subsystem",
+    "product_description": "For customers that have previously licensed an ARC EM4 or EM6 processor, the DWC Smart Sensor <(>&<)> Control IP Subsystem provides additional APEX accelerators, integrated peripherals, S/W libraries and drivers for a complete solution for intelligent/combo sensors and embedded control applications.",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "79"
+    ]
+  },
+  {
+    "product_id": "A628-0",
+    "product_name": "DWC ARC EM5D Core",
+    "product_description": "ARC EM5D 32-bit DSP Enhanced Processor core based on the new ARCv2DSP ISA. It features Instruction and Data closely coupled memory.",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "24",
+      "37"
+    ]
+  },
+  {
+    "product_id": "A629-0",
+    "product_name": "DWC ARC EM7D Core",
+    "product_description": "ARC EM7D 32-bit DSP Enhanced Processor core based on the new ARCv2DSP ISA. It features Instruction and Data closely coupled memory and caches.",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "24",
+      "37"
+    ]
+  },
+  {
+    "product_id": "A630-0",
+    "product_name": "DWC ARC FPU Option for EM",
+    "product_description": "This is an IEEE754 compliant Single and/or Double precision Floating Point Unit for the ARC EM Family.",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "37"
+    ]
+  },
+  {
+    "product_id": "A631-0",
+    "product_name": "DWC ARConnect for EM Cores",
+    "product_description": "The Multi-Core IP helps customers create multi-core implementations of the ARC EM and ARC HS Family cores. They need a license to an ARC EM or HS family core to use this IP.",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "37"
+    ]
+  },
+  {
+    "product_id": "A701-0",
+    "product_name": "DWC ARC 605 LE Core",
+    "product_description": "Royalty Free - ARC 605 LE 32-bit microprocessor, targets cost sensitive, deeply embedded applications and is power and area efficient.",
+    "product_line": "ARC-Classic",
+    "product_family": "ARCv1",
+    "components": [
+      "14"
+    ]
+  },
+  {
+    "product_id": "A759-0",
+    "product_name": "DW AC Dolby DS1 Decoder",
+    "product_description": "Dolby DS1 Decoder optimized for AS211 and AS221 cores. Provides mobile devices with home theater sound quality reducing distortion and compensating for small speakers.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "26"
+    ]
+  },
+  {
+    "product_id": "A780-0",
+    "product_name": "DW AC Dolby DDPlus Decoder",
+    "product_description": "Dolby DD+ Decoder optimized for AS211 and AS221 cores. Provides audio devices with surround sound quality reducing distortion and compensating for small speakers.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "25"
+    ]
+  },
+  {
+    "product_id": "A805-0",
+    "product_name": "DWC ARC L2 Cache Option for HS",
+    "product_description": "Level 2 (L2) cache controller option for the ARC HS36x2, HS36x4, HS38x2 or HS38x4 multicore processors supporting up to 8 MB of L2 cache memory.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "50"
+    ]
+  },
+  {
+    "product_id": "A806-0",
+    "product_name": "DW AC DTS M8 Decoder",
+    "product_description": "ARC Audio DTS M8 Decoder optimized for the AS211 and AS221 audio processor cores. Supports all DTS formats up to 7.1 channels.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "35"
+    ]
+  },
+  {
+    "product_id": "B014-0",
+    "product_name": "DWC Data Fusion IP Subsystem",
+    "product_description": "For customers that have previously licensed an ARC EM5D, EM7D, EM9D or EM11D processor, the DWC Smart Data Fusion IP Subsystem provides additional APEX accelerators, integrated peripherals, S/W libraries and drivers for a complete always-on IoT solution.",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "20"
+    ]
+  },
+  {
+    "product_id": "B074-0",
+    "product_name": "DWC ARC uDMA Controller for EM",
+    "product_description": "The uDMA controller for EM is a programmable, small and low power memory access controller. It can be used with any ARC EM processor for easy data movement around the SoC to/from memories and peripherals.",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "37"
+    ]
+  },
+  {
+    "product_id": "B138-0",
+    "product_name": "DWC ARC EM9D Core",
+    "product_description": "ARC EM9D 32-bit DSP Enhanced Processor core based on the ARCv2DSP ISA. It features Instruction and Data closely coupled memory and XY Memory support.",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "37"
+    ]
+  },
+  {
+    "product_id": "B139-0",
+    "product_name": "DWC ARC EM11D Core",
+    "product_description": "ARC EM11D 32-bit DSP Enhanced Processor core based on the ARCv2DSP ISA. It features Instruction and Data closely coupled memory and caches and XY Memory support.",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "37"
+    ]
+  },
+  {
+    "product_id": "B140-0",
+    "product_name": "DWC EV52 Processor",
+    "product_description": "DesignWare EV52 Embedded Vision Processor with two ARC HS cores and a Convolutional Neural Network Object Detection Engine with up to eight processing elements that can accurately recognize objects and gestures in video frames and images",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "16",
+      "24",
+      "112"
+    ]
+  },
+  {
+    "product_id": "B141-0",
+    "product_name": "DWC EV54 Processor",
+    "product_description": "DesignWare EV54 Embedded Vision Processor with four ARC HS cores and a Convolutional Neural Network Object Detection Engine with up to eight processing elements that can accurately recognize objects and gestures in video frames and images.",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "16",
+      "24",
+      "112"
+    ]
+  },
+  {
+    "product_id": "B205-0",
+    "product_name": "DWC ARC uDMA Controller for HS",
+    "product_description": "The µDMA controller for HS3x is for SanDisk use only. Other customers should license C425-0 DWC ARC HS Cluster DMA Option.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16"
+    ]
+  },
+  {
+    "product_id": "B559-0",
+    "product_name": "DWC ARC FastMath Pack for HS",
+    "product_description": "The FastMath Pack is an optional math processing accelerator for the ARC HS family that offers high performance, a range of functionality and is easy to use.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "50"
+    ]
+  },
+  {
+    "product_id": "B742-0",
+    "product_name": "DWC ARC EM4LAL-S",
+    "product_description": "ARC EM4LAL (Limited Architectural License) is based on the EM4 core with additional security features and includes ARCv2 EM4 ISA Compliance Test Suite.",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "36"
+    ]
+  },
+  {
+    "product_id": "B754-0",
+    "product_name": "DWC ARC EM ESP Option",
+    "product_description": "Enhanced Security Package for ARC EM Processors option enables designers to create an isolated, tamper resistant secure environment that protects their systems and software IP theft and remote attacks",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "37"
+    ]
+  },
+  {
+    "product_id": "B869-0",
+    "product_name": "DWC EV61 Vision Processor",
+    "product_description": "Embedded Vision Processor with support for one ARC HS VDSP core and a Convolutional Neural Network Object Detection Engine that can accurately detect objects and gestures in video frames and images",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "16",
+      "113"
+    ]
+  },
+  {
+    "product_id": "B870-0",
+    "product_name": "DWC EV62 Vision Processor",
+    "product_description": "Embedded Vision Processor with support for up to two ARC HS VDSP cores and a Convolutional Neural Network Object Detection Engine that can accurately detect objects and gestures in video frames and images",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "16",
+      "113"
+    ]
+  },
+  {
+    "product_id": "B871-0",
+    "product_name": "DWC EV64 Vision Processor",
+    "product_description": "Embedded Vision Processor with support for up to four ARC HS VDSP cores and a Convolutional Neural Network Object Detection Engine that can accurately detect objects and gestures in video frames and images",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "16",
+      "113"
+    ]
+  },
+  {
+    "product_id": "C074-0",
+    "product_name": "DW ARC MetaWare EV Devel Tools",
+    "product_description": "Includes MetaWare C/C++/OpenCL C Compiler, Debugger, nSIM Simulator, EV VDK, OpenVX Runtime <(>&<)> Utils and OpenCV Libraries",
+    "product_line": "ARC-AI",
+    "product_family": "Tools And SW",
+    "components": [
+      "63",
+      "64"
+    ]
+  },
+  {
+    "product_id": "C075-0",
+    "product_name": "DW AC OPUS Codec",
+    "product_description": "Audio codec targeting interactive speech and music transmission over the Internet, as well as for storage and streaming applications.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "75"
+    ]
+  },
+  {
+    "product_id": "C173-0",
+    "product_name": "DWC EV CNN 880 MAC Option",
+    "product_description": "Convolution Neural Network (CNN) engine option for the EV6x vision processors with 880 MACs used in embedded vision applications for object recognition, classification and scene segmentation of video streams and images.",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "16",
+      "113"
+    ]
+  },
+  {
+    "product_id": "C208-0",
+    "product_name": "DWC ARC SEM110 Core",
+    "product_description": "DWC ARC SEM110 Security Processor enables designers to protect systems against software, hardware and side-channel attacks as well as separate secure and non-secure functions as part of a Trusted Execution Environment",
+    "product_line": "ARC-Classic",
+    "product_family": "SEM",
+    "components": [
+      "16",
+      "77"
+    ]
+  },
+  {
+    "product_id": "C209-0",
+    "product_name": "DWC ARC SEM120D Core SCC",
+    "product_description": "DWC ARC SEM120D Security Processor enables designers to protect systems against software, hardware and side-channel attacks as well as separate secure and non-secure functions including real time processing (DSP)",
+    "product_line": "ARC-Classic",
+    "product_family": "SEM",
+    "components": [
+      "16",
+      "77"
+    ]
+  },
+  {
+    "product_id": "C210-0",
+    "product_name": "DWC ARC SEM110LAL",
+    "product_description": "Limited architecture license for SEM110",
+    "product_line": "ARC-Classic",
+    "product_family": "SEM",
+    "components": [
+      "16"
+    ]
+  },
+  {
+    "product_id": "C238-0",
+    "product_name": "DWC ARC HS44 CORE",
+    "product_description": "The ARC HS44 is a high performance dual-issue 32-bit processor core targeted at high end embedded applications that require determinisic, real-time operation. The HS44 features close coupled memories, multiplier, hardware divide and support for custom instructions, and has separately licensed RTT and FPU options.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C239-0",
+    "product_name": "DWC ARC HS44x2 CORE",
+    "product_description": "The ARC HS44x2 is a dual-core, high performance dual-issue 32-bit processor core targeted at high end embedded applications that require determinisic, real-time operation. The HS44 features close coupled memories, multiplier, hardware divide and support for custom instructions, and has separately licensed RTT and FPU options.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C240-0",
+    "product_name": "DWC ARC HS44x4 CORE",
+    "product_description": "The ARC HS44x4 is a quad-core, high performance dual-issue 32-bit processor core targeted at high end embedded applications that require determinisic, real-time operation. The HS44 features close coupled memories, multiplier, hardware divide and support for custom instructions, and has separately licensed RTT and FPU options.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C241-0",
+    "product_name": "DWC ARC HS46 CORE",
+    "product_description": "The ARC HS46 is a high performance dual-issue 32-bit processor core targeted at high end embedded applications that require cache. The HS46 features close coupled memories, L1 Cache, multiplier, hardware divide and support for custom instructions, and has separately licensed MMU, L2 Cache, RTT and FPU options.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C242-0",
+    "product_name": "DWC ARC HS46x2 CORE",
+    "product_description": "The ARC HS46x2 is a dual-core, high performance dual-issue 32-bit processor core targeted at high end embedded applications that require cache. The HS46x4 features close coupled memories, L1 Cache, multiplier, hardware divide and support for custom instructions, and has separately licensed MMU, L2 Cache, RTT and FPU options.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C243-0",
+    "product_name": "DWC ARC HS46x4 CORE",
+    "product_description": "The ARC HS46x4 is a quad-core, high performance dual-issue 32-bit processor core targeted at high end embedded applications that require determinisic, real-time operation. The HS46x4 features close coupled memories, multiplier, hardware divide and support for custom instructions, and has separately licensed RTT and FPU options.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C244-0",
+    "product_name": "DWC ARC HS48 CORE",
+    "product_description": "The ARC HS48 is a high performance dual-issue 32-bit processor core targeted at high end embedded applications that require cache and MMU. The HS48 features close coupled memories, L1 Cache, L2 Cache, MMU, multiplier, hardware divide and support for custom instructions, and has separately licensed RTT and FPU options.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C245-0",
+    "product_name": "DWC ARC HS48x2 CORE",
+    "product_description": "The ARC HS48x2 is a dual-core, high performance dual-issue 32-bit processor core targeted at high end embedded applications that require cache and MMU. The HS48x2 features close coupled memories, L1 Cache, L2 Cache, MMU, multiplier, hardware divide and support for custom instructions, and has separately licensed RTT and FPU options.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C246-0",
+    "product_name": "DWC ARC HS48x4 CORE",
+    "product_description": "The ARC HS48x4 is a quad-core, high performance dual-issue 32-bit processor core targeted at high end embedded applications that require cache and MMU. The HS48x4 features close coupled memories, L1 Cache, L2 Cache, MMU, multiplier, hardware divide and support for custom instructions, and has separately licensed RTT and FPU options.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C247-0",
+    "product_name": "DWC ARC HS45D CORE",
+    "product_description": "The ARC HS45D is a high performance dual-issue 32-bit processor core targeted at high end embedded applications that require determinisic, real-time operation and DSP. The HS45D support the ARCv2DSP ISA and features close coupled memories, multiplier, hardware divide and support for custom instructions, and has separately licensed RTT and FPU options.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C248-0",
+    "product_name": "DWC ARC HS45Dx2 CORE",
+    "product_description": "The ARC HS45Dx2 is a dual-core, high performance dual-issue 32-bit processor core targeted at high end embedded applications that require determinisic, real-time operation and DSP. The HS45Dx2 support the ARCv2DSP ISA and features close coupled memories, multiplier, hardware divide and support for custom instructions, and has separately licensed RTT and FPU options.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C249-0",
+    "product_name": "DWC ARC HS45Dx4 CORE",
+    "product_description": "The ARC HS45Dx4 is a quad-core, high performance dual-issue 32-bit processor core targeted at high end embedded applications that require determinisic, real-time operation and DSP. The HS45Dx4 support the ARCv2DSP ISA and features close coupled memories, multiplier, hardware divide and support for custom instructions, and has separately licensed RTT and FPU options.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C250-0",
+    "product_name": "DWC ARC HS47D CORE",
+    "product_description": "The ARC HS47D is a high performance dual-issue 32-bit processor core targeted at high end embedded applications that require cache and DSP. The HS47D support the ARCv2DSP ISA and features close coupled memories, L1 Cache, multiplier, hardware divide and support for custom instructions, and has separately licensed MMU, L2 Cache, RTT and FPU options.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C251-0",
+    "product_name": "DWC ARC HS47Dx2 CORE",
+    "product_description": "The ARC HS47Dx2 is a dual-core, high performance dual-issue 32-bit processor core targeted at high end embedded applications that require cache and DSP. The HS47Dx2 support the ARCv2DSP ISA and features close coupled memories, L1 Cache, multiplier, hardware divide and support for custom instructions, and has separately licensed MMU, L2 Cache, RTT and FPU options.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C252-0",
+    "product_name": "DWC ARC HS47Dx4 CORE",
+    "product_description": "The ARC HS47Dx4 is a quad-core, high performance dual-issue 32-bit processor core targeted at high end embedded applications that require cache and DSP. The HS47Dx4 support the ARCv2DSP ISA and features close coupled memories, L1 Cache, multiplier, hardware divide and support for custom instructions, and has separately licensed MMU, L2 Cache, RTT and FPU options.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C254-0",
+    "product_name": "DWC ARC EM4SI",
+    "product_description": "Dual lockstep safety island based on the ARC EM4 processor running in lockstep with a safety monitor",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "37"
+    ]
+  },
+  {
+    "product_id": "C255-0",
+    "product_name": "DWC ARC EM5DSI",
+    "product_description": "Dual lockstep safety island based on the ARC EM5D processor for automotive safety applications",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "37"
+    ]
+  },
+  {
+    "product_id": "C340-0",
+    "product_name": "DWC ARC Trace Interface Option",
+    "product_description": "The ARC Trace Interface option for ARC Processors provides the ARC Nexus (ARC VPX, HS, EM), ARC-V (RPX, RHX, RMX) N-Trace infrastructure or the Arm CoreSight Trace Infrastructure for generating core level trace data.",
+    "product_line": "ARC-Classic",
+    "product_family": "ARC",
+    "components": [
+      "16",
+      "51"
+    ]
+  },
+  {
+    "product_id": "C343-0",
+    "product_name": "DWC ARC EM6SI",
+    "product_description": "Dual core lockstep safety island based on the ARC EM6 processor for automotive safety applications",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "43"
+    ]
+  },
+  {
+    "product_id": "C344-0",
+    "product_name": "DWC ARC EM7DSI",
+    "product_description": "Dual core lockstep safety island based on the ARC EM7D processor for automotive safety applications",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "43"
+    ]
+  },
+  {
+    "product_id": "C425-0",
+    "product_name": "DWC ARC HS CLUSTER DMA OPTION",
+    "product_description": "The Cluster DMA controller for HS is a programmable, memory access controller. It can be used with any ARC HS processor for easy data movement around the SoC to/from memories and peripherals.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "50"
+    ]
+  },
+  {
+    "product_id": "C607-0",
+    "product_name": "DWC Data Fusion Voice Option",
+    "product_description": "The voice/speech option for the Data Fusion Subsystem provides additional peripherals (PDM, I2S) and audio processing software library to the subsystem to support advanced voice/speech applications",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "20"
+    ]
+  },
+  {
+    "product_id": "C623-0",
+    "product_name": "DWC EV CNN 1760 MAC Option",
+    "product_description": "Convolution Neural Network (CNN) engine option for the EV6x vision processors with 1760 MACs used in embedded vision applications for object recognition, classification and scene segmentation of video streams and images.",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "16",
+      "113"
+    ]
+  },
+  {
+    "product_id": "C624-0",
+    "product_name": "DWC EV CNN 3520 MAC Option",
+    "product_description": "Convolution Neural Network (CNN) engine option for the EV6x vision processors with 3520 MACs used in embedded vision applications for object recognition, classification and scene segmentation of video streams and images.",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "16",
+      "113"
+    ]
+  },
+  {
+    "product_id": "C764-0",
+    "product_name": "DWC ARC HS4x DynLoading Option",
+    "product_description": "This option enables the dynamic loading of the Instruction Close Coupled Memory for ARC HS4x and HS4xD cores",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16"
+    ]
+  },
+  {
+    "product_id": "C769-0",
+    "product_name": "DWC Vector FPU Option for EV and VPX",
+    "product_description": "Vector Floating Point Unit Option for Vector DSP (VPX or EV)",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "113"
+    ]
+  },
+  {
+    "product_id": "C897-0",
+    "product_name": "DWC ARC EM4H Core",
+    "product_description": "ARC EM4 configured with some enhancements for HiSilicon",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "24",
+      "41"
+    ]
+  },
+  {
+    "product_id": "C898-0",
+    "product_name": "DWC ARC HS47DH Core",
+    "product_description": "ARC HS47D configured with some enhancements for HiSilicon",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "55"
+    ]
+  },
+  {
+    "product_id": "D107-0",
+    "product_name": "DWC EV6x SEP ASIL-D Option",
+    "product_description": "Safety Enhancement Package providing ASIL-D functional safety for the EV61/2/4 vision processors and the CNN880/1760/3520 engines.",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "113",
+      "111"
+    ]
+  },
+  {
+    "product_id": "D209-0",
+    "product_name": "DWC ARC HS47DFSx4 Core",
+    "product_description": "ARC HS47D quad-core with support for ASIL-B and ASIL-D with dual core lockstep for automotive functional safety applications",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "52"
+    ]
+  },
+  {
+    "product_id": "E035-0",
+    "product_name": "DW ARC MetaWare EV For Safety",
+    "product_description": "The DesignWare ARC MetaWare EV Development Toolkit For Safety is a complete set of safety certified tools, and runtime software and libraries that provides everything needed to develop embedded vision applications.",
+    "product_line": "ARC-AI",
+    "product_family": "Tools And SW",
+    "components": [
+      "64",
+      "65",
+      "73"
+    ]
+  },
+  {
+    "product_id": "E038-0",
+    "product_name": "DWC ARC HS ESP Option",
+    "product_description": "Enhanced Security Package for ARC HS Processors option enables designers to create a secure environment that protects their systems and software from IP theft and remote attacks",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "50"
+    ]
+  },
+  {
+    "product_id": "E102-0",
+    "product_name": "DW AC LC3 Codec",
+    "product_description": "Audio Codec targeting audio streaming over Bluetooth LE",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "57"
+    ]
+  },
+  {
+    "product_id": "E103-0",
+    "product_name": "DW AC EVS Codec",
+    "product_description": "Audio Codec for Voice streaming over Cellular LTE",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "46"
+    ]
+  },
+  {
+    "product_id": "E390-0",
+    "product_name": "DWC ARC EM22FS Core",
+    "product_description": "ARC EM22FS (Functional Safety) processor for safety critical applications requiring ASIL-B, C or D compliance. In dual-core configuration (ASIL-D) the safety processor supports one EM core as the main core, a shadow EM core, and a safety monitor.",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "16",
+      "42"
+    ]
+  },
+  {
+    "product_id": "E419-0",
+    "product_name": "DWC ARC HS68MP Core",
+    "product_description": "ARC 64-bit processor with MMU and L2 cache and support for up to 12-core clusters.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "87"
+    ]
+  },
+  {
+    "product_id": "E584-0",
+    "product_name": "DWC ARC HS46FS Core",
+    "product_description": "ARC HS46 with ASIL-B and ASIL-D support including dual-core lockstep for automotive functional safety applications",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "52"
+    ]
+  },
+  {
+    "product_id": "E754-0",
+    "product_name": "DWC ARC HS46FSx4 Core",
+    "product_description": "Quad-core ARC HS46 with ASIL-B and ASIL-D support including dual-core lockstep for automotive functional safety applications",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "52"
+    ]
+  },
+  {
+    "product_id": "E756-0",
+    "product_name": "DWC ARC HS47DFS Core",
+    "product_description": "ARC HS47D with ASIL-B and ASIL-D support including dual-core lockstep for automotive functional safety applications",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "52"
+    ]
+  },
+  {
+    "product_id": "E831-0",
+    "product_name": "DWC ARC VPX5 DSP",
+    "product_description": "512-bit Vector DSP IP, Single Core",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "16",
+      "89"
+    ]
+  },
+  {
+    "product_id": "E832-0",
+    "product_name": "DWC ARC VPX5FS DSP",
+    "product_description": "512-bit Vector DSP IP, Single Core with Functional Safety",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "16",
+      "24",
+      "107"
+    ]
+  },
+  {
+    "product_id": "E876-0",
+    "product_name": "DWC ARC HS48FS Core",
+    "product_description": "ARC HS48 with ASIL-B and ASIL-D support including dual-core lockstep for automotive functional safety applications",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "24",
+      "52"
+    ]
+  },
+  {
+    "product_id": "E877-0",
+    "product_name": "DWC ARC HS48FSx4 Core",
+    "product_description": "Quad-core ARC HS48 with ASIL-B and ASIL-D support including dual-core lockstep for automotive functional safety applications",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "52"
+    ]
+  },
+  {
+    "product_id": "E941-0",
+    "product_name": "DWC EV DNN 880 MAC Option",
+    "product_description": "Deep Neural Network (DNN) accelerator option for the EV7x and EV7x vision processors with 880 MACs used in embedded vision applications for CNN object recognition, classification and scene segmentation and batched RNNs",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "113"
+    ]
+  },
+  {
+    "product_id": "E942-0",
+    "product_name": "DWC EV DNN 1760 MAC Option",
+    "product_description": "Deep Neural Network (DNN) accelerator option for the EV7x and EV7x vision processors with 1760 MACs used in embedded vision applications for CNN object recognition, classification and scene segmentation and batched RNNs",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "113"
+    ]
+  },
+  {
+    "product_id": "E943-0",
+    "product_name": "DWC EV DNN 3520 MAC Option",
+    "product_description": "Deep Neural Network (DNN) accelerator option for the EV7x and EV7x vision processors with 3520 MACs used in embedded vision applications for CNN object recognition, classification and scene segmentation and batched RNNs",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "113"
+    ]
+  },
+  {
+    "product_id": "F340-0",
+    "product_name": "DWC ARC IoT Comms IP Subsystem",
+    "product_description": "The IoT Comms Subsystem is an integrated hardware and software IP solution which enables low power IoT communications such as those defined by 3GPP for NB-IoT. The subsystem is based on the ARC EM11D processor.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "56"
+    ]
+  },
+  {
+    "product_id": "F348-0",
+    "product_name": "DWC EV71 Vision Processor",
+    "product_description": "Single-Core 512b VDSP",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "45"
+    ]
+  },
+  {
+    "product_id": "F349-0",
+    "product_name": "DWC EV72 Vision Processor",
+    "product_description": "Dual-core 512b VDSP",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "45"
+    ]
+  },
+  {
+    "product_id": "F350-0",
+    "product_name": "DWC EV74 Vision Processor",
+    "product_description": "Quad-core 512b VDSP",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "45"
+    ]
+  },
+  {
+    "product_id": "F351-0",
+    "product_name": "DWC EV71FS Vision Processor",
+    "product_description": "Single-Core 512b VDSP with ASiL support",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "44"
+    ]
+  },
+  {
+    "product_id": "F366-0",
+    "product_name": "DW ARC xCAM Generate ARC EV and VPX",
+    "product_description": "Cycle-Accurate Model Generator for ARC EV",
+    "product_line": "ARC-AI",
+    "product_family": "Tools And SW",
+    "components": [
+      "16"
+    ]
+  },
+  {
+    "product_id": "F490-0",
+    "product_name": "DWC ARC HS FAST FPU OPTION",
+    "product_description": "This is a fast floating point option for the HS4x and HS4xD processors.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "50"
+    ]
+  },
+  {
+    "product_id": "F604-0",
+    "product_name": "DW ARC nSIM Verify",
+    "product_description": "nSIM Verify is a instruction accurate simulator that models all ARC processors. It has new functionality for co-simulation with RTL simulation.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "73"
+    ]
+  },
+  {
+    "product_id": "F688-0",
+    "product_name": "DWC ARC HS68 Core",
+    "product_description": "ARC 64-bit single-core processor with MMU and L2 cache",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "87"
+    ]
+  },
+  {
+    "product_id": "F714-0",
+    "product_name": "DWC ARC HS58MP Core",
+    "product_description": "ARC 32-bit daul-issue, Multi-core processor with up to 12 CPU cores, MMU, and L1/L2 cache",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "87"
+    ]
+  },
+  {
+    "product_id": "F715-0",
+    "product_name": "DWC ARC HS56 Core",
+    "product_description": "ARC 32-bit daul-issue, single-core processor with L1 cache",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "87"
+    ]
+  },
+  {
+    "product_id": "F734-0",
+    "product_name": "DWC ARC HS66MP Core",
+    "product_description": "ARC 64-bit daul-issue, Multi-core processor with up to 12 CPU cores and L1 cache",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "87"
+    ]
+  },
+  {
+    "product_id": "F735-0",
+    "product_name": "DWC ARC HS56MP Core",
+    "product_description": "ARC 32-bit daul-issue, Multi-core processor with up to 12 CPU cores and L1 cache",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "87"
+    ]
+  },
+  {
+    "product_id": "F736-0",
+    "product_name": "DWC ARC HS57D Core",
+    "product_description": "ARC 32-bit daul-issue, single-core processor with L1 cache and DSP instructions",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "87"
+    ]
+  },
+  {
+    "product_id": "F737-0",
+    "product_name": "DWC ARC HS57DMP Core",
+    "product_description": "ARC 32-bit daul-issue, Multi-core processor with up to 12 CPU cores, L1 cache and DSP instructions",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "87"
+    ]
+  },
+  {
+    "product_id": "F738-0",
+    "product_name": "DWC ARC HS58 Core",
+    "product_description": "ARC 32-bit dual-issue, single-core processor with MMU and L1/L2 cache",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "87"
+    ]
+  },
+  {
+    "product_id": "F739-0",
+    "product_name": "DWC ARC HS66 Core",
+    "product_description": "ARC 64-bit daul-issue, single-core processor with L1 cache",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "16",
+      "87"
+    ]
+  },
+  {
+    "product_id": "F931-0",
+    "product_name": "DWC ARC VPX5x2 DSP",
+    "product_description": "512-bit Vector DSP IP, Dual Core",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "16",
+      "89"
+    ]
+  },
+  {
+    "product_id": "F932-0",
+    "product_name": "DWC ARC VPX5x4 DSP",
+    "product_description": "512-bit Vector DSP IP, Quad Core",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "16",
+      "89"
+    ]
+  },
+  {
+    "product_id": "F933-0",
+    "product_name": "DWC ARC VPX5x2FS DSP",
+    "product_description": "512-bit Vector DSP IP, Dual Core with Functional Safety",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "16",
+      "108"
+    ]
+  },
+  {
+    "product_id": "F934-0",
+    "product_name": "DWC ARC VPX5x4FS DSP",
+    "product_description": "512-bit Vector DSP IP, Quad Core with Functional Safety",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "16",
+      "109"
+    ]
+  },
+  {
+    "product_id": "F935-0",
+    "product_name": "DWC ARC VPX3 DSP",
+    "product_description": "256-bit Vector DSP IP, Single Core",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "16",
+      "89"
+    ]
+  },
+  {
+    "product_id": "F936-0",
+    "product_name": "DWC ARC VPX3x2 DSP",
+    "product_description": "256-bit Vector DSP IP, Dual Core",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "16",
+      "89"
+    ]
+  },
+  {
+    "product_id": "F937-0",
+    "product_name": "DWC ARC VPX3FS DSP",
+    "product_description": "256-bit Vector DSP IP, Single Core with Functional Safety",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "16",
+      "91"
+    ]
+  },
+  {
+    "product_id": "F938-0",
+    "product_name": "DWC ARC VPX3x2FS DSP",
+    "product_description": "256-bit Vector DSP IP, Dual Core with Functional Safety",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "16"
+    ]
+  },
+  {
+    "product_id": "F939-0",
+    "product_name": "DWC ARC VPX2 DSP",
+    "product_description": "128-bit Vector DSP IP, Single Core",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "16",
+      "89"
+    ]
+  },
+  {
+    "product_id": "F940-0",
+    "product_name": "DWC ARC VPX2x2 DSP",
+    "product_description": "128-bit Vector DSP IP, Dual Core",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "16",
+      "89"
+    ]
+  },
+  {
+    "product_id": "F941-0",
+    "product_name": "DWC ARC VPX2FS DSP",
+    "product_description": "128-bit Vector DSP IP, Single Core with Functional Safety",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "16",
+      "90"
+    ]
+  },
+  {
+    "product_id": "F942-0",
+    "product_name": "DWC ARC VPX2x2FS DSP",
+    "product_description": "128-bit Vector DSP IP, Dual Core with Functional Safety",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "16"
+    ]
+  },
+  {
+    "product_id": "G089-0",
+    "product_name": "DWC EV71DNN880 Vision Proc",
+    "product_description": "The DesignWare EV71 Embedded Vision Processor features a single Vision Processor core with a 32-bit scalar unit and a 512-bit-wide vector DSP. Includes fourth generation NN engine with 880 MACs per cycle.",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "45"
+    ]
+  },
+  {
+    "product_id": "G090-0",
+    "product_name": "DWC EV71DNN1760 Vision Proc",
+    "product_description": "The DesignWare EV71 Embedded Vision Processor features a single Vision Processor core with a 32-bit scalar unit and a 512-bit-wide vector DSP. Includes fourth generation NN engine with 1760 MACs per cycle.",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "45"
+    ]
+  },
+  {
+    "product_id": "G091-0",
+    "product_name": "DWC EV71DNN3520 Vision Proc",
+    "product_description": "The DesignWare EV71 Embedded Vision Processor features a single Vision Processor core with a 32-bit scalar unit and a 512-bit-wide vector DSP. Includes fourth generation NN engine with 3520 MACs per cycle.",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "45"
+    ]
+  },
+  {
+    "product_id": "G092-0",
+    "product_name": "DWC EV72DNN880 Vision Proc",
+    "product_description": "The DesignWare EV72 Embedded Vision Processor features dual Vision Processor cores each with a 32-bit scalar unit and a 512-bit-wide vector DSP. Includes fourth generation NN engine with 880 MACs per cycle.",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "45"
+    ]
+  },
+  {
+    "product_id": "G093-0",
+    "product_name": "DWC EV72DNN1760 Vision Proc",
+    "product_description": "The DesignWare EV72 Embedded Vision Processor features dual Vision Processor cores each with a 32-bit scalar unit and a 512-bit-wide vector DSP. Includes fourth generation NN engine with 1760 MACs per cycle.",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "45"
+    ]
+  },
+  {
+    "product_id": "G094-0",
+    "product_name": "DWC EV72DNN3520 Vision Proc",
+    "product_description": "The DesignWare EV72 Embedded Vision Processor features dual Vision Processor cores each with a 32-bit scalar unit and a 512-bit-wide vector DSP. Includes fourth generation NN engine with 3520 MACs per cycle.",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "45"
+    ]
+  },
+  {
+    "product_id": "G095-0",
+    "product_name": "DWC EV74DNN880 Vision Proc",
+    "product_description": "The DesignWare EV74 Embedded Vision Processor features a quad Vision Processor cores each with a 32-bit scalar unit and a 512-bit-wide vector DSP. Includes fourth generation NN engine with 880 MACs per cycle.",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "45"
+    ]
+  },
+  {
+    "product_id": "G096-0",
+    "product_name": "DWC EV74DNN1760 Vision Proc",
+    "product_description": "The DesignWare EV74 Embedded Vision Processor features a quad Vision Processor cores each with a 32-bit scalar unit and a 512-bit-wide vector DSP. Includes fourth generation NN engine with 1760 MACs per cycle.",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "45"
+    ]
+  },
+  {
+    "product_id": "G097-0",
+    "product_name": "DWC EV74DNN3520 Vision Proc",
+    "product_description": "The DesignWare EV74 Embedded Vision Processor features a quad Vision Processor cores each with a 32-bit scalar unit and a 512-bit-wide vector DSP. Includes fourth generation NN engine with 3520 MACs per cycle.",
+    "product_line": "ARC-AI",
+    "product_family": "EV",
+    "components": [
+      "45"
+    ]
+  },
+  {
+    "product_id": "G330-0",
+    "product_name": "DW ARC MetaWare AURIX TC4x",
+    "product_description": "The MetaWare Toolkit for AURIX TC4x is a complete suite of tools for programming the Parallel Processing Unit (PPU) of the Infineon AURIX TC4x range of automotive SoC’s.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "1",
+      "2",
+      "18",
+      "63",
+      "73",
+      "98",
+      "99"
+    ]
+  },
+  {
+    "product_id": "G662-0",
+    "product_name": "DWC ARCv3 FPU Option for HS",
+    "product_description": "This is the floating point option for ARCv3 processors (ARC HS5x, HS6x).  It provides support for scalar and SIMD floating point operations.",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "87"
+    ]
+  },
+  {
+    "product_id": "G704-0",
+    "product_name": "DWC ARCv3 MMU Option for HS",
+    "product_description": "This is the memory management unit (MMU) option for the HS5x and HS6x cores.  Note: the HS58, HS58MP, HS68, and HS68MP already include this option by default",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "87"
+    ]
+  },
+  {
+    "product_id": "G705-0",
+    "product_name": "DWC ARCv3 Shared Cache Option for HS",
+    "product_description": "This is a shared L2 cache / cluster shared memory option for HS5x and HS6x cores",
+    "product_line": "ARC-Classic",
+    "product_family": "HS",
+    "components": [
+      "87"
+    ]
+  },
+  {
+    "product_id": "G752-0",
+    "product_name": "DWC ARC EM Overlay Manager Option",
+    "product_description": "Hardware Overlay Manager for ARC EM Core",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "37"
+    ]
+  },
+  {
+    "product_id": "G753-0",
+    "product_name": "DWC ARC EM Performance Option",
+    "product_description": "Coarse Grained Multithreading & Wide DMI",
+    "product_line": "ARC-Classic",
+    "product_family": "EM",
+    "components": [
+      "37"
+    ]
+  },
+  {
+    "product_id": "G754-0",
+    "product_name": "DWC ARC SEM130FS Core SCC",
+    "product_description": "ARC SEM130FS Safety & Security Processor",
+    "product_line": "ARC-Classic",
+    "product_family": "SEM",
+    "components": [
+      "16",
+      "78"
+    ]
+  },
+  {
+    "product_id": "H021-0",
+    "product_name": "DWC ARC NPX6-4K NPU",
+    "product_description": "A Neural Processing Unit providing 4096 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "72"
+    ]
+  },
+  {
+    "product_id": "H023-0",
+    "product_name": "DWC ARC NPX6-8K NPU",
+    "product_description": "A Neural Processing Unit providing 8192 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "105"
+    ]
+  },
+  {
+    "product_id": "H024-0",
+    "product_name": "DWC ARC NPX6-12K NPU",
+    "product_description": "A Neural Processing Unit providing 12,288 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "72"
+    ]
+  },
+  {
+    "product_id": "H025-0",
+    "product_name": "DWC ARC NPX6-16K NPU",
+    "product_description": "A Neural Processing Unit providing 16,384 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "68"
+    ]
+  },
+  {
+    "product_id": "H026-0",
+    "product_name": "DWC ARC NPX6-24K NPU",
+    "product_description": "A Neural Processing Unit providing 24,576 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "72"
+    ]
+  },
+  {
+    "product_id": "H027-0",
+    "product_name": "DWC ARC NPX6-32K NPU",
+    "product_description": "A Neural Processing Unit providing 32,768 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "72"
+    ]
+  },
+  {
+    "product_id": "H028-0",
+    "product_name": "DWC ARC NPX6-48K NPU",
+    "product_description": "A Neural Processing Unit providing 49,152 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "72"
+    ]
+  },
+  {
+    "product_id": "H029-0",
+    "product_name": "DWC ARC NPX6-64K NPU",
+    "product_description": "A Neural Processing Unit providing 65,536 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "72"
+    ]
+  },
+  {
+    "product_id": "H030-0",
+    "product_name": "DWC ARC NPX6-96K NPU",
+    "product_description": "A Neural Processing Unit providing 98,304 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "72"
+    ]
+  },
+  {
+    "product_id": "H033-0",
+    "product_name": "DWC ARC NPX6-64KFS NPU",
+    "product_description": "Enhanced Neural Processing Unit (Functional Safety) for safety critical applications requiring ASIL-B or D compliance providing 4096 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "71"
+    ]
+  },
+  {
+    "product_id": "H034-0",
+    "product_name": "DWC ARC NPX6 Tensor FPU Option",
+    "product_description": "Optional extension of NPX5 NPU tensor operations to include floating-point support with BF16 or BF16+FP16 configurations.",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "72"
+    ]
+  },
+  {
+    "product_id": "H196-0",
+    "product_name": "DWC ARC NPX6-8KFS NPU",
+    "product_description": "Enhanced Neural Processing Unit (Functional Safety) for safety critical applications requiring ASIL-B or D compliance providing 8192 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "106"
+    ]
+  },
+  {
+    "product_id": "H198-0",
+    "product_name": "DWC ARC NPX6-16KFS NPU",
+    "product_description": "Enhanced Neural Processing Unit (Functional Safety) for safety critical applications requiring ASIL-B or D compliance providing 16,384 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "69"
+    ]
+  },
+  {
+    "product_id": "H199-0",
+    "product_name": "DWC ARC NPX6-24KFS NPU",
+    "product_description": "Enhanced Neural Processing Unit (Functional Safety) for safety critical applications requiring ASIL-B or D compliance providing 24,576MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "103"
+    ]
+  },
+  {
+    "product_id": "H200-0",
+    "product_name": "DWC ARC NPX6-32KFS NPU",
+    "product_description": "Enhanced Neural Processing Unit (Functional Safety) for safety critical applications requiring ASIL-B or D compliance providing 32,768 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "104"
+    ]
+  },
+  {
+    "product_id": "H201-0",
+    "product_name": "DWC ARC NPX6-48KFS NPU",
+    "product_description": "Enhanced Neural Processing Unit (Functional Safety) for safety critical applications requiring ASIL-B or D compliance providing 49,152 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "70"
+    ]
+  },
+  {
+    "product_id": "H274-0",
+    "product_name": "DW ARC MetaWare MX Development Toolkit",
+    "product_description": "The MetaWare MX Development Toolkit is a complete suite of tools for programming the ARC processors, specifically the ARC VPX and ARC NPX processors. The product provides a modular solution to accelerate embedded, DSP, Machine Learning and Vision applications.",
+    "product_line": "ARC-AI",
+    "product_family": "Tools And SW",
+    "components": [
+      "63",
+      "66"
+    ]
+  },
+  {
+    "product_id": "H352-0",
+    "product_name": "DWC ARC VPX5x4FS_S DSP",
+    "product_description": "512-bit Vector DSP IP, Quad Core with Functional Safety",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "16",
+      "93"
+    ]
+  },
+  {
+    "product_id": "H442-0",
+    "product_name": "DWC ARC NPX6-64KFS_S NPU",
+    "product_description": "Enhanced Neural Processing Units (Functional Safety) for safety critical applications requiring ASIL-B or D compliance providing 65,536 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "71"
+    ]
+  },
+  {
+    "product_id": "H534-0",
+    "product_name": "DWC ARC FuSa C Runtime Library",
+    "product_description": "The Synopsys ARC MetaWare FuSa C Runtime Library is a plain C library developed according to ISO 26262 Part 6 requirements.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "48"
+    ]
+  },
+  {
+    "product_id": "H536-0",
+    "product_name": "DWC ARC Software Test Library for EM22FS",
+    "product_description": "Software Test Library implements SW safety mechanisms for HW to meet_x005F_x000B_ASIL-B requirements for non-lockstep cores. STL allows to achieve target SPFM (Single Point of Fault Metric) for ARC FuSa Processor IP.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "40"
+    ]
+  },
+  {
+    "product_id": "H537-0",
+    "product_name": "DWC ARC Software Test Library for HS4xFS",
+    "product_description": "Software Test Library implements SW safety mechanisms for HW to meet_x005F_x000B_ASIL-B requirements for non-lockstep cores. STL allows to achieve target SPFM (Single Point of Fault Metric) for ARC FuSa Processor IP.",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "54"
+    ]
+  },
+  {
+    "product_id": "H539-0",
+    "product_name": "DWC ARC Software Test Library for VPXxFS",
+    "product_description": "Software Test Library implements SW safety mechanisms for HW to meet_x005F_x000B_ASIL-B requirements for non-lockstep cores. STL allows to achieve target SPFM (Single Point of Fault Metric) for ARC FuSa Processor IP.",
+    "product_line": "ARC-DSP",
+    "product_family": "Tools And SW",
+    "components": [
+      "94"
+    ]
+  },
+  {
+    "product_id": "H540-0",
+    "product_name": "DWC ARC Safety Management Lib for EM22FS",
+    "product_description": "The framework that implements the logic for real-time tests scheduling and faults processing that is certified according to ISO26262, Part10",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "39"
+    ]
+  },
+  {
+    "product_id": "H541-0",
+    "product_name": "DWC ARC Safety Management Lib for HS4xFS",
+    "product_description": "The framework that implements the logic for real-time tests scheduling and faults processing that is certified according to ISO26262, Part11",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "53"
+    ]
+  },
+  {
+    "product_id": "H557-0",
+    "product_name": "DWC ARC NPX6-1K NPU",
+    "product_description": "A Neural Processing Unit providing 1024 MACs/cycle of performance for AI applications",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "72"
+    ]
+  },
+  {
+    "product_id": "H588-0",
+    "product_name": "DWC ARC NPX6-1KFS NPU",
+    "product_description": "Enhanced Neural Processing Unit (Functional Safety) for safety critical applications requiring ASIL-B or D compliance providing 1024 MACs/cycle of performance for AI applications.",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "102"
+    ]
+  },
+  {
+    "product_id": "I803-0",
+    "product_name": "DWC ARC-V RHX-110-FS Core",
+    "product_description": "ARC-V RHX-110-FS with ASIL-B and ASIL-D support for functional safety applications",
+    "product_line": "ARC-V",
+    "product_family": "RHX",
+    "components": [
+      "84"
+    ]
+  },
+  {
+    "product_id": "J042-0",
+    "product_name": "DWC ARC-V RMX-110-FS Core",
+    "product_description": "ARC-V RMX-110-FS with ASIL-D support for functional safety embedded applications",
+    "product_line": "ARC-V",
+    "product_family": "RMX",
+    "components": [
+      "86"
+    ]
+  },
+  {
+    "product_id": "J118-0",
+    "product_name": "DWC ARC-V RMX-100 Core",
+    "product_description": "ARC-V RMX-100 ultra low-power embedded processor",
+    "product_line": "ARC-V",
+    "product_family": "RMX",
+    "components": [
+      "16",
+      "85"
+    ]
+  },
+  {
+    "product_id": "J120-0",
+    "product_name": "DWC ARC-V RMX FPU Option for RMX",
+    "product_description": "ARC-V RMX Series IEEE754 compliant Single and/or Double Precision Floating Point Unit option",
+    "product_line": "ARC-V",
+    "product_family": "RMX",
+    "components": [
+      "85"
+    ]
+  },
+  {
+    "product_id": "J193-0",
+    "product_name": "DWC AI Data Compression Option for NPX",
+    "product_description": "AI Data Compression Option for NPX",
+    "product_line": "ARC-AI",
+    "product_family": "NPX",
+    "components": [
+      "70"
+    ]
+  },
+  {
+    "product_id": "J194-0",
+    "product_name": "DWC AI Data Compression Option for VPX",
+    "product_description": "AI Data Compression Option for VPX, supporting OCP-MX standard",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "92"
+    ]
+  },
+  {
+    "product_id": "J219-0",
+    "product_name": "DWC ARC FuSa Linear Algebra Library",
+    "product_description": "DWC Synopsys ARC®  FuSa Linear Algebra Library is a FuSa enhanced version of Linear Algebra Library for ARC VPX FS processor, provides a set of optimized computational primitives for typical linear algebra calculations. Library includes vector and matrix operations, QR and LU decompositions, LU solver, singular and eigenvalue decompositions, etc. for floating point real and complex data types",
+    "product_line": "ARC-DSP",
+    "product_family": "Tools And SW",
+    "components": [
+      "100"
+    ]
+  },
+  {
+    "product_id": "J220-0",
+    "product_name": "DWC ARC FuSa Vector DSP Library",
+    "product_description": "DWC Synopsys ARC® MetaWare FuSa Vector DSP Library is a FuSa enhanced version of Vector DSP Library for ARC VPX FS processor, provides a set of optimized computational primitives for DSP. Includes vector and matrix operations, digital filters, orthogonal transforms, interpolations, etc. for floating point real and complex data types",
+    "product_line": "ARC-DSP",
+    "product_family": "Tools And SW",
+    "components": [
+      "101"
+    ]
+  },
+  {
+    "product_id": "J673-0",
+    "product_name": "DWC ARC-V RMX-100 uDSP Extensions Option",
+    "product_description": "This is an optional set of custom scalar uDSP extensions for ARC-V RMX-100 and RMX-110-FS",
+    "product_line": "ARC-V",
+    "product_family": "RMX",
+    "components": [
+      "85"
+    ]
+  },
+  {
+    "product_id": "J707-0",
+    "product_name": "DWC ARC VPX6x4 DSP",
+    "product_description": "1024-bit Vector DSP IP, Quad Core",
+    "product_line": "ARC-DSP",
+    "product_family": "VPX",
+    "components": [
+      "110"
+    ]
+  },
+  {
+    "product_id": "J758-0",
+    "product_name": "DWC ARC-V RMX FPU Option for RMX-100",
+    "product_description": "ARC-V RMX-100 IEEE754 compliant Single and/or Double Precision Floating Point Unit option",
+    "product_line": "ARC-V",
+    "product_family": "RMX",
+    "components": [
+      "85"
+    ]
+  },
+  {
+    "product_id": "K410-0",
+    "product_name": "DW ARC nSIM ARC-V Crypto Add_On",
+    "product_description": "Export Control approval for Crypto support",
+    "product_line": "ARC-Classic",
+    "product_family": "Tools And SW",
+    "components": [
+      "74"
+    ]
+  },
+  {
+    "product_id": "A434-0",
+    "product_name": "ASIP Designer",
+    "product_description": "ASIP Designer, ASIP RTL and SDK development, floating license",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "A441-0",
+    "product_name": "ASIP Programmer Flex",
+    "product_description": "ASIP Programmer Flex, SDK that reads in any binary designed with ASIP Designer, floating license",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "A446-0",
+    "product_name": "Multicore IDE",
+    "product_description": "ASIP Multicore debugging IDE, floating license",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "I533-0",
+    "product_name": "ASIP Designer AV Add-On",
+    "product_description": "ASIP Designer Advanced Verification Add-On, floating license",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "J503-0",
+    "product_name": "ASIP Designer Tracing Add-On",
+    "product_description": "ASIP Designer Tracing Add-On, floating license",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "A437-0",
+    "product_name": "ASIP Designer-5 NamedUser",
+    "product_description": "ASIP Designer, ASIP RTL and SDK development, 5 named users",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "A439-0",
+    "product_name": "ASIP Designer-NamedUser",
+    "product_description": "ASIP Designer, ASIP RTL and SDK development, 1 named user",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "A442-0",
+    "product_name": "ASIP Programmer Flex-NamedUser",
+    "product_description": "ASIP Programmer Flex, SDK that reads in any binary designed with ASIP Designer, 1 named user",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "A447-0",
+    "product_name": "MultiCore IDE-5 NamedUser",
+    "product_description": "ASIP Multicore debugging IDE, 5 named users",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "A791-0",
+    "product_name": "MultiCore IDE-NamedUser",
+    "product_description": "ASIP Multicore debugging IDE, 1 named user",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "I532-0",
+    "product_name": "ASIP Designer AV Add-On-NamedUser",
+    "product_description": "ASIP Designer Advanced Verification Add-On, 1 named user",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "C168-0",
+    "product_name": "ASIP Regression Pack",
+    "product_description": "Enables to utilize a compute farm with up to 50 nodes to run regressions for designs built with ASIP Designer",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "A443-0",
+    "product_name": "ASIP Designer OpenCL",
+    "product_description": "OpenCL frontend to ASIP Designer and ASIP Programmer Flex, floating license",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "A444-0",
+    "product_name": "ASIP Designer OpenCL-5 NamedUser",
+    "product_description": "OpenCL frontend to ASIP Designer and ASIP Programmer Flex, 5 named users",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "A445-0",
+    "product_name": "ASIP Designer OpenCL-NamedUser",
+    "product_description": "OpenCL frontend to ASIP Designer and ASIP Programmer Flex, 1 named user",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "A435-0",
+    "product_name": "ASIP Designer SDK",
+    "product_description": "ASIP Designer, ASIP SDK development, floating license",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "A438-0",
+    "product_name": "ASIP Designer SDK-5 NamedUser",
+    "product_description": "ASIP Designer, ASIP SDK development, 5 named users",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "A440-0",
+    "product_name": "ASIP Designer SDK-NamedUser",
+    "product_description": "ASIP Designer, ASIP SDK development, 1 named user",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "A436-0",
+    "product_name": "ASIP Designer Addl IDE + ISS",
+    "product_description": "Additional IDE and ISS for IP Designer, floating license",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "A788-0",
+    "product_name": "ASIP Designer Base",
+    "product_description": "IP Designer, ASIP HW and SW development, no C compiler generation",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "A789-0",
+    "product_name": "ASIP Programmer Flex GUI",
+    "product_description": "additional GUI license",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "A790-0",
+    "product_name": "ASIP Designer RTL Add-On",
+    "product_description": "Enhance IP Designer SDK to support RTL generation (results in same feature set as IP Designer Pro)",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "A970-0",
+    "product_name": "ASIP Designer ISS",
+    "product_description": "Instruction Set Simulation of any processor design developed with IP Designer",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "114"
+    ]
+  },
+  {
+    "product_id": "A448-0",
+    "product_name": "MP Parallelizer",
+    "product_description": "MP Designer, SW parallelization",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "192"
+    ]
+  },
+  {
+    "product_id": "A449-0",
+    "product_name": "MP Parallelizer-5 NamedUser",
+    "product_description": "MP Designer, SW parallelization, 5 named users",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "192"
+    ]
+  },
+  {
+    "product_id": "A792-0",
+    "product_name": "MP Parallelizer -NamedUser",
+    "product_description": "MP Designer, SW parallelization, additional named users",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "192"
+    ]
+  },
+  {
+    "product_id": "A450-0",
+    "product_name": "MP Platform Gen",
+    "product_description": "MP Designer, HW platform generation",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "192"
+    ]
+  },
+  {
+    "product_id": "A451-0",
+    "product_name": "MP Platform Gen-5 NamedUser",
+    "product_description": "MP Designer, HW platform generation, 5 named users",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "192"
+    ]
+  },
+  {
+    "product_id": "A793-0",
+    "product_name": "MP Platform Gen-NamedUser",
+    "product_description": "MP Designer, HW platform generation, additional named users",
+    "product_line": "ASIP",
+    "product_family": "ASIP Designer",
+    "components": [
+      "192"
+    ]
+  },
+  {
+    "product_id": "7908-0",
+    "product_name": "Processor Designer Design Seat",
+    "product_description": "Processor Designer base seat, includes architecture specification and SW tools generation.",
+    "product_line": "ASIP",
+    "product_family": "Processor Designer",
+    "components": [
+      "190"
+    ]
+  },
+  {
+    "product_id": "7930-0",
+    "product_name": "PD RTL Option - Enterprise",
+    "product_description": "RTL Code generation. Processor Designer is a prerequisite.",
+    "product_line": "ASIP",
+    "product_family": "Processor Designer",
+    "components": [
+      "190"
+    ]
+  },
+  {
+    "product_id": "8004-0",
+    "product_name": "PD RTL Option - Project",
+    "product_description": "Project specific option to generate RTL code for custom processor created in Processor Designer.",
+    "product_line": "ASIP",
+    "product_family": "Processor Designer",
+    "components": [
+      "190"
+    ]
+  },
+  {
+    "product_id": "4767-0",
+    "product_name": "PD Run-Time",
+    "product_description": "Licenses to run models and tools automatically generated by Processor Designer.",
+    "product_line": "ASIP",
+    "product_family": "Processor Designer",
+    "components": [
+      "190"
+    ]
+  },
+  {
+    "product_id": "7907-0",
+    "product_name": "PD WARP Option",
+    "product_description": "Add-on option for Processor Designer 7908-0, to model and generate high-performance instruction-set simulators (ISS) using dynamic host-code translation technology (WARP)",
+    "product_line": "ASIP",
+    "product_family": "Processor Designer",
+    "components": [
+      "190"
+    ]
+  },
+  {
+    "product_id": "7931-0",
+    "product_name": "PD Simulator and SW Tools",
+    "product_description": "Fast simulation for any processor specification. Each processor checks out a separate license",
+    "product_line": "ASIP",
+    "product_family": "Processor Designer",
+    "components": [
+      "190"
+    ]
+  },
+  {
+    "product_id": "7906-0",
+    "product_name": "PD Simulator and SW Tools Multi",
+    "product_description": "Fast simulation for any processor specification. Multiple processors check out the same license",
+    "product_line": "ASIP",
+    "product_family": "Processor Designer",
+    "components": [
+      "190"
+    ]
+  },
+  {
+    "product_id": "7905-0",
+    "product_name": "PD Simulator and SW Tools Fixed",
+    "product_description": "Fast simulation for one specific processor specification. Each processor checks out a separate license",
+    "product_line": "ASIP",
+    "product_family": "Processor Designer",
+    "components": [
+      "190"
+    ]
+  },
+  {
+    "product_id": "7926-0",
+    "product_name": "CorXpert ST XP70 Expl Package",
+    "product_description": "CorXpert for ST XP70 Processor, Exploration only, no RTL generation",
+    "product_line": "ASIP",
+    "product_family": "Processor Designer",
+    "components": [
+      "191"
+    ]
+  },
+  {
+    "product_id": "7927-0",
+    "product_name": "CorXpert ST XP70 Full Package",
+    "product_description": "CorXpert for ST XP70 Processor, Includes exploration package and RTL code generation",
+    "product_line": "ASIP",
+    "product_family": "Processor Designer",
+    "components": [
+      "191"
+    ]
+  },
+  {
+    "product_id": "A452-0",
+    "product_name": "IPP Wolfson ADSP1",
+    "product_description": "SDK for ADSP1, Wolfson Microelectronics",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "115"
+    ]
+  },
+  {
+    "product_id": "A453-0",
+    "product_name": "IPP Wolfson ADSP1_compiler",
+    "product_description": "Compiler for ADSP1, Wolfson Microelectronics",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "115"
+    ]
+  },
+  {
+    "product_id": "A454-0",
+    "product_name": "IPP Wolfson ADSP1_assembler",
+    "product_description": "Assembler for ADSP1, Wolfson Microelectronics",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "115"
+    ]
+  },
+  {
+    "product_id": "A455-0",
+    "product_name": "IPP Wolfson ADSP1_linker",
+    "product_description": "Linker for ADSP1, Wolfson Microelectronics",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "115"
+    ]
+  },
+  {
+    "product_id": "A456-0",
+    "product_name": "IPP Wolfson ADSP1_iss_dbg_ide",
+    "product_description": "ISS, Debugger and IDE for ADSP1, Wolfson Microelectronics",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "115"
+    ]
+  },
+  {
+    "product_id": "A457-0",
+    "product_name": "IPP Wolfson ADSP2",
+    "product_description": "SDK for ADSP2, Wolfson Microelectronics",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "116"
+    ]
+  },
+  {
+    "product_id": "A458-0",
+    "product_name": "IPP Wolfson ADSP2_compiler",
+    "product_description": "Compiler for ADSP2, Wolfson Microelectronics",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "116"
+    ]
+  },
+  {
+    "product_id": "A459-0",
+    "product_name": "IPP Wolfson ADSP2_assembler",
+    "product_description": "Assembler for ADSP2, Wolfson Microelectronics",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "116"
+    ]
+  },
+  {
+    "product_id": "A460-0",
+    "product_name": "IPP Wolfson ADSP2_linker",
+    "product_description": "Linker for ADSP2, Wolfson Microelectronics",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "116"
+    ]
+  },
+  {
+    "product_id": "A461-0",
+    "product_name": "IPP Wolfson ADSP2_iss_dbg_ide",
+    "product_description": "ISS, Debugger and IDE for ADSP2, Wolfson Microelectronics",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "116"
+    ]
+  },
+  {
+    "product_id": "A520-0",
+    "product_name": "IPP Cirrus Primus",
+    "product_description": "SDK for Primus, Cirrus Logic",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "146"
+    ]
+  },
+  {
+    "product_id": "H667-0",
+    "product_name": "ASIP Prog Cirrus_Halo",
+    "product_description": "Software Development Kit (SDK) for Cirrus' Halo processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "A462-0",
+    "product_name": "IPP Cognivue APU2",
+    "product_description": "SDK for APU2, CogniVue",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "117"
+    ]
+  },
+  {
+    "product_id": "A795-0",
+    "product_name": "IPP Cognivue APU2_OpenCL",
+    "product_description": "SDK for APU2 incl. OpenCL frontend, CogniVue",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "117"
+    ]
+  },
+  {
+    "product_id": "D095-0",
+    "product_name": "ASIP Prog NXP_APU3",
+    "product_description": "Software Development Kit for NXP's APU3 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "162"
+    ]
+  },
+  {
+    "product_id": "D096-0",
+    "product_name": "ASIP Prog NXP_APU3_OpenCL",
+    "product_description": "Software Development Kit for NXP's APU3 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "162"
+    ]
+  },
+  {
+    "product_id": "A463-0",
+    "product_name": "IPP Synopsys Base",
+    "product_description": "SDK for Base, Synopsys",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "118"
+    ]
+  },
+  {
+    "product_id": "A524-0",
+    "product_name": "IPP Synopsys Tmicro",
+    "product_description": "SDK for tmicro, Synopsys",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "A516-0",
+    "product_name": "IPP NXP MRK3",
+    "product_description": "SDK for MRK3, NXP Semiconductors",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "142"
+    ]
+  },
+  {
+    "product_id": "A518-0",
+    "product_name": "IPP NXP P40",
+    "product_description": "SDK for P40, NXP Semiconductors",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "144"
+    ]
+  },
+  {
+    "product_id": "C162-0",
+    "product_name": "IPP NXP CoolFlux CF24",
+    "product_description": "SDK of NXP's CoolFlux C24 processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "122"
+    ]
+  },
+  {
+    "product_id": "A471-0",
+    "product_name": "IPP NXP CoolFlux 24C_compiler",
+    "product_description": "SDK for CoolFlux 24C, NXP Semiconductors, compiler",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "122"
+    ]
+  },
+  {
+    "product_id": "A472-0",
+    "product_name": "IPP NXP CoolFlux 24C_assembler",
+    "product_description": "SDK for CoolFlux 24C, NXP Semiconductors, assembler",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "122"
+    ]
+  },
+  {
+    "product_id": "A473-0",
+    "product_name": "IPP NXP CoolFlux 24C_linker",
+    "product_description": "SDK for CoolFlux 24C, NXP Semiconductors, linker",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "122"
+    ]
+  },
+  {
+    "product_id": "A474-0",
+    "product_name": "IPP NXP CoolFlux 24C_iss",
+    "product_description": "SDK for CoolFlux 24C, NXP Semiconductors, simulator",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "122"
+    ]
+  },
+  {
+    "product_id": "A475-0",
+    "product_name": "IPP NXP CoolFlux 24C_chessDE",
+    "product_description": "SDK for CoolFlux 24C, NXP Semiconductors, IDE + Debugger",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "122"
+    ]
+  },
+  {
+    "product_id": "C163-0",
+    "product_name": "IPP NXP CoolFlux BSP",
+    "product_description": "SDK of NXP's CoolFlux BSP processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "123"
+    ]
+  },
+  {
+    "product_id": "A476-0",
+    "product_name": "IPP NXP CoolFlux BSP_compiler",
+    "product_description": "SDK for CoolFlux BSP, NXP Semiconductors, compiler",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "123"
+    ]
+  },
+  {
+    "product_id": "A477-0",
+    "product_name": "IPP NXP CoolFlux BSP_assembler",
+    "product_description": "SDK for CoolFlux BSP, NXP Semiconductors, assembler",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "123"
+    ]
+  },
+  {
+    "product_id": "A478-0",
+    "product_name": "IPP NXP CoolFlux BSP_linker",
+    "product_description": "SDK for CoolFlux BSP, NXP Semiconductors, linker",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "123"
+    ]
+  },
+  {
+    "product_id": "A479-0",
+    "product_name": "IPP NXP CoolFlux BSP_iss",
+    "product_description": "SDK for CoolFlux BSP, NXP Semiconductors, simulator",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "123"
+    ]
+  },
+  {
+    "product_id": "A480-0",
+    "product_name": "IPP NXP CoolFlux BSP_chessDE",
+    "product_description": "SDK for CoolFlux BSP, NXP Semiconductors, IDE + Debugger",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "123"
+    ]
+  },
+  {
+    "product_id": "C164-0",
+    "product_name": "IPP NXP CoolFlux BSP32",
+    "product_description": "SDK of NXP's CoolFlux BSP32 processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "124"
+    ]
+  },
+  {
+    "product_id": "A481-0",
+    "product_name": "IPP NXP CoolFlux BSP32_compiler",
+    "product_description": "SDK for CoolFlux BSP32, NXP Semiconductors, compiler",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "124"
+    ]
+  },
+  {
+    "product_id": "A482-0",
+    "product_name": "IPP NXP CoolFlux BSP32_assembler",
+    "product_description": "SDK for CoolFlux BSP32, NXP Semiconductors, assembler",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "124"
+    ]
+  },
+  {
+    "product_id": "A483-0",
+    "product_name": "IPP NXP CoolFlux BSP32_linker",
+    "product_description": "SDK for CoolFlux BSP32, NXP Semiconductors, linker",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "124"
+    ]
+  },
+  {
+    "product_id": "A484-0",
+    "product_name": "IPP NXP CoolFlux BSP32_iss",
+    "product_description": "SDK for CoolFlux BSP32, NXP Semiconductors, simulator",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "124"
+    ]
+  },
+  {
+    "product_id": "A485-0",
+    "product_name": "IPP NXP CoolFlux BSP32_chessDE",
+    "product_description": "SDK for CoolFlux BSP32, NXP Semiconductors, IDE + Debugger",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "124"
+    ]
+  },
+  {
+    "product_id": "C165-0",
+    "product_name": "IPP NXP CoolFlux CFC",
+    "product_description": "SDK of NXP's CoolFlux CFC processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "125"
+    ]
+  },
+  {
+    "product_id": "A486-0",
+    "product_name": "IPP NXP CoolFlux CFC_compiler",
+    "product_description": "SDK for CoolFlux CFC, NXP Semiconductors, compiler",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "125"
+    ]
+  },
+  {
+    "product_id": "A487-0",
+    "product_name": "IPP NXP CoolFlux CFC_assembler",
+    "product_description": "SDK for CoolFlux CFC, NXP Semiconductors, assembler",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "125"
+    ]
+  },
+  {
+    "product_id": "A488-0",
+    "product_name": "IPP NXP CoolFlux CFC_linker",
+    "product_description": "SDK for CoolFlux CFC, NXP Semiconductors, linker",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "125"
+    ]
+  },
+  {
+    "product_id": "A489-0",
+    "product_name": "IPP NXP CoolFlux CFC_iss",
+    "product_description": "SDK for CoolFlux CFC, NXP Semiconductors, simulator",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "125"
+    ]
+  },
+  {
+    "product_id": "A490-0",
+    "product_name": "IPP NXP CoolFlux CFC_chessDE",
+    "product_description": "SDK for CoolFlux CFC, NXP Semiconductors, IDE + Debugger",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "125"
+    ]
+  },
+  {
+    "product_id": "C166-0",
+    "product_name": "IPP NXP CoolFlux DSP",
+    "product_description": "SDK of NXP's CoolFlux DSP processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "126"
+    ]
+  },
+  {
+    "product_id": "A491-0",
+    "product_name": "IPP NXP CoolFlux DSP_compiler",
+    "product_description": "SDK for CoolFlux DSP, NXP Semiconductors, compiler",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "126"
+    ]
+  },
+  {
+    "product_id": "A492-0",
+    "product_name": "IPP NXP CoolFlux DSP_assembler",
+    "product_description": "SDK for CoolFlux DSP, NXP Semiconductors, assembler",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "126"
+    ]
+  },
+  {
+    "product_id": "A493-0",
+    "product_name": "IPP NXP CoolFlux DSP_linker",
+    "product_description": "SDK for CoolFlux DSP, NXP Semiconductors, linker",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "126"
+    ]
+  },
+  {
+    "product_id": "A494-0",
+    "product_name": "IPP NXP CoolFlux DSP_iss",
+    "product_description": "SDK for CoolFlux DSP, NXP Semiconductors, simulator",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "126"
+    ]
+  },
+  {
+    "product_id": "A495-0",
+    "product_name": "IPP NXP CoolFlux DSP_chessDE",
+    "product_description": "SDK for CoolFlux DSP, NXP Semiconductors, IDE + Debugger",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "126"
+    ]
+  },
+  {
+    "product_id": "C167-0",
+    "product_name": "IPP NXP CoolFlux HSP",
+    "product_description": "SDK of NXP's CoolFlux HSP processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "127"
+    ]
+  },
+  {
+    "product_id": "A496-0",
+    "product_name": "IPP NXP CoolFlux HSP_compiler",
+    "product_description": "SDK for CoolFlux HSP, NXP Semiconductors, compiler",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "127"
+    ]
+  },
+  {
+    "product_id": "A497-0",
+    "product_name": "IPP NXP CoolFlux HSP_assembler",
+    "product_description": "SDK for CoolFlux HSP, NXP Semiconductors, assembler",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "127"
+    ]
+  },
+  {
+    "product_id": "A498-0",
+    "product_name": "IPP NXP CoolFlux HSP_linker",
+    "product_description": "SDK for CoolFlux HSP, NXP Semiconductors, linker",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "127"
+    ]
+  },
+  {
+    "product_id": "A499-0",
+    "product_name": "IPP NXP CoolFlux HSP_iss",
+    "product_description": "SDK for CoolFlux HSP, NXP Semiconductors, simulator",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "127"
+    ]
+  },
+  {
+    "product_id": "A500-0",
+    "product_name": "IPP NXP CoolFlux HSP_chessDE",
+    "product_description": "SDK for CoolFlux HSP, NXP Semiconductors, IDE + Debugger",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "127"
+    ]
+  },
+  {
+    "product_id": "A951-0",
+    "product_name": "IPP NXP CoolFlux CF16",
+    "product_description": "SDK for CoolFlux CF16, NXP",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "156"
+    ]
+  },
+  {
+    "product_id": "A952-0",
+    "product_name": "IPP NXP CoolFlux CF16_iss_dbg",
+    "product_description": "Simulator andDebugger for CoolFlux CF16, NXP",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "156"
+    ]
+  },
+  {
+    "product_id": "C459-0",
+    "product_name": "IPP NXP CoolFlux CF16_compiler",
+    "product_description": "Compiler for CoolFlux CF16",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "156"
+    ]
+  },
+  {
+    "product_id": "C460-0",
+    "product_name": "IPP NXP CoolFlux CF16_assembler",
+    "product_description": "Assembler for CoolFlux CF16",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "156"
+    ]
+  },
+  {
+    "product_id": "C461-0",
+    "product_name": "IPP NXP CoolFlux CF16_linker",
+    "product_description": "Linker for CoolFlux CF16",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "156"
+    ]
+  },
+  {
+    "product_id": "C462-0",
+    "product_name": "IPP NXP CoolFlux CF16_iss",
+    "product_description": "InstructionSet Simulator for CoolFlux CF16",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "156"
+    ]
+  },
+  {
+    "product_id": "C463-0",
+    "product_name": "IPP NXP CoolFlux CF16_chessDE",
+    "product_description": "IDE for CoolFlux CF16",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "156"
+    ]
+  },
+  {
+    "product_id": "G445-0",
+    "product_name": "IPP NXP CoolFlux NSP",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux NSP processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "174"
+    ]
+  },
+  {
+    "product_id": "G497-0",
+    "product_name": "IPP NXP CoolFlux NSP_compiler",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux NSP processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "174"
+    ]
+  },
+  {
+    "product_id": "G498-0",
+    "product_name": "IPP NXP CoolFlux NSP_assembler",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux NSP processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "174"
+    ]
+  },
+  {
+    "product_id": "G499-0",
+    "product_name": "IPP NXP CoolFlux NSP_linker",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux NSP processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "174"
+    ]
+  },
+  {
+    "product_id": "G500-0",
+    "product_name": "IPP NXP CoolFlux NSP_iss",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux NSP processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "174"
+    ]
+  },
+  {
+    "product_id": "G501-0",
+    "product_name": "IPP NXP CoolFlux NSP_chessDE",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux NSP processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "174"
+    ]
+  },
+  {
+    "product_id": "K429-0",
+    "product_name": "ASIP Prog NXP_CF_DSP3",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux DSP3 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "187"
+    ]
+  },
+  {
+    "product_id": "K430-0",
+    "product_name": "ASIP Prog NXP_CF_DSP3_compiler",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux DSP3 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "187"
+    ]
+  },
+  {
+    "product_id": "K431-0",
+    "product_name": "ASIP Prog NXP_CF_DSP3_assembler",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux DSP3 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "187"
+    ]
+  },
+  {
+    "product_id": "K432-0",
+    "product_name": "ASIP Prog NXP_CF_DSP3_linker",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux DSP3 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "187"
+    ]
+  },
+  {
+    "product_id": "K433-0",
+    "product_name": "ASIP Prog NXP_CF_DSP3_iss",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux DSP3 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "187"
+    ]
+  },
+  {
+    "product_id": "K434-0",
+    "product_name": "ASIP Prog NXP_CF_DSP3_chessDE",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux DSP3 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "187"
+    ]
+  },
+  {
+    "product_id": "K435-0",
+    "product_name": "ASIP Prog NXP_CF_XSP",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux XSP processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "186"
+    ]
+  },
+  {
+    "product_id": "K436-0",
+    "product_name": "ASIP Prog NXP_CF_XSP_compiler",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux XSP processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "186"
+    ]
+  },
+  {
+    "product_id": "K437-0",
+    "product_name": "ASIP Prog NXP_CF_XSP_assembler",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux XSP processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "186"
+    ]
+  },
+  {
+    "product_id": "K438-0",
+    "product_name": "ASIP Prog NXP_CF_XSP_linker",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux XSP processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "186"
+    ]
+  },
+  {
+    "product_id": "K439-0",
+    "product_name": "ASIP Prog NXP_CF_XSP_iss",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux XSP processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "186"
+    ]
+  },
+  {
+    "product_id": "K440-0",
+    "product_name": "ASIP Prog NXP_CF_XSP_chessDE",
+    "product_description": "Software DEvelopment Kit (SDK) for NXP's CoolFlux XSP processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "186"
+    ]
+  },
+  {
+    "product_id": "A501-0",
+    "product_name": "IPP GNResound Coyote3",
+    "product_description": "SDK for Coyote3, GN ReSound",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "128"
+    ]
+  },
+  {
+    "product_id": "A502-0",
+    "product_name": "IPP GNResound Coyote41",
+    "product_description": "SDK for Coyote41, GN ReSound",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "129"
+    ]
+  },
+  {
+    "product_id": "A503-0",
+    "product_name": "IPP GNResound Coyote5",
+    "product_description": "SDK for Coyote5, GN ReSound",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "130"
+    ]
+  },
+  {
+    "product_id": "E324-0",
+    "product_name": "ASIP Prog GN_DSP60",
+    "product_description": "Software Development Kit (SDK) for GN's DSP6.0 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "165"
+    ]
+  },
+  {
+    "product_id": "H898-0",
+    "product_name": "ASIP Prog GN_DSP701",
+    "product_description": "Software Development Kit (SDK) for GN's DSP7.0.1 processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "178"
+    ]
+  },
+  {
+    "product_id": "K624-0",
+    "product_name": "ASIP Prog GN_DSP702",
+    "product_description": "Software Development Kit (SDK) for GN's DSP7.0.2 processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "188"
+    ]
+  },
+  {
+    "product_id": "A506-0",
+    "product_name": "IPP ETRI EMP",
+    "product_description": "SDK for Emp, ETRI",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "133"
+    ]
+  },
+  {
+    "product_id": "A464-0",
+    "product_name": "IPP Conexant Cape",
+    "product_description": "SDK for Cape, Conexant Systems",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "119"
+    ]
+  },
+  {
+    "product_id": "A465-0",
+    "product_name": "IPP Conexant Cape Basic",
+    "product_description": "SDK for Cape Basic, Conexant Systems",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "120"
+    ]
+  },
+  {
+    "product_id": "A504-0",
+    "product_name": "IPP Conexant Cyan",
+    "product_description": "SDK for Cyan, Conexant Systems",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "131"
+    ]
+  },
+  {
+    "product_id": "F029-0",
+    "product_name": "ASIP Prog Synaptics_CAPE2",
+    "product_description": "Software Development Kit (SDK) for Synaptics' CAPE2 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "168"
+    ]
+  },
+  {
+    "product_id": "H162-0",
+    "product_name": "ASIP Prog Synaptics_NPU",
+    "product_description": "Software Development Kit (SDK) for Synaptics' NPU processor architecture.",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "176"
+    ]
+  },
+  {
+    "product_id": "A508-0",
+    "product_name": "IPP Dialog Gen2DSP",
+    "product_description": "SDK for Gen2DSP, Dialog Semiconductor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "134"
+    ]
+  },
+  {
+    "product_id": "A509-0",
+    "product_name": "IPP Dialog Gen3DSP",
+    "product_description": "SDK for Gen3 DSP, Dialog Semiconductor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "135"
+    ]
+  },
+  {
+    "product_id": "A527-0",
+    "product_name": "IPP Dialog Vshader",
+    "product_description": "SDK for Vshader, Dialog Semiconductor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "152"
+    ]
+  },
+  {
+    "product_id": "A510-0",
+    "product_name": "IPP Qualcomm Gproc",
+    "product_description": "SDK for Gproc, Qualcomm",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "136"
+    ]
+  },
+  {
+    "product_id": "A512-0",
+    "product_name": "IPP Qualcomm Kproc",
+    "product_description": "SDK for Kproc, Qualcomm",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "138"
+    ]
+  },
+  {
+    "product_id": "A526-0",
+    "product_name": "IPP Qualcomm Vproc",
+    "product_description": "SDK for Vproc, Qualcomm",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "151"
+    ]
+  },
+  {
+    "product_id": "A513-0",
+    "product_name": "IPP OnSemi LPDSP16",
+    "product_description": "SDK for LPDSP16, ON Semiconductor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "139"
+    ]
+  },
+  {
+    "product_id": "A514-0",
+    "product_name": "IPP OnSemi LPDSP32",
+    "product_description": "SDK for LPDSP32, ON Semiconductor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "140"
+    ]
+  },
+  {
+    "product_id": "A517-0",
+    "product_name": "IPP Cochlear Neo",
+    "product_description": "SDK for Neo, Cochlear",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "143"
+    ]
+  },
+  {
+    "product_id": "A519-0",
+    "product_name": "IPP Toshiba PEC",
+    "product_description": "SDK for PEC, Toshiba",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "145"
+    ]
+  },
+  {
+    "product_id": "A521-0",
+    "product_name": "IPP SiliconLabs Quark",
+    "product_description": "SDK for Quark, Silicon Laboratories",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "147"
+    ]
+  },
+  {
+    "product_id": "A522-0",
+    "product_name": "IPP Starkey SID",
+    "product_description": "SDK for SID, Starkey Laboratories",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "148"
+    ]
+  },
+  {
+    "product_id": "A523-0",
+    "product_name": "IPP Starkey SNAP",
+    "product_description": "SDK for SNAP, Starkey Laboratories",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "149"
+    ]
+  },
+  {
+    "product_id": "A525-0",
+    "product_name": "IPP IMEC UWBRX",
+    "product_description": "SDK for UWBRX, IMEC",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "150"
+    ]
+  },
+  {
+    "product_id": "A528-0",
+    "product_name": "IPP Yaskawa Yecore",
+    "product_description": "SDK for Yecore, Yaskawa Electric",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "153"
+    ]
+  },
+  {
+    "product_id": "C893-0",
+    "product_name": "ASIP Prog Yaskawa_Yecore2",
+    "product_description": "Software Development Kit (SDK) for Yaskawa's Yecore2 Processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "161"
+    ]
+  },
+  {
+    "product_id": "E797-0",
+    "product_name": "ASIP Prog Yaskawa_Nwmicro",
+    "product_description": "SDK for Yaskawa's Nwmicro Processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "167"
+    ]
+  },
+  {
+    "product_id": "A529-0",
+    "product_name": "IPP FujiXerox VIE_BTHW",
+    "product_description": "SDK for VIE_BTHW, FujiXerox",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "154"
+    ]
+  },
+  {
+    "product_id": "A505-0",
+    "product_name": "IPP TI dMACe",
+    "product_description": "SDK for dMACe, Texas Instruments",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "132"
+    ]
+  },
+  {
+    "product_id": "A511-0",
+    "product_name": "IPP TI iME3",
+    "product_description": "SDK for iME3, Texas Instruments",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "137"
+    ]
+  },
+  {
+    "product_id": "A515-0",
+    "product_name": "IPP TI Medcore",
+    "product_description": "SDK for Medcore, Texas Instruments",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "141"
+    ]
+  },
+  {
+    "product_id": "A794-0",
+    "product_name": "IPP TI uCDSP",
+    "product_description": "SDK for uCDSP, Texas Instruments",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "155"
+    ]
+  },
+  {
+    "product_id": "J426-0",
+    "product_name": "ASIP Prog TI_uDSP32_24",
+    "product_description": "Software Development Kit (SDK) for TI's uDSP32_24 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "184",
+      "185"
+    ]
+  },
+  {
+    "product_id": "B018-0",
+    "product_name": "Titan Programmer (Bosch)",
+    "product_description": "SDK for Bosch's Titan processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "157"
+    ]
+  },
+  {
+    "product_id": "F099-0",
+    "product_name": "ASIP Prog Bosch_cronus",
+    "product_description": "Software Development Kit (SDK) for Bosch's cronus processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "170"
+    ]
+  },
+  {
+    "product_id": "F481-0",
+    "product_name": "ASIP Prog Bosch_tinyTitan",
+    "product_description": "Software Development Kit (SDK) for Bosch's tinyTitan processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "171"
+    ]
+  },
+  {
+    "product_id": "H163-0",
+    "product_name": "ASIP Prog Bosch_titan1p1",
+    "product_description": "Software Development Kit (SDK) for Bosch's titan1p1 processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "177"
+    ]
+  },
+  {
+    "product_id": "H164-0",
+    "product_name": "ASIP Prog Bosch_cronus1p1",
+    "product_description": "Software Development Kit (SDK) for Bosch's Cronus1p1 processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "175"
+    ]
+  },
+  {
+    "product_id": "J017-0",
+    "product_name": "ASIP Prog Bosch_cronus1p2",
+    "product_description": "Software Development Kit (SDK) for Bosch's Cronus1p2 processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "183"
+    ]
+  },
+  {
+    "product_id": "B188-0",
+    "product_name": "ASIP Prog Samsung_SCore_AP1",
+    "product_description": "Software Development Kit (SDK) for Samsung's Score_AP1 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "C220-0",
+    "product_name": "ASIP Prog Samsung_SCore_MS1",
+    "product_description": "ASIP Programmer (SDK) for Samsung's SCore_MS1 processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "C464-0",
+    "product_name": "ASIP Prog Samsung_Score_AP2",
+    "product_description": "Software Development Kit (SDK) for Samsung's SCore_AP2 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "D811-0",
+    "product_name": "ASIP Prog Samsung_SCore_AP3",
+    "product_description": "Software Development Kit (SDK) for Samsung's SCore_AP3 processors",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "E798-0",
+    "product_name": "ASIP Prog Samsung_ivp",
+    "product_description": "SDK for Samsung's SCore_AP4 Processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "F802-0",
+    "product_name": "ASIP Prog Samsung_orange",
+    "product_description": "Software Development Kit (SDK) for Samsung's orange processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "I287-0",
+    "product_name": "ASIP Prog Samsung_V920",
+    "product_description": "Software Development Kit (SDK) for Samsung's V920 processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "C311-0",
+    "product_name": "ASIP Prog Cognitive_VXP10",
+    "product_description": "Software Development Kit (SDK) for Cognitive's VXP10 processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "189"
+    ]
+  },
+  {
+    "product_id": "C681-0",
+    "product_name": "ASIP Prog Widex_wDSP",
+    "product_description": "Software Development Kit (SDK) for Widex's processor architecture named wDSP",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "159"
+    ]
+  },
+  {
+    "product_id": "C682-0",
+    "product_name": "ASIP Prog Widex_wRISC",
+    "product_description": "Software Development Kit (SDK) for Widex's processor architecture named wRISC",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "160"
+    ]
+  },
+  {
+    "product_id": "D683-0",
+    "product_name": "ASIP Prog Qorvo_GPmicro",
+    "product_description": "Software development kit (SDK) for Qorvo's GPmicro processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "163"
+    ]
+  },
+  {
+    "product_id": "E015-0",
+    "product_name": "ASIP Prog Riken_MDGRAPE4A",
+    "product_description": "Software Development Kit for Riken's MDGRAPE4A processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "164"
+    ]
+  },
+  {
+    "product_id": "E796-0",
+    "product_name": "ASIP Prog Olympus_Triton",
+    "product_description": "SDK for Olympus' Triton Processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "166"
+    ]
+  },
+  {
+    "product_id": "F968-0",
+    "product_name": "ASIP Prog Olympus_Nereid",
+    "product_description": "Software Development Kit (SDK) for Olympus' Nereid processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "173"
+    ]
+  },
+  {
+    "product_id": "A466-0",
+    "product_name": "IPP Alcatel Capucore",
+    "product_description": "SDK for Capucore, Alcatel-Lucent",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "121"
+    ]
+  },
+  {
+    "product_id": "A467-0",
+    "product_name": "IPP Alcatel Capucore_chess",
+    "product_description": "Compiler for Capucore, Alcatel-Lucent",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "121"
+    ]
+  },
+  {
+    "product_id": "A468-0",
+    "product_name": "IPP Alcatel Capucore_darts",
+    "product_description": "Assembler for Capucore, Alcatel-Lucent",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "121"
+    ]
+  },
+  {
+    "product_id": "A469-0",
+    "product_name": "IPP Alcatel Capucore_bridge",
+    "product_description": "Linker for Capucore, Alcatel-Lucent",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "121"
+    ]
+  },
+  {
+    "product_id": "A470-0",
+    "product_name": "IPP Alcatel Capucore_checkers",
+    "product_description": "ISS, Debugger, IDE for Capucore, Alcatel-Lucent",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "121"
+    ]
+  },
+  {
+    "product_id": "F030-0",
+    "product_name": "ASIP Prog Nokia_fftASIP",
+    "product_description": "Software Development Kit (SDK) for Nokia's fftASIP processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "169"
+    ]
+  },
+  {
+    "product_id": "F773-0",
+    "product_name": "ASIP Prog Nokia_rxASIP",
+    "product_description": "ASIP Programmer (Software Development Kit – SDK) for Nokia’s rxASIP core",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "I836-0",
+    "product_name": "ASIP Prog Nokia_pktASIP",
+    "product_description": "Software Development Kit (SDK) for Nokia's pktASIP processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "180"
+    ]
+  },
+  {
+    "product_id": "I837-0",
+    "product_name": "ASIP Prog Nokia_r2ASIP",
+    "product_description": "Software Development Kit (SDK) for Nokia's r2ASIP processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "181"
+    ]
+  },
+  {
+    "product_id": "C312-0",
+    "product_name": "ASIP Prog ST_XP15",
+    "product_description": "SDK for ST's processor named ST15",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "C313-0",
+    "product_name": "ASIP Prog ST_XP6016",
+    "product_description": "Software Development Kit (SDK) for ST's XP6016 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "179"
+    ]
+  },
+  {
+    "product_id": "C314-0",
+    "product_name": "ASIP Prog ST_RVTCRD",
+    "product_description": "Software Development Kit (SDK) for ST's RVTCRD processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "C315-0",
+    "product_name": "ASIP Prog ST_RVMCU",
+    "product_description": "Software Development Kit (SDK) for ST's RVCRD processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "C316-0",
+    "product_name": "ASIP Prog ST_XP16",
+    "product_description": "SDK for ST's processor named ST35",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "F969-0",
+    "product_name": "ASIP Prog ST_XP6032F",
+    "product_description": "Software Development Kit (SDK) for ST's XP6032F processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "F970-0",
+    "product_name": "ASIP Prog ST_XP532S",
+    "product_description": "Software Development Kit (SDK) for ST's XP5 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "F971-0",
+    "product_name": "ASIP Prog ST_XP532T",
+    "product_description": "Software Development Kit (SDK) for ST's XP532T processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "G111-0",
+    "product_name": "ASIP Prog ST_XP15E",
+    "product_description": "Software Development Kit (SDK) for ST's XP15E processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "G112-0",
+    "product_name": "ASIP Prog ST_XP532F",
+    "product_description": "Software Development Kit (SDK) for ST's XP532F processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "G113-0",
+    "product_name": "ASIP Prog ST_XP60E",
+    "product_description": "Software Development Kit (SDK) for ST's XP60E processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "G881-0",
+    "product_name": "ASIP Prog Google_LLE",
+    "product_description": "Software Development Kit (SDK) for Google's LLE processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "H166-0",
+    "product_name": "ASIP Prog Google_CAPE2",
+    "product_description": "Software Development Kit (SDK) for Google's CAPE2 processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "H558-0",
+    "product_name": "ASIP Prog Google_LLE2",
+    "product_description": "Software Development Kit (SDK) for Google's LLE2 processor architecture",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "I865-0",
+    "product_name": "ASIP Prog Sapeon_X330",
+    "product_description": "Software Development Kit (SDK) for Sapeon's X330 processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158",
+      "182"
+    ]
+  },
+  {
+    "product_id": "J044-0",
+    "product_name": "ASIP Prog ABIT_RV32IMFC",
+    "product_description": "Software Development Kit (SDK) for ABIT's RV32IMFC processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "G132-0",
+    "product_name": "ASIP Prog NVIDIA_VPU_Xavier",
+    "product_description": "Software Development Kit (SDK) for Nvidia's VPU-Xavier processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "G133-0",
+    "product_name": "ASIP Prog NVIDIA_VPU_Orin",
+    "product_description": "Software Development Kit (SDK) for Nvidia's VPU_Orin processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "J272-0",
+    "product_name": "ASIP Prog NVIDIA_VPU_Thor",
+    "product_description": "Software Development Kit (SDK) for Nvidia's VPU_Thor processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "J635-0",
+    "product_name": "ASIP Prog Sony_iSoP_I",
+    "product_description": "Software Development Kit (SDK) for Sony's iSoP-I processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "C465-0",
+    "product_name": "ASIP Prog Xilinx_MathEngine",
+    "product_description": "Software Development Kit (SDK) for Xilinx's MathEngine processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "K373-0",
+    "product_name": "ASIP Prog Xilinx_AIE4ab",
+    "product_description": "Software Development Kit (SDK) for AMD/Xilinx's AIE4ab processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "K512-0",
+    "product_name": "ASIP Prog Xilinx_AIE4a",
+    "product_description": "Software Development Kit (SDK) for AMD/Xilinx's AIE4a processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  },
+  {
+    "product_id": "K513-0",
+    "product_name": "ASIP Prog Xilinx_AIE4b",
+    "product_description": "Software Development Kit (SDK) for AMD/Xilinx's AIE4b processor",
+    "product_line": "ASIP",
+    "product_family": "ASIP Programmer",
+    "components": [
+      "158"
+    ]
+  }
+]

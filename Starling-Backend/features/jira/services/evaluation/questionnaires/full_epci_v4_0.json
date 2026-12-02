@@ -1,0 +1,633 @@
+{
+  "id": "full_epci_v4_0",
+  "version": "4.0",
+  "title": "GF Combined EPCI and Attestation Questionnaire",
+  "shortTitle": "Full Questionnaire v4.0",
+  "sourceDocument": "New Atlas Portal Questionnaire v2.0 (FP) – Atlas rendition of the GF Combined EPCI and Attestation Template v4.0",
+  "intro": "This form is to be completed by the party that receives and ultimately uses the GF MIPS items (install site). GF MIPS employees, contractors, or partners are prohibited from completing this form on behalf of that party. The submission of this form, though required, does not fulfill the export licensing determination requirement applicable to certain end users. If you have questions, please contact globaltrade@globalfoundries.com. Provide all information in English. Submissions containing abbreviations, acronyms, or PO Box numbers will be considered invalid.",
+  "optionSets": {
+    "advanced_computing_countries": [
+      { "value": "CN", "label": "China (PRC) (incl. Hong Kong and Macau)" },
+      { "value": "AF", "label": "Afghanistan" },
+      { "value": "BY", "label": "Belarus" },
+      { "value": "MM", "label": "Burma/Myanmar" },
+      { "value": "CF", "label": "Central African Republic" },
+      { "value": "CD", "label": "Democratic Republic of Congo" },
+      { "value": "CU", "label": "Cuba" },
+      { "value": "ER", "label": "Eritrea" },
+      { "value": "HT", "label": "Haiti" },
+      { "value": "IR", "label": "Iran" },
+      { "value": "IQ", "label": "Iraq" },
+      { "value": "KP", "label": "North Korea" },
+      { "value": "LB", "label": "Lebanon" },
+      { "value": "LY", "label": "Libya" },
+      { "value": "NI", "label": "Nicaragua" },
+      { "value": "RU", "label": "Russia" },
+      { "value": "SO", "label": "Somalia" },
+      { "value": "SS", "label": "Republic of South Sudan" },
+      { "value": "SD", "label": "Sudan" },
+      { "value": "SY", "label": "Syria" },
+      { "value": "VE", "label": "Venezuela" },
+      { "value": "ZW", "label": "Zimbabwe" }
+    ],
+    "military_end_use_countries": [
+      { "value": "AF", "label": "Afghanistan" },
+      { "value": "AM", "label": "Armenia" },
+      { "value": "AZ", "label": "Azerbaijan" },
+      { "value": "BY", "label": "Belarus" },
+      { "value": "MM", "label": "Burma" },
+      { "value": "CF", "label": "Central African Republic" },
+      { "value": "KH", "label": "Cambodia" },
+      { "value": "CN", "label": "China" },
+      { "value": "CU", "label": "Cuba" },
+      { "value": "CY", "label": "Cyprus" },
+      { "value": "CD", "label": "Democratic Republic of the Congo" },
+      { "value": "ER", "label": "Eritrea" },
+      { "value": "ET", "label": "Ethiopia" },
+      { "value": "GE", "label": "Georgia" },
+      { "value": "HT", "label": "Haiti" },
+      { "value": "HK", "label": "Hong Kong" },
+      { "value": "IQ", "label": "Iraq" },
+      { "value": "IR", "label": "Iran" },
+      { "value": "KZ", "label": "Kazakhstan" },
+      { "value": "KG", "label": "Kyrgyzstan" },
+      { "value": "LA", "label": "Laos" },
+      { "value": "LB", "label": "Lebanon" },
+      { "value": "LY", "label": "Libya" },
+      { "value": "MO", "label": "Macau" },
+      { "value": "MD", "label": "Moldova" },
+      { "value": "MN", "label": "Mongolia" },
+      { "value": "NI", "label": "Nicaragua" },
+      { "value": "KP", "label": "North Korea" },
+      { "value": "RU", "label": "Russia" },
+      { "value": "SO", "label": "Somalia" },
+      { "value": "SS", "label": "South Sudan" },
+      { "value": "SD", "label": "Sudan" },
+      { "value": "SY", "label": "Syria" },
+      { "value": "TJ", "label": "Tajikistan" },
+      { "value": "TM", "label": "Turkmenistan" },
+      { "value": "UZ", "label": "Uzbekistan" },
+      { "value": "VE", "label": "Venezuela" },
+      { "value": "VN", "label": "Vietnam" },
+      { "value": "YE", "label": "Yemen" },
+      { "value": "ZW", "label": "Zimbabwe" }
+    ],
+    "ownership_types": [
+      { "value": "foreign_mnc", "label": "One or more foreign multinational corporations" },
+      { "value": "domestic_commercial", "label": "Intra-country commercial entities or individuals" },
+      { "value": "public_stockholders", "label": "Public stockholders" },
+      { "value": "federal_government", "label": "Federal government agency or institution (including an educational institution)" },
+      { "value": "local_government", "label": "Local government agency or institution" },
+      { "value": "private_education", "label": "A private (non-governmental) educational institution or foundation" }
+    ]
+  },
+  "sections": [
+    {
+      "id": "restricted_activities",
+      "title": "Section I – Restricted Activities",
+      "description": "Indicate whether your company is engaged, directly or indirectly, in any of the following activities.",
+      "questions": [
+        {
+          "id": "actNuclearWeapons",
+          "type": "yes_no",
+          "label": "Nuclear weapons: designing, developing, fabrication or testing nuclear weapons or nuclear explosive devices."
+        },
+        {
+          "id": "actNuclearIrradiated",
+          "type": "yes_no",
+          "label": "Designing, constructing, fabricating or operating facilities (or components for such facilities) for the chemical processing of irradiated special nuclear or source material."
+        },
+        {
+          "id": "actHeavyWater",
+          "type": "yes_no",
+          "label": "Designing, constructing, fabricating or operating facilities (or components for such facilities) for the production of heavy water."
+        },
+        {
+          "id": "actIsotopeSeparation",
+          "type": "yes_no",
+          "label": "Designing, constructing, fabricating or operating facilities (or components for such facilities) for the separation of isotopes of special nuclear material."
+        },
+        {
+          "id": "actPlutoniumFuel",
+          "type": "yes_no",
+          "label": "Designing, constructing, fabricating or operating facilities (or components for such facilities) for the fabrication of nuclear reactor fuel containing plutonium."
+        },
+        {
+          "id": "actMissilesUav",
+          "type": "yes_no",
+          "label": "Missiles, rocket systems, unmanned air vehicle systems: designing, developing, production, operation, installation (including on-site installation), maintenance (checking), repair, overhaul, refurbishment or using rocket systems (including ballistic missiles, space launch vehicles, and sounding rockets) and/or unmanned air vehicle systems (including cruise missiles, target drones and reconnaissance drones) capable of delivering at least a 500 kg payload to a range of at least 300 km."
+        },
+        {
+          "id": "actChemBio",
+          "type": "yes_no",
+          "label": "Chemical and biological weapons: designing, developing, production, stockpiling or using chemical or biological weapons, or precursors."
+        },
+        {
+          "id": "actMilitary",
+          "type": "yes_no",
+          "label": "Military, defense, or military-intelligence: conducting any business involving military, defense, or military-intelligence products, applications, customers, or end users?"
+        },
+        {
+          "id": "actMilitaryExplain",
+          "type": "textarea",
+          "label": "Describe the activities, products/services, customers/end users, and the business units or facilities involved.",
+          "showIf": { "question": "actMilitary", "equals": "yes" }
+        }
+      ]
+    },
+    {
+      "id": "end_use",
+      "title": "Section II – Business & End Use",
+      "description": "General nature of your business and the specific end use of the GF MIPS items.",
+      "questions": [
+        {
+          "id": "businessNature",
+          "type": "textarea",
+          "label": "Describe in detail the nature of your company's business, including the types of customers your business supports."
+        },
+        {
+          "id": "specificEndUse",
+          "type": "textarea",
+          "label": "Describe, in great detail, how the Subject Item and any related defense articles, commodities, equipment, materials, software (including source code), technical data/technology, and services will be used.",
+          "help": "Please be as detailed as possible to allow for accurate determination of export licensing requirements. Vague or incomplete answers will not be accepted."
+        },
+        {
+          "id": "purchaser",
+          "type": "party",
+          "label": "The company/organization who is the purchaser of the Subject Item from GF MIPS is:"
+        },
+        {
+          "id": "endUseTypes",
+          "type": "multi_choice",
+          "label": "The Subject Item will be evaluated/purchased for the following end use (select all that apply):",
+          "options": [
+            { "value": "commercial", "label": "Commercial" },
+            { "value": "dual_use", "label": "Dual Use (i.e., commercial and military or proliferation applications)" },
+            { "value": "military", "label": "Military" },
+            { "value": "space", "label": "Space" }
+          ]
+        },
+        {
+          "id": "programMission",
+          "type": "text",
+          "label": "The Subject Item will be evaluated/purchased for the following program or mission:"
+        },
+        {
+          "id": "programGovFunded",
+          "type": "yes_no",
+          "label": "Is the program or mission funded, sponsored, directed, or controlled by a government space, defense, or intelligence organization?"
+        },
+        {
+          "id": "programGovFundedExplain",
+          "type": "textarea",
+          "label": "Please explain.",
+          "showIf": { "question": "programGovFunded", "equals": "yes" }
+        },
+        {
+          "id": "militarySupport",
+          "type": "yes_no",
+          "label": "Will the Subject Item support or contribute to the operation, installation, maintenance, repair, overhaul, refurbishing, \"development,\" or \"production,\" of military items described on the United States Munitions List (\"USML\"), or items classified under ECCNs ending in \"A018\" or under \"600 series\" ECCNs?",
+          "help": "600 series ECCNs are in the \"xY6zz\" format on the Commerce Control List (CCL) and control items previously controlled on the USML or covered by the Wassenaar Arrangement Munitions List."
+        },
+        {
+          "id": "militarySupportExplain",
+          "type": "textarea",
+          "label": "Please explain.",
+          "showIf": { "question": "militarySupport", "equals": "yes" }
+        },
+        {
+          "id": "incorporationItem",
+          "type": "text",
+          "label": "The Subject Item will be evaluated/purchased for incorporation into, use with, or development or production of, the following item, assembly, module, or system:"
+        },
+        {
+          "id": "integrator",
+          "type": "party",
+          "label": "The party who will integrate the Subject Item into the item, assembly, module, or system listed above, or who will develop or produce it, is expected to be:"
+        },
+        {
+          "id": "itemJurisdiction",
+          "type": "single_choice",
+          "label": "The item, assembly, module, or system for which the Subject Item will be evaluated/purchased is:",
+          "options": [
+            { "value": "itar", "label": "Subject to the ITAR and controlled under a USML Category" },
+            { "value": "ear_eccn", "label": "Subject to the EAR and controlled under an ECCN" },
+            { "value": "ear99", "label": "Subject to the EAR and designated as EAR99" }
+          ]
+        },
+        {
+          "id": "usmlCategory",
+          "type": "text",
+          "label": "USML Category",
+          "showIf": { "question": "itemJurisdiction", "equals": "itar" }
+        },
+        {
+          "id": "eccn",
+          "type": "text",
+          "label": "ECCN",
+          "showIf": { "question": "itemJurisdiction", "equals": "ear_eccn" }
+        },
+        {
+          "id": "consignees",
+          "type": "party_list",
+          "label": "Complete list of the legal entity names and addresses of all consignees who will take possession of the Subject Item, any item into which it will be incorporated, and/or any item for which it will be used (including distributors, contractors, subcontractors, and testing facilities).",
+          "includeRole": true,
+          "itemLabel": "Consignee"
+        },
+        {
+          "id": "endItem",
+          "type": "text",
+          "label": "The end item for which the Subject Item will be evaluated/purchased is:",
+          "help": "End item is defined as a system, equipment or assembled commodity ready for its intended use. Only ammunition, or fuel or other energy source is required to place it in an operating state. Examples include ships, aircraft, computers, firearms, and milling machines."
+        },
+        {
+          "id": "endUseApplication",
+          "type": "text",
+          "label": "The ultimate end use application of the end item for which the Subject Item will be evaluated/purchased is:"
+        },
+        {
+          "id": "endItemPlatform",
+          "type": "text",
+          "label": "The specific end item platform for which the Subject Item will be evaluated/purchased is:"
+        },
+        {
+          "id": "ultimateEndUser",
+          "type": "party",
+          "label": "The ultimate end-user of the end item will be (i.e., who will own and operate the end item):"
+        },
+        {
+          "id": "endUserGovControlled",
+          "type": "yes_no",
+          "label": "Is the ultimate end-user owned, funded or controlled by one of these government entities: Army, Navy, Marine, Air Force, Coast Guard, National Guard, Police or Intelligence or Reconnaissance organization?"
+        },
+        {
+          "id": "rocketUavUse",
+          "type": "yes_no",
+          "label": "Will the Subject Items be evaluated or used, directly or indirectly, for the design, \"development,\" \"production,\" operation, installation (including on-site installation), maintenance (checking), repair, overhaul, or refurbishing of rocket systems or unmanned aerial vehicles?",
+          "help": "Rocket systems include ballistic missiles, space launch vehicles, and sounding rockets. Unmanned aerial vehicles include cruise missiles, target drones and reconnaissance drones."
+        },
+        {
+          "id": "rocketUavRange",
+          "type": "number",
+          "label": "What will be the range capability of the rocket systems or unmanned aerial vehicles, in kilometers?",
+          "showIf": { "question": "rocketUavUse", "equals": "yes" }
+        },
+        {
+          "id": "rocketUavWmd",
+          "type": "yes_no",
+          "label": "Will the rocket systems or unmanned aerial vehicles be used for the delivery of chemical, biological, or nuclear weapons?",
+          "showIf": { "question": "rocketUavUse", "equals": "yes" }
+        }
+      ]
+    },
+    {
+      "id": "space",
+      "title": "Space Applications",
+      "description": "Shown because Space was selected as an end use.",
+      "showIf": { "question": "endUseTypes", "includes": "space" },
+      "questions": [
+        {
+          "id": "launchVehicleUse",
+          "type": "yes_no",
+          "label": "Will the item, assembly, module, or system be incorporated, or used directly or indirectly in, a launch vehicle, missile, sounding rocket, reusable launch system, or launch support equipment?"
+        },
+        {
+          "id": "launchVehicleExplain",
+          "type": "textarea",
+          "label": "Please identify and explain.",
+          "showIf": { "question": "launchVehicleUse", "equals": "yes" }
+        },
+        { "id": "spaceFunction", "type": "textarea", "label": "What function will the Subject Item support on or in the space platform?" },
+        { "id": "spacePurpose", "type": "textarea", "label": "What is the purpose/intent of the space program/project?" },
+        { "id": "launchProvider", "type": "text", "label": "Who will be the launch provider?" },
+        { "id": "launchDate", "type": "date", "label": "What is the expected launch date?" },
+        { "id": "launchVehicle", "type": "text", "label": "What is the expected launch vehicle?" }
+      ]
+    },
+    {
+      "id": "end_use_processes",
+      "title": "End-Use Processes",
+      "description": "Restricted end-use, advanced-node IC and advanced computing certifications. A \"does not certify\" response opens the follow-up questions GTC needs.",
+      "questions": [
+        {
+          "id": "certRestrictedEndUse",
+          "type": "certification",
+          "label": "The Subject Item and any related defense articles, commodities, equipment, materials, software (including source code), technical data/technology, and services will not be used, directly or indirectly, for any restricted end use set forth in 15 C.F.R. § 744; and will not be transferred to, repurposed for, or put into service for, or in support of, any of the restricted end uses.",
+          "help": "Restricted end uses include, but are not limited to, nuclear activities, nuclear fuel cycle activities, rocket systems, unmanned aerial vehicles, chemical or biological weapons, maritime nuclear propulsion, certain camera systems or components, certain microprocessors, supercomputers, advanced-node ICs, certain advanced computing items, and semiconductor manufacturing equipment."
+        },
+        {
+          "id": "certRestrictedEndUseExplain",
+          "type": "textarea",
+          "label": "Please explain why the signatory company does not certify.",
+          "showIf": { "question": "certRestrictedEndUse", "equals": "does_not_certify" }
+        },
+        {
+          "id": "certAdvancedNode",
+          "type": "certification",
+          "label": "Advanced-node production or development: the signatory company does not produce \"advanced-node ICs\" at its facility and certifies that the Subject Item will not be used in or for the \"development\" or \"production\" of ICs destined to a \"facility\" where \"production\" of \"advanced-node ICs\" occurs in China (PRC) (incl. Hong Kong and Macau), Afghanistan, Belarus, Burma/Myanmar, Central African Republic, Democratic Republic of Congo, Cuba, Eritrea, Haiti, Iran, Iraq, North Korea, Lebanon, Libya, Nicaragua, Russia, Somalia, Republic of South Sudan, Sudan, Syria, Venezuela or Zimbabwe.",
+          "help": "Advanced-node ICs include: (1) logic ICs using a non-planar transistor architecture or with a production technology node of 16/14 nm or less; (2) NAND memory ICs with 128 layers or more; (3) DRAM ICs having a memory cell area of less than 0.0026 µm², a memory density greater than 0.20 gigabits per mm², or more than 3000 through-silicon vias per die."
+        },
+        {
+          "id": "advancedNodeTypes",
+          "type": "multi_choice",
+          "label": "Which type of advanced-node ICs will be produced?",
+          "showIf": { "question": "certAdvancedNode", "equals": "does_not_certify" },
+          "options": [
+            { "value": "logic", "label": "Logic ICs using a non-planar transistor architecture or a production technology node of 16/14 nm or less" },
+            { "value": "nand", "label": "NAND memory ICs with 128 layers or more" },
+            { "value": "dram", "label": "DRAM ICs (cell area < 0.0026 µm², density > 0.20 Gb/mm², or > 3000 TSVs per die)" }
+          ]
+        },
+        {
+          "id": "advancedNodeParties",
+          "type": "textarea",
+          "label": "What are the full legal names, complete addresses, and roles of the parties that are or will be involved in the \"development\" or \"production\" of the advanced-node ICs?",
+          "showIf": { "question": "certAdvancedNode", "equals": "does_not_certify" }
+        },
+        {
+          "id": "advancedNodeFacility",
+          "type": "textarea",
+          "label": "What is the name and address of the \"facility\" where the \"production\" of advanced-node ICs will occur?",
+          "showIf": { "question": "certAdvancedNode", "equals": "does_not_certify" }
+        },
+        {
+          "id": "advancedNodeUsage",
+          "type": "textarea",
+          "label": "How will the Subject Item be used in or for the \"development\" and/or \"production\" of the advanced-node ICs?",
+          "showIf": { "question": "certAdvancedNode", "equals": "does_not_certify" }
+        },
+        {
+          "id": "certAdvancedComputingFab",
+          "type": "certification",
+          "label": "The Subject Item and any related items and services will not be used, directly or indirectly, in the development or production of integrated circuits at a semiconductor fabrication facility located in China (PRC) (incl. Hong Kong and Macau), Afghanistan, Belarus, Burma/Myanmar, Central African Republic, Democratic Republic of Congo, Cuba, Eritrea, Haiti, Iran, Iraq, North Korea, Lebanon, Libya, Nicaragua, Russia, Somalia, Republic of South Sudan, Sudan, Syria, Venezuela, or Zimbabwe, that fabricates any integrated circuits meeting the 3A090 criteria.",
+          "help": "3A090: (a) ICs with one or more digital processing units having a 'total processing performance' (TPP) of 4800 or more, or a TPP of 1600 or more and a 'performance density' of 5.92 or more; (b) TPP of 2400 or more and less than 4800 with a performance density of 1.6 or more and less than 5.92, or TPP of 1600 or more with a performance density of 3.2 or more and less than 5.92; (c) high bandwidth memory (HBM) with a 'memory bandwidth density' greater than 2 GB/s per mm²."
+        },
+        {
+          "id": "certAdvancedComputingFabExplain",
+          "type": "textarea",
+          "label": "Please explain why the signatory company does not certify.",
+          "showIf": { "question": "certAdvancedComputingFab", "equals": "does_not_certify" }
+        },
+        {
+          "id": "certSupercomputer",
+          "type": "certification",
+          "label": "Supercomputers: the Subject Item will not be (a) used in the design, \"development,\" \"production,\" operation, installation, maintenance, repair, overhaul, or refurbishing of a supercomputer located in or destined to any of the listed countries; or (b) incorporated into or used in the \"development\" or \"production\" of any part, component, or equipment that will be used in such a supercomputer.",
+          "help": "A supercomputer is a computing system having a collective maximum theoretical compute capacity of 100 or more double-precision (64-bit) petaflops or 200 or more single-precision (32-bit) petaflops within a 41,600 ft³ or smaller envelope. Listed countries: China (PRC) (incl. Hong Kong and Macau), Afghanistan, Belarus, Burma/Myanmar, Central African Republic, Democratic Republic of Congo, Cuba, Eritrea, Haiti, Iran, Iraq, North Korea, Lebanon, Libya, Nicaragua, Russia, Somalia, Republic of South Sudan, Sudan, Syria, Venezuela, Zimbabwe."
+        },
+        {
+          "id": "supercomputerParties",
+          "type": "textarea",
+          "label": "What are the full legal names, complete addresses, and roles of the parties involved in the supercomputer activities and/or in the parts, components, or equipment that will be used in the supercomputer?",
+          "showIf": { "question": "certSupercomputer", "equals": "does_not_certify" }
+        },
+        {
+          "id": "supercomputerUsage",
+          "type": "textarea",
+          "label": "How will the Subject Item be used in or for the supercomputer activities and/or the parts, components, or equipment that will be used in the supercomputer?",
+          "showIf": { "question": "certSupercomputer", "equals": "does_not_certify" }
+        },
+        {
+          "id": "supercomputerCountries",
+          "type": "multi_choice",
+          "label": "In which of the following countries is the supercomputer located or destined to?",
+          "optionSet": "advanced_computing_countries",
+          "showIf": { "question": "certSupercomputer", "equals": "does_not_certify" }
+        }
+      ]
+    },
+    {
+      "id": "military_end_use",
+      "title": "Military End Use / Users",
+      "description": "Military and military-intelligence end use and end user certifications.",
+      "questions": [
+        {
+          "id": "certMilitaryEndUse",
+          "type": "certification",
+          "label": "The Subject Item to be delivered by GF MIPS will not be used, wholly or in part, directly or indirectly, for or in connection with a \"military end use,\" a \"military intelligence end use,\" a \"military end user,\" or a \"military intelligence end user,\" in or from Afghanistan, Armenia, Azerbaijan, Belarus, Burma, Central African Republic, Cambodia, China, Cuba, Cyprus, Democratic Republic of the Congo, Eritrea, Ethiopia, Georgia, Haiti, Hong Kong, Iraq, Iran, Kazakhstan, Kyrgyzstan, Laos, Lebanon, Libya, Macau, Moldova, Mongolia, Nicaragua, North Korea, Russia, Somalia, South Sudan, Sudan, Syria, Tajikistan, Turkmenistan, Uzbekistan, Venezuela, Vietnam, Yemen, or Zimbabwe.",
+          "help": "\"Military end use\" means incorporation into a USML item or items under ECCNs ending in \"A018\" or \"600 series\", or any item supporting the operation, installation, maintenance, repair, overhaul, refurbishing, development or production of such items. \"Military end user\" means national armed services, national guard, national police, government intelligence or reconnaissance organizations, or any person whose actions support military end uses. \"Military-intelligence end user\" means any intelligence or reconnaissance organization of the armed services or national guard."
+        },
+        {
+          "id": "militaryInvolvement",
+          "type": "multi_choice",
+          "label": "Will the Subject Item be used, wholly or in part, directly or indirectly, for or in connection with (select all that apply):",
+          "showIf": { "question": "certMilitaryEndUse", "equals": "does_not_certify" },
+          "options": [
+            { "value": "meu", "label": "A \"military end use\"" },
+            { "value": "mieu", "label": "A \"military intelligence end use\"" },
+            { "value": "meuser", "label": "A \"military end user\"" },
+            { "value": "mieuser", "label": "A \"military intelligence end user\"" }
+          ]
+        },
+        {
+          "id": "meuDescription",
+          "type": "textarea",
+          "label": "What is the applicable \"military end use\"?",
+          "showIf": { "question": "militaryInvolvement", "includes": "meu" }
+        },
+        {
+          "id": "meuCountries",
+          "type": "multi_choice",
+          "label": "In which of the following countries will the \"military end use\" occur?",
+          "optionSet": "military_end_use_countries",
+          "showIf": { "question": "militaryInvolvement", "includes": "meu" }
+        },
+        {
+          "id": "meuParties",
+          "type": "textarea",
+          "label": "What are the names, addresses, and roles of the parties involved in the \"military end use\" within the selected country(s)?",
+          "showIf": { "question": "militaryInvolvement", "includes": "meu" }
+        },
+        {
+          "id": "mieuDescription",
+          "type": "textarea",
+          "label": "What is the applicable \"military intelligence end use\"?",
+          "showIf": { "question": "militaryInvolvement", "includes": "mieu" }
+        },
+        {
+          "id": "mieuCountries",
+          "type": "multi_choice",
+          "label": "In which of the following countries will the \"military intelligence end use\" occur?",
+          "optionSet": "military_end_use_countries",
+          "showIf": { "question": "militaryInvolvement", "includes": "mieu" }
+        },
+        {
+          "id": "mieuParties",
+          "type": "textarea",
+          "label": "What are the names, addresses, and roles of the parties involved in the \"military intelligence end use\" within the selected country(s)?",
+          "showIf": { "question": "militaryInvolvement", "includes": "mieu" }
+        },
+        {
+          "id": "meuserNameAddress",
+          "type": "textarea",
+          "label": "What is the full legal name and address of the \"military end user\"?",
+          "showIf": { "question": "militaryInvolvement", "includes": "meuser" }
+        },
+        {
+          "id": "meuserUsage",
+          "type": "textarea",
+          "label": "How will the \"military end user\" be using and/or benefiting from the Subject Item?",
+          "showIf": { "question": "militaryInvolvement", "includes": "meuser" }
+        },
+        {
+          "id": "mieuserNameAddress",
+          "type": "textarea",
+          "label": "What is the full legal name and address of the \"military intelligence end user\"?",
+          "showIf": { "question": "militaryInvolvement", "includes": "mieuser" }
+        },
+        {
+          "id": "mieuserUsage",
+          "type": "textarea",
+          "label": "How will the \"military intelligence end user\" be using and/or benefiting from the Subject Item?",
+          "showIf": { "question": "militaryInvolvement", "includes": "mieuser" }
+        },
+        {
+          "id": "certWmdSecondary",
+          "type": "certification",
+          "label": "Furthermore, the Subject Item will not be used in or for, or be processed or incorporated into secondary products that contribute to, the design, development, production, stockpiling, or use of nuclear, chemical, biological weapons, missiles, rocket systems, space launch vehicles, sounding rockets, or unmanned air vehicle systems."
+        },
+        {
+          "id": "certWmdSecondaryExplain",
+          "type": "textarea",
+          "label": "Please explain why the signatory company does not certify.",
+          "showIf": { "question": "certWmdSecondary", "equals": "does_not_certify" }
+        }
+      ]
+    },
+    {
+      "id": "additional_certifications",
+      "title": "Section III – Additional Certifications",
+      "description": "ITAR/EAR compliance, restricted parties and comprehensive sanctions.",
+      "questions": [
+        {
+          "id": "certItarEar",
+          "type": "certification",
+          "label": "The Subject Item and any related defense articles, commodities, equipment, materials, software (including source code), technical data/technology, and services will not be exported, reexported, transferred (in-country), released, or otherwise used in violation of the International Traffic in Arms Regulations (ITAR) or the Export Administration Regulations (EAR)."
+        },
+        {
+          "id": "certItarEarExplain",
+          "type": "textarea",
+          "label": "Please explain why the signatory company does not certify.",
+          "showIf": { "question": "certItarEar", "equals": "does_not_certify" }
+        },
+        {
+          "id": "certRestrictedParties",
+          "type": "certification",
+          "label": "The Subject Item and any related items and services WILL NOT be exported, reexported, transferred, or otherwise made available—directly or indirectly—to any other persons or entities listed on the U.S. Entity List, Denied Persons List; the OFAC Specially Designated Nationals (SDN) List; any Military End Users, as defined under the EAR; or entities subject to the OFAC or BIS \"50 Percent Rule\". The signatory company further certifies that it is not identified on, owned or controlled by, affiliated with, or acting on behalf of any party on the BIS Entity List, Denied Persons List, Unverified List, Military End User List, Military-Intelligence End User List, OFAC SDN List, Foreign Sanctions Evaders List, Non-SDN Consolidated Sanctions List, Sectoral Sanctions Identification List, Department of Defense Section 1260H List, or any other U.S. or non-U.S. government denied party list."
+        },
+        {
+          "id": "certRestrictedPartiesExplain",
+          "type": "textarea",
+          "label": "Please explain why the signatory company does not certify.",
+          "showIf": { "question": "certRestrictedParties", "equals": "does_not_certify" }
+        },
+        {
+          "id": "certEmbargo",
+          "type": "certification",
+          "label": "The Subject Item and any related items and services to be delivered by GF MIPS will not be sold or supplied, directly or indirectly (including through any third party), to or made available for use by or for, any party or person located in, ordinarily resident of, organized under the laws of, owned or controlled by the government of, or otherwise operating in Belarus, Cuba, Iran, North Korea, Russia, Syria, or the Crimea, Donetsk, Kherson, Luhansk, or Zaporizhzhia regions of Ukraine; or any other country, territory, or region subject to comprehensive U.S. sanctions or embargoes."
+        },
+        {
+          "id": "certEmbargoExplain",
+          "type": "textarea",
+          "label": "Please explain why the signatory company does not certify.",
+          "showIf": { "question": "certEmbargo", "equals": "does_not_certify" }
+        },
+        {
+          "id": "ackPostShipment",
+          "type": "acknowledgement",
+          "label": "Section IV – Post Shipment Verification: the signatory company acknowledges and agrees to allow GF MIPS personnel, or an agreed-upon third party agent, to perform on-site post shipment verifications within 6 to 9 months following delivery of product and/or services."
+        }
+      ]
+    },
+    {
+      "id": "ownership",
+      "title": "Section V – Ownership & Control",
+      "description": "Ownership, management and semiconductor activities of the signatory company, plus FDP rule and due diligence obligations.",
+      "questions": [
+        {
+          "id": "ownedBy",
+          "type": "multi_choice",
+          "label": "The signatory company is owned by (check all that apply):",
+          "optionSet": "ownership_types"
+        },
+        { "id": "ownedByForeignMnc", "type": "textarea", "label": "Name(s) of the foreign multinational corporation(s) that own the company", "showIf": { "question": "ownedBy", "includes": "foreign_mnc" } },
+        { "id": "ownedByDomesticCommercial", "type": "textarea", "label": "Name(s) of the intra-country commercial entities or individuals that own the company", "showIf": { "question": "ownedBy", "includes": "domestic_commercial" } },
+        { "id": "ownedByFederalGovernment", "type": "textarea", "label": "Name(s) of the federal government agency or institution that owns the company", "showIf": { "question": "ownedBy", "includes": "federal_government" } },
+        { "id": "ownedByLocalGovernment", "type": "textarea", "label": "Name(s) of the local government agency or institution that owns the company", "showIf": { "question": "ownedBy", "includes": "local_government" } },
+        { "id": "ownedByPrivateEducation", "type": "textarea", "label": "Name(s) of the private educational institution or foundation that owns the company", "showIf": { "question": "ownedBy", "includes": "private_education" } },
+        {
+          "id": "managedBy",
+          "type": "multi_choice",
+          "label": "The signatory company is managed by or under the control of (check all that apply):",
+          "optionSet": "ownership_types"
+        },
+        { "id": "managedByForeignMnc", "type": "textarea", "label": "Name(s) and address(es) of the foreign multinational corporation(s)", "showIf": { "question": "managedBy", "includes": "foreign_mnc" } },
+        { "id": "managedByDomesticCommercial", "type": "textarea", "label": "Name(s) and address(es) of the intra-country commercial entities or individuals", "showIf": { "question": "managedBy", "includes": "domestic_commercial" } },
+        { "id": "managedByFederalGovernment", "type": "textarea", "label": "Name(s) and address(es) of the federal government agency or institution", "showIf": { "question": "managedBy", "includes": "federal_government" } },
+        { "id": "managedByLocalGovernment", "type": "textarea", "label": "Name(s) and address(es) of the local government agency or institution", "showIf": { "question": "managedBy", "includes": "local_government" } },
+        { "id": "managedByPrivateEducation", "type": "textarea", "label": "Name(s) and address(es) of the private educational institution or foundation", "showIf": { "question": "managedBy", "includes": "private_education" } },
+        {
+          "id": "ownerGovControlled",
+          "type": "yes_no",
+          "label": "Is the signatory company owned, funded or controlled by one of these government entities: Army, Navy, Marine, Air Force, Coast Guard, National Guard, Police, or a government Intelligence or Reconnaissance organization?",
+          "help": "\"Government\" means any government department, ministry, agency, instrumentality, military organization; a government-owned, funded or managed entity (e.g. energy, utilities, telecommunications, banks and health care); a political party; or a public international organization."
+        },
+        {
+          "id": "semiconductorRole",
+          "type": "multi_choice",
+          "label": "The signatory company manufactures or supports manufacture of semiconductor devices that are (check all that apply):",
+          "options": [
+            { "value": "standard", "label": "Standard general-purpose devices available to any buyer or distributor" },
+            { "value": "oem", "label": "Customized or application specific devices designed by the End User for its own use (OEM customer)" },
+            { "value": "foundry", "label": "Customized or application specific devices designed by the End User's customer (Foundry)" },
+            { "value": "other", "label": "Other" },
+            { "value": "none", "label": "None of the above" }
+          ]
+        },
+        {
+          "id": "semiconductorRoleOther",
+          "type": "text",
+          "label": "Please describe the other semiconductor devices.",
+          "showIf": { "question": "semiconductorRole", "includes": "other" }
+        },
+        {
+          "id": "usingBranches",
+          "type": "textarea",
+          "label": "What branches or departments of the signatory company will use the GF MIPS item(s)?"
+        },
+        {
+          "id": "ackFdp",
+          "type": "acknowledgement",
+          "label": "Foreign Direct Product rule: the signatory company acknowledges and agrees that GF MIPS's production facilities and equipment must be assumed to be subject to the EAR Foreign Direct Product (FDP) rule, 15 C.F.R. § 734.9 (e-k), and that commodities, equipment, materials, technology (data), software, source code, and services (e.g., a GDSII file produced by MIPS) that MIPS produces may be subject to the EAR if future transactions fall within the applicable product and destination scope of any FDP rule."
+        },
+        {
+          "id": "certDueDiligence",
+          "type": "certification",
+          "label": "Due diligence and notification: the signatory company will conduct appropriate due diligence to ensure compliance with U.S. export laws; will not divert items to prohibited destinations, end uses, or end users; will maintain records demonstrating compliance; will promptly notify GF MIPS at globaltrade@globalfoundries.com if any information provided becomes inaccurate, incomplete, or changes; and will promptly notify GF MIPS of any change in ownership, control, or transaction circumstances that may cause a violation of the above certifications."
+        },
+        {
+          "id": "certDueDiligenceExplain",
+          "type": "textarea",
+          "label": "Please explain why the signatory company does not certify.",
+          "showIf": { "question": "certDueDiligence", "equals": "does_not_certify" }
+        }
+      ]
+    },
+    {
+      "id": "attestation",
+      "title": "Certification of Authority",
+      "description": "Electronic signatures are not required. Identify the authorized representative who certifies these responses.",
+      "questions": [
+        { "id": "signatoryName", "type": "text", "label": "Full name of authorized representative" },
+        { "id": "signatoryTitle", "type": "text", "label": "Job title of authorized representative" },
+        { "id": "signatoryCompany", "type": "text", "label": "Full legal company/organization name" },
+        { "id": "signatoryPhone", "type": "phone", "label": "Phone" },
+        { "id": "signatoryEmail", "type": "email", "label": "Email" },
+        {
+          "id": "attestationConfirm",
+          "type": "confirm",
+          "label": "The undersigned certifies that they are an authorized representative of the company/organization named above and that the information provided is true, complete, and correct."
+        }
+      ]
+    }
+  ]
+}

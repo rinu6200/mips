@@ -1,0 +1,38 @@
+<!-- File for testing Configurator Studio embedding -->
+<!DOCTYPE html>
+<html>
+  <body>
+    <p>Atlas Explorer host (local) — Status: <span id="status">waiting for iframe</span></p>
+    <iframe
+      id="starling"
+      src="/embed/configurator/config_id_here?theme=dark"
+      style="width: 100%; height: 90vh; border: 1px solid #ccc"
+    ></iframe>
+    <script>
+      const TOKEN = ""; // paste an Entra access token
+      const iframe = document.getElementById("starling");
+      const status = document.getElementById("status");
+      window.addEventListener("message", (event) => {
+        const type = event.data?.type;
+        if (type === "starling:ready-for-token") {
+          const theme = new URL(iframe.src, location.origin).searchParams.get("theme");
+          if (theme === "light" || theme === "dark") {
+            iframe.contentWindow.postMessage(
+              { type: "atlasExplorer:theme", theme },
+              event.origin
+            );
+          }
+          if (TOKEN) {
+            iframe.contentWindow.postMessage(
+              { type: "atlasExplorer:token", accessToken: TOKEN },
+              event.origin
+            );
+          }
+        }
+        if (typeof type === "string" && type.startsWith("starling:")) {
+          status.textContent = type + (event.data?.message ? " — " + event.data.message : "");
+        }
+      });
+    </script>
+  </body>
+</html>

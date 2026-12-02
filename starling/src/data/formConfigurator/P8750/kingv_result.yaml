@@ -1,0 +1,130 @@
+# #############################################################################
+#
+# This work (c) MIPS Tech, a GlobalFoundries Company ("MIPS 
+# Tech") and its applicable affiliates.  All rights reserved.  Rights
+# reserved under the copyright laws of the United States of America
+# and other applicable countries.
+#
+# MIPS TECH PROPRIETARY / RESTRICTED CONFIDENTIAL - HEIGHTENED 
+# STANDARD OF CARE AND HEIGHTENED USE AND ACCESS RESTRICTIONS 
+# REQUIRED AS PER CONTRACT
+#
+# This code is confidential and proprietary to MIPS Tech and its 
+# applicable affiliates and may be disclosed only as permitted in 
+# writing by MIPS Tech.  Any copying, reproducing, modifying, use or 
+# disclosure of this code (in whole or in part) that is not expressly
+# permitted in writing by MIPS Tech is strictly prohibited.  At a 
+# minimum, this code is protected under trade secret, unfair 
+# competition and copyright laws of the United States and other 
+# countries.  Violations thereof may result in criminal penalties and 
+# fines.
+#
+# MIPS Tech reserves the right to change the code to improve 
+# function, design or otherwise.  MIPS Tech does not assume any 
+# liability arising out of the application or use of this code, or of 
+# any error or omission in such code.  Any warranties, whether 
+# express, statutory, implied or otherwise, including but not limited 
+# to the implied warranties of merchantability or fitness for a 
+# particular purpose, are excluded.  Except as expressly provided in 
+# any written license agreement from MIPS Tech, the furnishing of 
+# this code does not give recipient any license to any intellectual 
+# property rights, including any patent rights, that cover this code.
+#
+# The code shall not be exported or transferred for the purpose of 
+# reexporting in violation of any U.S. or non-U.S. regulation, 
+# treaty, Executive Order, law, statute, amendment or supplement 
+# thereto.
+#
+# This code may only be disclosed to the United States or other 
+# government (any, a "Government"), or to Government users, with 
+# prior written consent from MIPS Tech.  This code constitutes one or 
+# more of the following: commercial computer software, commercial 
+# computer software documentation or other commercial items.  If the 
+# user of this code, or any related documentation of any kind, 
+# including related technical data or manuals, is an agency, 
+# department, or other entity of the Government, the use, 
+# duplication, reproduction, release, modification, disclosure, or 
+# transfer of this code, or any related documentation of any kind, is
+# restricted in accordance with Federal Acquisition Regulation 12.212
+# for U.S. civilian agencies and Defense Federal Acquisition 
+# Regulation Supplement 227.7202 for U.S. military agencies.  
+# The use of this code by the Government is further restricted in
+# accordance with the terms of the license agreement(s) and/or 
+# applicable contract terms and conditions covering this code from 
+# MIPS Tech.
+#
+# #############################################################################
+# 
+# Delivery Information for customer, project, and identifiers.  
+DeliveryConfiguration:
+  Customer: "Mobileye"
+  Project: "EyeQ8"
+  IPBlock: "css"
+  IP: "P8700_R2"
+  ReleaseIPVersion: "" # Need to capture product versions where customers may have different versions of the same IP.
+  CodeName: "King-V-1.5"
+  RequestDate: "11-1-2025"
+  ConfigDescriptor: "4C_2T_0I_2ML2"
+  JiraIdentifier: "https://wavecomp.atlassian.net/browse/REL-40"  #Need to have REL ticket to connect for updating. 
+  DeliveryPackageName: "Mobileye.EyeQ8.css.P8700_R2.4C_2T_0I_2ML2.tar.gz" #Proposing standard format of release package name <Customer>.<Project>.<IPBlock>.<IP>.<ConfigDescriptor>.tar.gz  Maybe add date as well.
+  DeliveryRevisionTag: "" # Is this a Github or Perforce tag?  Need to capture the tag reproduce the deliverable.  Updated by packaging process and included in delivery.
+
+# Begin the IP configuration here.   Need to consider the flow of the configuration options.
+# Also need to understand how we enforce dependency checking or limiting the selections to 
+# necessary and supported options.  Consider adding comment before each option to explain the selection.
+P8700Configuration: #King-V 1.5
+  CMOptions:
+    num_clusters: 4  # Number of clusters in the mips_soc.  Do not show in config tool.
+    num_cores: 4
+    num_iocus: 0
+    ace: "Yes" 
+    mem_width: 256 
+    c_mem_ext_clk_en: "No"
+    regtc_impl: "Yes" 
+    num_aux: 1
+    aux0_data_width: 64
+    aux1_data_width: 0 #Only 1 Aux Port.  N/A for this config?
+    aux2_data_width: 0 #Only 1 Aux Port.  N/A for this config?
+    aux3_data_width: 0 #Only 1 Aux Port.  N/A for this config?
+    num_relay_stages_cm_mcp_core: 0 # Do not show in config tool.
+    num_pipes: 2 # Do not show in config tool.
+    ugcr: "Yes"
+  L2CacheOptions:
+    l2_cache_size: 2048
+    l2_pref: "Yes" # Spreadsheet value. grayed out.
+    l2_mem_sdb_override: 48 # Spreadsheet value.  grayed out.
+    l2_pfu_sdb_override: 48 # Spreadsheet value is blank.  grayed out.
+    l2_num_intv_override: 16
+    l2_missq_override: 96 # Spreadsheet value.  grayed out.
+  CoreOptions:
+    l1_icache_size: 64
+    l1_dcache_size: 64
+    num_harts: 2 # What is the right feature name?   num_harts?
+    fpu: "Yes" # Shogun feature name is fpu_present?   Command Line is differnt.
+    core_grad_slots: 2 #Spreadsheet value. grayed out.
+  IOCUOptions:
+    iocu_size: 0 # 0if num_iocu=0.
+    iocu_user_width: 0  # 0 if num_iocu=0.
+  ProtectionOptions:
+    icache_ecc: "Yes" #Spreadsheet value.  Crossed out.
+    dcache_ecc: "Yes"  #Spreadsheet value Crossed out.
+    axi_addr_parity: "Yes"
+    axi_data_parity: "Yes"
+    reg_parity: "Yes"
+    timeout_fault: "Yes" # Spreadhseet value grayed out.
+  InterruptOptions:
+    num_irqs: 37
+  DebugOptions:
+    dbu_present: "Yes" #ALways present.  Do not show in config tool.
+  TraceOptions:
+    trace_ena: "Yes"
+    tru_mem: 6 # SRAM Size
+    tru_PIB_ena: "Yes"  #Enable PIB.
+    tru_PIB_size: 16
+    tru_sys_ena: "No" #Enable SMEM.
+    trace_evt_ena: "Yes" # Event Trace
+    num_trace_sources: 5 #Need 5 sources for L2TRF.
+
+# Capture relevant tooling and environmental information here.   IN addition to the EDA tool chain, are there
+# other useful informaiton we need the customer to provide?
+FrontEndEDATool: "Synopsys"  # What tool is used?  Cadence, Synopsys?

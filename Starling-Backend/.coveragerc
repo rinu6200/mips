@@ -1,0 +1,14 @@
+[run]
+branch = True
+source = .
+omit =
+    tests/*
+    venv/*
+    site-packages/*
+    scratch/*
+    sitecustomize.py
+    scripts/generate_dashboard_data.py
+
+[report]
+show_missing = True
+precision = 1

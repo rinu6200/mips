@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Mention Notification</title>
+</head>
+
+<body style="margin:0;padding:0;background:#f7f8fa;font-family:Arial,Helvetica,sans-serif;color:#272525;">
+
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f7f8fa;padding:40px 20px;">
+    <tr>
+      <td align="center">
+
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
+          style="background:#ffffff;border:1px solid #e6e8eb;border-radius:10px;overflow:hidden;">
+
+          <!-- Header -->
+          <tr>
+            <td bgcolor="#ff6012" style="background:#ff6012;padding:28px 32px;">
+              <h2 style="margin:0;color:#ffffff;font-size:24px;font-weight:bold;">
+                You Were Mentioned
+              </h2>
+            </td>
+          </tr>
+
+          <!-- Content -->
+          <tr>
+            <td style="padding:36px 32px;">
+
+              <p style="margin:0 0 24px;font-size:16px;line-height:26px;color:#272525;">
+                Hi <strong>{{displayName}}</strong>,
+              </p>
+
+              <p style="margin:0 0 28px;font-size:15px;line-height:26px;color:#555555;">
+                <strong style="color:#272525;">{{userName}}</strong> mentioned you in a comment on
+                <a href="{{request_link}}" target="_blank" style="color:#ff6012;text-decoration:none;font-weight:bold;">
+                  {{issue_key}}
+                </a> at {{formatted_time}}.
+              </p>
+
+              <!-- Comment Card -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f7f8fa;
+                                       border:1px solid #ececec;
+                                       border-left:4px solid #ff6012;
+                                       border-radius:8px;">
+
+                <tr>
+                  <td style="padding:22px;">
+
+                    <div style="font-size:15px;
+                                                    font-weight:bold;
+                                                    color:#272525;
+                                                    margin-bottom:12px;">
+                      Comment
+                    </div>
+
+                    <div style="font-size:15px;
+                                                    line-height:26px;
+                                                    color:#555555;">
+                      {{comment}}
+                    </div>
+
+                  </td>
+                </tr>
+
+              </table>
+
+              <!-- Button -->
+              <table role="presentation" cellspacing="0" cellpadding="0" style="margin-top:32px;">
+                <tr>
+                  <td bgcolor="#ff6012" style="border-radius:6px;">
+                    <a href="{{request_link}}" target="_blank" style="display:inline-block;
+                                                   padding:14px 28px;
+                                                   font-size:15px;
+                                                   font-weight:bold;
+                                                   color:#ffffff;
+                                                   text-decoration:none;">
+                      View Comment
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:24px 32px;
+                                   background:#f7f8fa;
+                                   border-top:1px solid #e6e8eb;">
+
+              <p style="margin:0;
+                                      text-align:center;
+                                      font-size:12px;
+                                      line-height:20px;
+                                      color:#777777;">
+                This is an automated notification. Please do not reply to this email.
+              </p>
+
+            </td>
+          </tr>
+
+        </table>
+
+      </td>
+    </tr>
+  </table>
+
+</body>
+
+</html>

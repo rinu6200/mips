@@ -1,0 +1,198 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Optional: Add base styles for better consistency */
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
+    monospace;
+}
+
+/* Optional: Smooth scrolling for navigation */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Global selection styles */
+::selection {
+  color: #FF6012;
+  background-color: #ffebe1;
+}
+
+::-moz-selection {
+  color: #FF6012;
+  background-color: #ffebe1;
+}
+
+/* Thin Scrollbar Utility */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #e2e8f0;
+  border-radius: 10px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #cbd5e1;
+}
+
+@supports (-moz-appearance: none) {
+  .custom-scrollbar {
+    scrollbar-width: thin !important;
+    scrollbar-color: auto !important;
+  }
+}
+
+@layer base {
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --chart-1: oklch(0.809 0.105 251.813);
+    --chart-2: oklch(0.623 0.214 259.815);
+    --chart-3: oklch(0.546 0.245 262.881);
+    --chart-4: oklch(0.488 0.243 264.376);
+    --chart-5: oklch(0.424 0.199 265.638);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: oklch(0.205 0 0);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
+
+    --neutral-10: #f7f8fa;
+    --neutral-20: #e9ecf4;
+    --neutral-50: #f6f5f3;
+    --neutral-100: #D9D8D6;
+    --neutral-200: #C8C9C7;
+    --neutral-300: #B1B3B3;
+    --neutral-400: #97999B;
+    --neutral-500: #75787B;
+    --neutral-600: #52525B;
+    --neutral-700: #3F3F46;
+    --neutral-800: #27272A;
+    --neutral-900: #101820;
+  }
+
+  .dark {
+    --background: oklch(24.35% 0.000 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(28.91% 0.000 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.809 0.105 251.813);
+    --chart-2: oklch(0.623 0.214 259.815);
+    --chart-3: oklch(0.546 0.245 262.881);
+    --chart-4: oklch(0.488 0.243 264.376);
+    --chart-5: oklch(0.424 0.199 265.638);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
+
+    --neutral-10: #202020;
+    --neutral-20: #18222d;
+    --neutral-50: #27272A;
+    --neutral-100: #3F3F46;
+    --neutral-200: #52525B;
+    --neutral-300: #75787B;
+    --neutral-400: #97999B;
+    --neutral-500: #B1B3B3;
+    --neutral-600: #C8C9C7;
+    --neutral-700: #D9D8D6;
+    --neutral-800: #f6f5f3;
+    --neutral-900: #f7f8fa;
+  }
+
+  .theme {
+    --font-sans: var(--font-sans);
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+.hyperlink {
+  color: #FF6012 !important;
+  text-decoration: underline !important;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.hyperlink:hover {
+  opacity: 0.8;
+}
+
+@layer base {
+  /* Consolidated rules above */
+}
+
+/* Ensure color styling is preserved on bold, italic, underline, strike, and code elements inside prose/ticket containers */
+.prose [style*="color"] strong,
+.prose [style*="color"] em,
+.prose [style*="color"] u,
+.prose [style*="color"] del,
+.prose [style*="color"] code,
+.text-neutral-700 [style*="color"] strong,
+.text-neutral-700 [style*="color"] em,
+.text-neutral-700 [style*="color"] u,
+.text-neutral-700 [style*="color"] del,
+.text-neutral-700 [style*="color"] code {
+  color: inherit !important;
+}

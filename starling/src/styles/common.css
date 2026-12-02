@@ -1,0 +1,53 @@
+/* Common styles shared across all pages */
+
+.common-card {
+  background-color: white;
+  border: 1px solid #ccc;
+  box-shadow: 0px 4px 24px 0px rgba(0, 0, 0, 0.04);
+  border-radius: 16px;
+}
+
+.common-heading {
+  font-size: 1.5rem;
+  /* text-2xl */
+  font-weight: 700;
+  color: #111827;
+  /* gray-900 */
+}
+
+[data-checked] {
+  background: #db2777;
+  color: #fff;
+  border-color: #fff;
+}
+
+[data-slot="pagination-content"] a {
+  display: inline-flex;
+  padding: 20px;
+  margin-right: 8px;
+  text-align: center;
+  width: 10px;
+  border-color: black;
+  font-weight: bold;
+}
+
+[data-slot="badge"] {
+  border: 1px solid #eee;
+  border-radius: 15px;
+  padding: 15px 15px;
+  letter-spacing: 0.5px;
+  font-weight: 700;
+}
+
+/* Add more common styles here */
+
+
+.customer-status-active {
+  background-color: #ECFDF5;
+  color: #10B981;
+}
+
+.customer-status-inactive {
+  background-color: #F3F4F6;
+  color: #6B7280;
+}

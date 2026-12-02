@@ -1,0 +1,32 @@
+[
+    {
+        "title": "Heat Control in Compact Chips",
+        "description": "Techniques to reduce thermal buildup in de...",
+        "icon": "FileText"
+    },
+    {
+        "title": "Polaris v3.2 Update",
+        "description": "Highlights of the latest firmware improvements",
+        "icon": "Video"
+    },
+    {
+        "title": "Installing Ardent-X",
+        "description": "How to integrate the Ardent-X microchip in...",
+        "icon": "Video"
+    },
+    {
+        "title": "Secure Bootloaders Explained",
+        "description": "How secure boot protects microchip integrity",
+        "icon": "FileText"
+    },
+    {
+        "title": "Precision Timing in Automotive Systems",
+        "description": "How microchips manage synchronization across...",
+        "icon": "FileText"
+    },
+    {
+        "title": "Configuring NovaLink Interfaces",
+        "description": "Step-by-step setup for NovaLink I/O protocols in...",
+        "icon": "Video"
+    }
+]

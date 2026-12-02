@@ -1,0 +1,122 @@
+/** @type {import('tailwindcss').Config} */
+module.exports = {
+  darkMode: ["class"],
+  content: [
+    "./src/**/*.{js,jsx,ts,tsx}",
+    "./app/**/*.{js,jsx,ts,tsx}",
+  ],
+  safelist: [
+    "bg-brand-primary",
+    "bg-brand-primary/10",
+    "bg-status-success",
+    "bg-status-success/10",
+    "bg-status-warning",
+    "bg-status-warning/10",
+    "bg-status-danger",
+    "bg-status-info",
+    "bg-status-info/10",
+    "bg-accent-blue/10",
+    "bg-accent-teal/10",
+    "bg-accent-violet/10",
+    "bg-accent-pink/10",
+    "text-white",
+    "text-brand-primary",
+    "text-status-success",
+    "text-status-warning",
+    "text-status-danger",
+    "text-status-info",
+    "text-accent-blue",
+    "text-accent-teal",
+    "text-accent-violet",
+    "text-accent-pink",
+  ],
+  theme: {
+    extend: {
+      colors: {
+        border: "var(--border)",
+        input: "var(--input)",
+        ring: "var(--ring)",
+        background: "var(--background)",
+        foreground: "var(--foreground)",
+        primary: {
+          DEFAULT: "var(--primary)",
+          foreground: "var(--primary-foreground)",
+        },
+        secondary: {
+          DEFAULT: "var(--secondary)",
+          foreground: "var(--secondary-foreground)",
+        },
+        destructive: {
+          DEFAULT: "var(--destructive)",
+          foreground: "var(--destructive-foreground)",
+        },
+        muted: {
+          DEFAULT: "var(--muted)",
+          foreground: "var(--muted-foreground)",
+        },
+        accent: {
+          DEFAULT: "var(--accent)",
+          foreground: "var(--accent-foreground)",
+          purple: "#350078",
+          violet: "#AC4FC6",
+          pink: "#E10098",
+          blue: "#009CDE",
+          teal: "#00CFB4",
+        },
+        popover: {
+          DEFAULT: "var(--popover)",
+          foreground: "var(--popover-foreground)",
+        },
+        card: {
+          DEFAULT: "var(--card)",
+          foreground: "var(--card-foreground)",
+        },
+        brand: {
+          primary: "#FF6012",
+        },
+
+        text: {
+          heading: "#101820",
+          body: "#373A36",
+        },
+
+        status: {
+          success: "#8AC054",
+          warning: "#F5BA45",
+          danger: "#D94452",
+          info: "#4B89DA",
+        },
+
+        neutral: {
+          10: "var(--neutral-10)",
+          20: "var(--neutral-20)",
+          50: "var(--neutral-50)",
+          100: "var(--neutral-100)",
+          200: "var(--neutral-200)",
+          300: "var(--neutral-300)",
+          400: "var(--neutral-400)",
+          500: "var(--neutral-500)",
+          600: "var(--neutral-600)",
+          700: "var(--neutral-700)",
+          800: "var(--neutral-800)",
+          900: "var(--neutral-900)",
+        },
+        gray: {
+          10: "var(--neutral-10)",
+          20: "var(--neutral-20)",
+          50: "var(--neutral-50)",
+          100: "var(--neutral-100)",
+          200: "var(--neutral-200)",
+          300: "var(--neutral-300)",
+          400: "var(--neutral-400)",
+          500: "var(--neutral-500)",
+          600: "var(--neutral-600)",
+          700: "var(--neutral-700)",
+          800: "var(--neutral-800)",
+          900: "var(--neutral-900)",
+        },
+      },
+    },
+  },
+  plugins: [require("@tailwindcss/typography")],
+};

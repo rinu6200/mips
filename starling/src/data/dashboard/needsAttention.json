@@ -1,0 +1,32 @@
+[
+    {
+        "title": "SDK Toolkit v2.1",
+        "description": "Received 5 support tickets this month",
+        "icon": "Package"
+    },
+    {
+        "title": "Android 15 Network Interface",
+        "description": "Missing timing specifications documentation",
+        "icon": "FileText"
+    },
+    {
+        "title": "Advanced Security Module v2.0",
+        "description": "Documentation complete but unpublished",
+        "icon": "FileText"
+    },
+    {
+        "title": "Power Management IP",
+        "description": "Search trends increased 35% in support center",
+        "icon": "TrendingUp"
+    },
+    {
+        "title": "Secure Bootloaders Explained",
+        "description": "Required reading before May 06, 2025",
+        "icon": "Book"
+    },
+    {
+        "title": "Android 15 Network Interface",
+        "description": "Missing timing specifications documentation",
+        "icon": "FileText"
+    }
+]

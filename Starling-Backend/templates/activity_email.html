@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Activity Update</title>
+</head>
+
+<body style="margin:0;padding:0;background:#f4f6f9;font-family:Arial,Helvetica,sans-serif;color:#333333;">
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
+        style="background:#f4f6f9;padding:40px 20px;">
+        <tr>
+            <td align="center">
+
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
+                    style="background:#ffffff;border-radius:8px;overflow:hidden;border:1px solid #e5e7eb;">
+
+                    <!-- Header -->
+                    <tr>
+                        <td style="background:#ff6012;padding:24px 32px;" bgcolor="#ff6012">
+                            <h2 style="margin:0;color:#ffffff;font-size:22px;font-weight:600;">
+                                {{activity_title}}
+                            </h2>
+                        </td>
+                    </tr>
+
+                    <!-- Content -->
+                    <tr>
+                        <td style="padding:32px;">
+
+                            <p
+                                style="margin:0 0 10px;font-size:12px;font-weight:bold;color:#6b7280;text-transform:uppercase;letter-spacing:1px;">
+                                Request Notification
+                            </p>
+
+                            <h3 style="margin:0 0 25px;font-size:22px;line-height:30px;font-weight:600;">
+                                <a href="{{request_link}}" target="_blank" style="color:#ff6012;text-decoration:none;">
+                                    {{ticket_key}}
+                                </a>
+                                - {{ticket_summary}}
+                            </h3>
+
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
+                                style="border:1px solid #e5e7eb;border-radius:6px;background:#fafafa;">
+                                <tr>
+                                    <td style="padding:18px;">
+                                        <strong style="display:block;margin-bottom:8px;color:#111827;">
+                                            Activity
+                                        </strong>
+
+                                        <div style="font-size:15px;line-height:24px;color:#374151;">
+                                            {{summery}}
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
+                                style="margin-top:25px;">
+                                {{organization_row}}
+                                <tr>
+                                    <td style="padding-top:8px;font-size:14px;color:#6b7280;">
+                                        <strong>Updated By:</strong> {{updated_by}}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="padding-top:8px;font-size:14px;color:#6b7280;">
+                                        <strong>Updated At:</strong> {{formatted_time}}
+                                    </td>
+                                </tr>
+                            </table>
+
+                        </td>
+                    </tr>
+
+                    <!-- Footer -->
+                    <tr>
+                        <td style="padding:20px 32px;background:#f9fafb;border-top:1px solid #e5e7eb;">
+                            <p style="margin:0;font-size:12px;color:#9ca3af;text-align:center;">
+                                This is an automated notification. Please do not reply to this email.
+                            </p>
+                        </td>
+                    </tr>
+
+                </table>
+
+            </td>
+        </tr>
+    </table>
+
+</body>
+
+</html>

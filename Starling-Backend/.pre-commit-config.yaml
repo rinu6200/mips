@@ -1,0 +1,13 @@
+# Pre-commit configuration for Starling Backend
+# See https://pre-commit.com for more information
+
+repos:
+  - repo: local
+    hooks:
+      - id: run-unit-tests
+        name: Run unit tests on push
+        entry: python scripts/pre_push.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

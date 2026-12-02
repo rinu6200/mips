@@ -1,0 +1,294 @@
+{
+  "id": "us_person_v0_0",
+  "version": "0.0",
+  "title": "GF U.S. Person (Company or Organization) Attestation",
+  "shortTitle": "U.S. Person Attestation v0.0",
+  "sourceDocument": "GF U.S. Person (Company or Organization) Attestation v0.0 with Notes for Atlas Portal Request",
+  "intro": "This form is to be completed by the U.S. company or organization purchasing, receiving, accessing, or otherwise obtaining the GF MIPS Subject Item. The signatory party must identify all known consignees, integrators, ultimate end users, and other parties that will receive, access, use, and benefit from the Subject Item. GF MIPS employees, contractors, or partners are prohibited from completing this form on behalf of the party that receives and ultimately uses the GF MIPS items. Provide all information in English. Submissions containing abbreviations, acronyms, or PO Box numbers will be considered invalid.",
+  "optionSets": {},
+  "sections": [
+    {
+      "id": "company",
+      "title": "Company & Preparer",
+      "description": "Parent company, controlling entity and preparer information.",
+      "questions": [
+        {
+          "id": "hasParentCompany",
+          "type": "yes_no",
+          "label": "Does your company/organization have one or more parent companies/organizations?"
+        },
+        {
+          "id": "parentCompanies",
+          "type": "party_list",
+          "label": "Parent company(s)/organization(s)",
+          "includeWebsite": true,
+          "itemLabel": "Parent company",
+          "showIf": { "question": "hasParentCompany", "equals": "yes" }
+        },
+        {
+          "id": "hasControllingEntity",
+          "type": "yes_no",
+          "label": "Is your company/organization controlled by an entity other than a parent company listed above?"
+        },
+        {
+          "id": "controllingEntities",
+          "type": "party_list",
+          "label": "Controlling entity(s)",
+          "includeWebsite": true,
+          "itemLabel": "Controlling entity",
+          "showIf": { "question": "hasControllingEntity", "equals": "yes" }
+        },
+        { "id": "preparerName", "type": "text", "label": "Preparer's full name" },
+        { "id": "preparerEmail", "type": "email", "label": "Preparer's email" },
+        { "id": "preparerPhone", "type": "phone", "label": "Preparer's telephone number" }
+      ]
+    },
+    {
+      "id": "end_use",
+      "title": "Section I – Business & End Use",
+      "description": "General nature of your business and the specific end use of the GF MIPS items.",
+      "questions": [
+        {
+          "id": "businessNature",
+          "type": "textarea",
+          "label": "Describe in detail the nature of your company's business, including the types of customers your business supports."
+        },
+        {
+          "id": "specificEndUse",
+          "type": "textarea",
+          "label": "Describe, in great detail, how the Subject Item and any related defense articles, commodities, equipment, materials, software (including source code), technical data/technology, and services will be used.",
+          "help": "Please be as detailed as possible to allow for accurate determination of export licensing requirements. Vague or incomplete answers will not be accepted."
+        },
+        {
+          "id": "purchaser",
+          "type": "party",
+          "label": "The company/organization who is the purchaser of the Subject Item from GF MIPS is:"
+        },
+        {
+          "id": "endUseTypes",
+          "type": "multi_choice",
+          "label": "The Subject Item will be evaluated/purchased for the following end use (select all that apply):",
+          "options": [
+            { "value": "commercial", "label": "Commercial" },
+            { "value": "dual_use", "label": "Dual Use (i.e., commercial and military or proliferation applications)" },
+            { "value": "military", "label": "Military" },
+            { "value": "space", "label": "Space" }
+          ]
+        },
+        {
+          "id": "programMission",
+          "type": "text",
+          "label": "The Subject Item will be evaluated/purchased for the following program or mission:"
+        },
+        {
+          "id": "programGovFunded",
+          "type": "yes_no",
+          "label": "Is the program or mission funded, sponsored, directed, or controlled by a government space, defense, or intelligence organization?"
+        },
+        {
+          "id": "programGovFundedExplain",
+          "type": "textarea",
+          "label": "Please explain.",
+          "showIf": { "question": "programGovFunded", "equals": "yes" }
+        },
+        {
+          "id": "exportOutsideUs",
+          "type": "yes_no",
+          "label": "Will the Subject Item, any item incorporating the Subject Item, or any item developed or produced using the Subject Item, be exported, reexported, or transferred outside of the United States?"
+        },
+        {
+          "id": "exportOutsideUsParties",
+          "type": "textarea",
+          "label": "Identify the legal names, addresses, and roles of each party to whom an export, reexport, and/or transfer will be made.",
+          "showIf": { "question": "exportOutsideUs", "equals": "yes" }
+        },
+        {
+          "id": "militarySupport",
+          "type": "yes_no",
+          "label": "Will the Subject Item support or contribute to the operation, installation, maintenance, repair, overhaul, refurbishing, \"development,\" or \"production,\" of military items described on the United States Munitions List (\"USML\"), or items classified under ECCNs ending in \"A018\" or under \"600 series\" ECCNs?"
+        },
+        {
+          "id": "militarySupportExplain",
+          "type": "textarea",
+          "label": "Please explain.",
+          "showIf": { "question": "militarySupport", "equals": "yes" }
+        },
+        {
+          "id": "incorporationItem",
+          "type": "text",
+          "label": "The Subject Item will be evaluated/purchased for incorporation into, use with, or development or production of, the following item, assembly, module, or system:"
+        },
+        {
+          "id": "integrator",
+          "type": "party",
+          "label": "The party who will integrate the Subject Item into the item, assembly, module, or system listed above, or who will develop or produce it, is expected to be:"
+        },
+        {
+          "id": "itemJurisdiction",
+          "type": "single_choice",
+          "label": "The item, assembly, module, or system for which the Subject Item will be evaluated/purchased is:",
+          "options": [
+            { "value": "itar", "label": "Subject to the ITAR and controlled under a USML Category" },
+            { "value": "ear_eccn", "label": "Subject to the EAR and controlled under an ECCN" },
+            { "value": "ear99", "label": "Subject to the EAR and designated as EAR99" }
+          ]
+        },
+        {
+          "id": "usmlCategory",
+          "type": "text",
+          "label": "USML Category",
+          "showIf": { "question": "itemJurisdiction", "equals": "itar" }
+        },
+        {
+          "id": "eccn",
+          "type": "text",
+          "label": "ECCN",
+          "showIf": { "question": "itemJurisdiction", "equals": "ear_eccn" }
+        },
+        {
+          "id": "consignees",
+          "type": "party_list",
+          "label": "Complete list of the legal entity names and addresses of all consignees who will take possession of the Subject Item, any item into which it will be incorporated, and/or any item for which it will be used (including distributors, contractors, subcontractors, and testing facilities).",
+          "includeRole": true,
+          "itemLabel": "Consignee"
+        },
+        {
+          "id": "endItem",
+          "type": "text",
+          "label": "The end item for which the Subject Item will be evaluated/purchased is:",
+          "help": "End item is defined as a system, equipment or assembled commodity ready for its intended use. Only ammunition, or fuel or other energy source is required to place it in an operating state. Examples include ships, aircraft, computers, firearms, and milling machines."
+        },
+        {
+          "id": "endUseApplication",
+          "type": "text",
+          "label": "The ultimate end use application of the end item for which the Subject Item will be evaluated/purchased is:"
+        },
+        {
+          "id": "endItemPlatform",
+          "type": "text",
+          "label": "The specific end item platform for which the Subject Item will be evaluated/purchased is:"
+        },
+        {
+          "id": "ultimateEndUser",
+          "type": "party",
+          "label": "The ultimate end-user of the end item will be (i.e., who will own and operate the end item):"
+        },
+        {
+          "id": "endUserGovControlled",
+          "type": "yes_no",
+          "label": "Is the ultimate end-user owned, funded or controlled by one of these government entities: Army, Navy, Marine, Air Force, Coast Guard, National Guard, Police or Intelligence or Reconnaissance organization?"
+        }
+      ]
+    },
+    {
+      "id": "space",
+      "title": "Space Applications",
+      "description": "Shown because Space was selected as an end use.",
+      "showIf": { "question": "endUseTypes", "includes": "space" },
+      "questions": [
+        {
+          "id": "launchVehicleUse",
+          "type": "yes_no",
+          "label": "Will the item, assembly, module, or system be incorporated, or used directly or indirectly in, a launch vehicle, missile, sounding rocket, reusable launch system, or launch support equipment?"
+        },
+        {
+          "id": "launchVehicleExplain",
+          "type": "textarea",
+          "label": "Please identify and explain.",
+          "showIf": { "question": "launchVehicleUse", "equals": "yes" }
+        },
+        { "id": "spaceFunction", "type": "textarea", "label": "What function will the Subject Item support on or in the space platform?" },
+        { "id": "spacePurpose", "type": "textarea", "label": "What is the purpose/intent of the space program/project?" },
+        { "id": "launchProvider", "type": "text", "label": "Who will be the launch provider?" },
+        { "id": "launchDate", "type": "date", "label": "What is the expected launch date?" },
+        { "id": "launchVehicle", "type": "text", "label": "What is the expected launch vehicle?" }
+      ]
+    },
+    {
+      "id": "certifications",
+      "title": "End-Use & Party Certifications",
+      "description": "Signatory company certifications. A \"does not certify\" response requires an explanation for GTC's assessment.",
+      "questions": [
+        {
+          "id": "certRestrictedEndUse",
+          "type": "certification",
+          "label": "The Subject Item and any related defense articles, commodities, equipment, materials, software (including source code), technical data/technology, and services will not be used, directly or indirectly, for any restricted end use set forth in 15 C.F.R. § 744, except as specifically authorized by the U.S. Government. Furthermore, they will not be transferred to, repurposed for, or put into service for, or in support of, any of the restricted end uses set forth in 15 C.F.R. § 744, except as specifically authorized by the U.S. Government.",
+          "help": "Restricted end uses include, but are not limited to, nuclear activities, nuclear fuel cycle activities, rocket systems, unmanned aerial vehicles, chemical or biological weapons, maritime nuclear propulsion, certain camera systems or components, certain microprocessors, supercomputers, advanced-node ICs, certain advanced computing items, and semiconductor manufacturing equipment."
+        },
+        {
+          "id": "certRestrictedEndUseExplain",
+          "type": "textarea",
+          "label": "Please explain why the signatory company does not certify.",
+          "showIf": { "question": "certRestrictedEndUse", "equals": "does_not_certify" }
+        },
+        {
+          "id": "certRestrictedParties",
+          "type": "certification",
+          "label": "The Subject Item and any related items and services WILL NOT be exported, reexported, transferred, or otherwise made available—directly or indirectly—to any persons or entities listed on the U.S. Entity List, Denied Persons List; the OFAC Specially Designated Nationals (SDN) List; any Military End Users, as defined under the EAR; or entities subject to the OFAC or BIS \"50 Percent Rule\". The signatory company further certifies that it is not identified on, owned or controlled by, affiliated with, or acting on behalf of any party on the BIS Entity List, Denied Persons List, Unverified List, Military End User List, Military-Intelligence End User List, OFAC SDN List, Foreign Sanctions Evaders List, Non-SDN Consolidated Sanctions List, Sectoral Sanctions Identification List, Department of Defense Section 1260H List, or any other U.S. or non-U.S. government denied party list."
+        },
+        {
+          "id": "certRestrictedPartiesExplain",
+          "type": "textarea",
+          "label": "Please explain why the signatory company does not certify.",
+          "showIf": { "question": "certRestrictedParties", "equals": "does_not_certify" }
+        },
+        {
+          "id": "certEmbargo",
+          "type": "certification",
+          "label": "The Subject Item and any related items and services to be delivered by GF MIPS will not be sold or supplied, directly or indirectly (including through any third party), to or made available for use by or for, any party or person located in, ordinarily resident of, organized under the laws of, owned or controlled by the government of, or otherwise operating in Belarus, Cuba, Iran, North Korea, Russia, Syria, or the Crimea, Donetsk, Kherson, Luhansk, or Zaporizhzhia regions of Ukraine; or any other country, territory, or region subject to comprehensive U.S. sanctions or embargoes."
+        },
+        {
+          "id": "certEmbargoExplain",
+          "type": "textarea",
+          "label": "Please explain why the signatory company does not certify.",
+          "showIf": { "question": "certEmbargo", "equals": "does_not_certify" }
+        }
+      ]
+    },
+    {
+      "id": "obligations",
+      "title": "Section II – FDP Rule & Obligations",
+      "description": "Foreign Direct Product rule, licensing, due diligence, notification and post-shipment verification.",
+      "questions": [
+        {
+          "id": "ackFdp",
+          "type": "acknowledgement",
+          "label": "The signatory company acknowledges and agrees that GF MIPS's production facilities and equipment must be assumed to be subject to the EAR Foreign Direct Product (FDP) rule, 15 C.F.R. § 734.9 (e-k), and that commodities, equipment, materials, technology (data), software, source code, and services (e.g., a GDSII file produced by MIPS) that MIPS produces may be subject to the EAR if future transactions fall within the applicable product and destination scope of any FDP rule."
+        },
+        {
+          "id": "certLicensing",
+          "type": "certification",
+          "label": "The signatory company understands, acknowledges, and agrees that it is responsible for obtaining any required U.S. government and foreign government authorizations prior to any export, reexport, or transfer of GF MIPS items, including deemed exports to foreign persons within the United States. It will conduct appropriate due diligence to ensure compliance with U.S. export laws; will not divert items to prohibited destinations, end uses, or end users; will maintain records demonstrating compliance; and will promptly notify GF MIPS at globaltrade@globalfoundries.com if any information provided becomes inaccurate, incomplete, or changes, including any change in ownership, control, or transaction circumstances."
+        },
+        {
+          "id": "certLicensingExplain",
+          "type": "textarea",
+          "label": "Please explain why the signatory company does not certify.",
+          "showIf": { "question": "certLicensing", "equals": "does_not_certify" }
+        },
+        {
+          "id": "ackPostShipment",
+          "type": "acknowledgement",
+          "label": "The signatory company acknowledges and agrees to allow GF MIPS personnel, or an agreed-upon third party agent, to perform on-site post shipment verifications within 6 to 9 months following delivery of product and/or services."
+        }
+      ]
+    },
+    {
+      "id": "attestation",
+      "title": "Certification of Authority",
+      "description": "Electronic signatures are not required. Identify the authorized representative who certifies these responses.",
+      "questions": [
+        { "id": "signatoryName", "type": "text", "label": "Full name of authorized representative" },
+        { "id": "signatoryTitle", "type": "text", "label": "Job title of authorized representative" },
+        { "id": "signatoryCompany", "type": "text", "label": "Full legal company/organization name" },
+        { "id": "signatoryPhone", "type": "phone", "label": "Phone" },
+        { "id": "signatoryEmail", "type": "email", "label": "Email" },
+        {
+          "id": "attestationConfirm",
+          "type": "confirm",
+          "label": "The undersigned certifies that they are an authorized representative of the company/organization named above and that the information provided is true, complete, and correct."
+        }
+      ]
+    }
+  ]
+}

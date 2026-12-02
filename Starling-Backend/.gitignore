@@ -1,0 +1,48 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+*.env
+.env.local
+*.log
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.json
+coverage.xml
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Elastic Beanstalk Files
+.elasticbeanstalk/*
+!.elasticbeanstalk/*.cfg.yml
+!.elasticbeanstalk/*.global.yml
+
+ 
+# OS files
+.DS_Store
+Thumbs.db
+ 
+# AWS
+.aws/
+ 
+# IDE
+.vscode/
+.idea/
+
+# Test Scripts
+scripts/jfrog_test.py
+scripts/ae_token_generation.py
+ 
+coverage_history.json
+coverage.json
+dashboard_data.json
+dashboard.html
+report.xml

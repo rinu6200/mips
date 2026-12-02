@@ -1,0 +1,23 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+.venv
+venv/
+env/
+*.log
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+.pytest_cache/
+htmlcov/
+.coverage
+
+# Never deploy secrets
+.env.*
+set_env_command.txt
+prod_vars.txt
+printenv_to_setenv.py

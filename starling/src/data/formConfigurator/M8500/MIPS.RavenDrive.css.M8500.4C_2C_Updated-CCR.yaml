@@ -1,0 +1,138 @@
+# #############################################################################
+#
+# This work (c) MIPS, a GlobalFoundries Company ("MIPS 
+# Tech") and its applicable affiliates.  All rights reserved.  Rights
+# reserved under the copyright laws of the United States of America
+# and other applicable countries.
+#
+# MIPS TECH PROPRIETARY / RESTRICTED CONFIDENTIAL - HEIGHTENED 
+# STANDARD OF CARE AND HEIGHTENED USE AND ACCESS RESTRICTIONS 
+# REQUIRED AS PER CONTRACT
+#
+# This code is confidential and proprietary to MIPS Tech and its 
+# applicable affiliates and may be disclosed only as permitted in 
+# writing by MIPS Tech.  Any copying, reproducing, modifying, use or 
+# disclosure of this code (in whole or in part) that is not expressly
+# permitted in writing by MIPS Tech is strictly prohibited.  At a 
+# minimum, this code is protected under trade secret, unfair 
+# competition and copyright laws of the United States and other 
+# countries.  Violations thereof may result in criminal penalties and 
+# fines.
+#
+# MIPS Tech reserves the right to change the code to improve 
+# function, design or otherwise.  MIPS Tech does not assume any 
+# liability arising out of the application or use of this code, or of 
+# any error or omission in such code.  Any warranties, whether 
+# express, statutory, implied or otherwise, including but not limited 
+# to the implied warranties of merchantability or fitness for a 
+# particular purpose, are excluded.  Except as expressly provided in 
+# any written license agreement from MIPS Tech, the furnishing of 
+# this code does not give recipient any license to any intellectual 
+# property rights, including any patent rights, that cover this code.
+#
+# The code shall not be exported or transferred for the purpose of 
+# reexporting in violation of any U.S. or non-U.S. regulation, 
+# treaty, Executive Order, law, statute, amendment or supplement 
+# thereto.
+#
+# This code may only be disclosed to the United States or other 
+# government (any, a "Government"), or to Government users, with 
+# prior written consent from MIPS Tech.  This code constitutes one or 
+# more of the following: commercial computer software, commercial 
+# computer software documentation or other commercial items.  If the 
+# user of this code, or any related documentation of any kind, 
+# including related technical data or manuals, is an agency, 
+# department, or other entity of the Government, the use, 
+# duplication, reproduction, release, modification, disclosure, or 
+# transfer of this code, or any related documentation of any kind, is
+# restricted in accordance with Federal Acquisition Regulation 12.212
+# for U.S. civilian agencies and Defense Federal Acquisition 
+# Regulation Supplement 227.7202 for U.S. military agencies.  
+# The use of this code by the Government is further restricted in
+# accordance with the terms of the license agreement(s) and/or 
+# applicable contract terms and conditions covering this code from 
+# MIPS Tech.
+#
+# #############################################################################
+#
+#
+# Delivery Information for customer, project, and identifiers.  
+DeliveryConfiguration:
+  Customer: "MIPS" # MIPS to identify. Need to be able to dynamically add new customers.  Must have Customer name to enforce entitlement cheeck before configuring IP.
+  Project: RavenDrive" #Customer will define their project.  Need to store poject names for custoemr to select again or enter new project name.
+  IPBlock: "css" # MIPS Internal field. What block is being created.  Do we create different Yaml for different blocks?
+  IP: "M8500" # Customer Selects IP.  Identify the IP.   Config tool will support product numbers.
+  ReleaseIPVersion: "" # MIPS provided field.  Need to capture product versions where customers may have different versions of the same IP.   MIPS provides drop down of valid IP versions.
+  ConfigDescriptor: "4CV_2C_4H_Updated" # Customer enters this to distinguish configurations where there might be conflicting IP.   MIPS can provide recommendation a the time of saving the config.
+  CodeName: "Raven" # May need code name of IP for the validation and packaging flows. Do we need CPUName? Not exposed to customer.
+  RequestDate: "11-1-2025"  # MIPS inernal field.  Capture when the request occurred.
+  JiraIdentifier: "https://wavecomp.atlassian.net/browse/REL-??"  #  MIPS internal field.  Need to have REL ticket to connect for updating.  Work with Joseph to figure out CLI Jira creation.
+  DeliveryPackageName: "MIPS.RavenDrive.css.M8500.4CV_2C_4H_Updated.tar.gz" #MIPS internal field. Proposing standard format of release package name <Customer>.<Project>.<IPBlock>.<IP>.<ConfigDescriptor>.tar.gz  Maybe add RequestDate and ReleaseIpVersion as well.
+  DeliveryRevisionTag: "" # Is this a Github or Perforce tag?  Need to capture the tag reproduce the deliverable.  Updated by packaging process and included in delivery.  Metadata for the portal.
+
+# Begin the IP configuration here.   Need to consider the flow of the configuration options.  Customer to configure from top down.
+# Also need to understand how we enforce dependency checking or limiting the selections to 
+# necessary and supported options.  Consider adding comment before each option to explain the selection.
+M8500Configuration: # Raven
+  CorviOptions:
+    num_corvi: 4  # Number of corvi.  Not shown in config tool.   Does this drive the CIC, DBG RTL connections in any way?
+    num_cores_per_corvi: 2  #Core per each Corvi.  1 or 2.
+    mft_bus_interface_width: 128 # Using the same width for the M,F,and T bus interfaces.
+    flash_port_en: "Yes" # Flash Port Enable.
+    ll_port_en: "Yes" # Low Latency Port Enable.
+    prs_dma_port_en: "Yes" # DMA port Enable.
+    num_gpio_ports: 64  # Number of GPIO Ports.
+    num_mailbox_events: 64 # Mailbox events   Not shown in config tool.  
+    watchdog_timers: "Internal" # What is the RD value?  What is the default here?   Not shown in config tool.
+  CoreOptions:
+    num_harts: 4 #Harts per core.
+    l1_icache_size: 32  # in kB
+    l1_dcache_size: 32  # in kB.
+    itcm_size: 128  # Size in kB
+    dtcm_size: 128  # size in kB
+    utcm_size: 256  # size in kB
+    num_itcm_banks: 4 # Calculate.  Not shown in config tool.
+    num_dtcm_banks: 8 # Calculate.  Not shown in config tool.
+    num_utcm_banks: 16 # Calculate.  Not shown in config tool.
+    fpu_present: "Yes" # Floating Point present.
+    num_fp_reg_files: 4 # 0 if fpu_present=No.  Calculate = num_harts
+    trig_support_en: "Yes" # "No" if fpu_present=No.
+    num_perf_counters_per_hart: 4 #Performance Counters  Not shown in config tool.
+  ProtectionOptions:
+    pmp-spmp_csr_entries_per_hart: 64 # Memory Protection.    
+    worldguard_support_en: "Yes" #worldguard support?
+    biu_parity: "Yes" #Interface parity for AXI Addr/data? Needed for ASIL B/D Case.  Not shown until we have non-safe Raven.
+  CLICOptions:  # Do we allow customers to configure this?  Sean recommends max values as default.
+    num_clic_irqs: 96 # Calculate this in tool.  
+    num_clic_per_hart_irqs: 4 #Default to 4.  
+    num_clic_per_core_irqs: 16 #Default to 16
+    num_clic_global_corvi_irqs: 32 #default to 32.  
+    num_clic_irq_control_bits: 8 #Default to 8.
+    num_clic_rtmt_wake_events: 16  # Default to 16.
+  CoreDebugOptions:
+    num_instruction_breakpoints_per_hart: 8 # Instruction Breakpoints. Not shown in config tool.
+    num_data_breakpoints_per_hart: 4 #Data Breakpoints. Not shown in config tool.
+
+# Will need to make these other IP configurations into separate YAML files.  Capturing here for the development cycle.
+CICConfiguration:  #does number of corvi factor into this configuration?
+  num_cic_irqs: 64  #8 interrupts per slice.  64 is max value/default.
+  num_cic_harts: 32  # Default to 32.
+
+DBMConfiguration:  #does number of corvi factor into this configuration?   Not shown in config tool.
+  num_harts_dm: 32 # Default to 32.
+
+TraceFunnelConfiguration:  #does number of corvi factor into this configuration?  
+  smem_sink: "Yes" #SMEM output option    Not shown in config tool.
+  oft_trace_sink: "PIB" #what are the values?  Do we need PIB size?   Not shown in config tool.
+  num_trace_sources: 4   # Not shown in config tool.   Same as number of Corvi modules.
+
+
+# Capture relevant tooling and evnironmental information here.   In addition to the EDA tool chain, are there
+# other useful informaiton we need the customer to provide?
+FrontEndEDATool: "Synopsys"
+Vendor:
+  name: "GF"
+  library: "lvt"
+  node: "22nm"
+
+

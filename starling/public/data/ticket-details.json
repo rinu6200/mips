@@ -1,0 +1,86 @@
+{
+    "id": "1457",
+    "title": "Integration error with peripheral bus",
+    "description": "We are experiencing an integration error with the peripheral bus on our test board. The error occurs when we attempt to initialize the peripherals. Error code: 0x4A3B. We've tried standard clock configurations but nothing seems to work.",
+    "status": "In Progress",
+    "priority": "Urgent",
+    "assignee": {
+        "initials": "MJ",
+        "name": "Matt Johnson",
+        "backgroundColor": "#00CFB4"
+    },
+    "submitter": "John Davis",
+    "requester": "John Davis",
+    "customer": "Acme Electronics",
+    "project": "ACME-CPU-23",
+    "watchers": [
+        {
+            "initials": "KM",
+            "name": "Kurt Martin",
+            "backgroundColor": "#FF6012"
+        }
+    ],
+    "tags": [
+        "Bug",
+        "Hardware"
+    ],
+    "timeline": {
+        "createdAt": "Apr 27, 2025 - 10:32 am",
+        "slaStatus": "Met (2 hrs)",
+        "timeInStatus": "14 hours",
+        "totalTime": "48 hours (ongoing)"
+    },
+    "insights": {
+        "relatedTickets": 2,
+        "knowledgeBaseArticles": 1,
+        "attachmentsCount": 3
+    },
+    "messages": [
+        {
+            "id": "m1",
+            "author": {
+                "initials": "JD",
+                "name": "John Davis",
+                "organization": "Acme Electronics",
+                "backgroundColor": "#350078"
+            },
+            "timestamp": "Apr 27, 2025 - 10:32",
+            "content": "We are experiencing an integration error with the peripheral bus on our test board. The error occurs when we attempt to initialize the peripherals. Error code: 0x4A3B",
+            "attachments": [
+                {
+                    "name": "error_log.txt test_configuration.pdf"
+                }
+            ]
+        },
+        {
+            "id": "m2",
+            "author": {
+                "initials": "KM",
+                "name": "Kurt Martin",
+                "organization": "MIPS",
+                "backgroundColor": "#FF6012"
+            },
+            "isInternal": true,
+            "timestamp": "Apr 27, 2025 - 10:32",
+            "content": "@Matt Johnson - This seems similar to 1301. Check the timing parameters in section 7.3 of the integration guide. Might be a clock synchronization issue.",
+            "links": [
+                {
+                    "id": "l1",
+                    "label": "1301",
+                    "url": "#"
+                }
+            ]
+        },
+        {
+            "id": "m3",
+            "author": {
+                "initials": "MJ",
+                "name": "Me",
+                "organization": "MIPS",
+                "backgroundColor": "#00CFB4"
+            },
+            "timestamp": "Apr 27, 2025 - 10:32",
+            "content": "Thank you for reporting this issue. I'm investigating the error. Can you confirm if you're using the default clock configuration or have modified the peripheral clock settings?"
+        }
+    ]
+}
