@@ -127,7 +127,7 @@ export function OnlineQuestionnaire({
                                         type="button"
                                         onClick={() => onSectionChange(p.id)}
                                         aria-current={active ? "step" : undefined}
-                                        className={`w-full text-left rounded-lg px-3 py-2 flex items-start gap-2 transition-colors ${active ? "bg-brand-primary/10 text-brand-primary" : "hover:bg-neutral-100 dark:hover:bg-neutral-800"}`}
+                                        className={`w-full text-left rounded-lg px-3 py-2 flex items-start gap-2 transition-colors ${active ? "bg-brand-primary/10 text-brand-primary" : "hover:bg-neutral-100 dark:hover:bg-neutral-100"}`}
                                     >
                                         {p.complete
                                             ? <CheckCircle2 className="w-4 h-4 mt-0.5 text-status-success flex-shrink-0" aria-label="Complete" />

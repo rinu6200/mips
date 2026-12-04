@@ -306,7 +306,7 @@ async def resubmit_ticket_intake(ticket_key: str, body: ResubmitEvalIntakeReques
     if error:
         return error
 
-    fields: Dict[str, Any] = {"summary": body.summary, "description": description_for(intake, template)}
+    fields: Dict[str, Any] = {"summary": body.summary}
     if EVAL_PRODUCT_CUSTOM_FIELD:
         fields[EVAL_PRODUCT_CUSTOM_FIELD] = {"id": body.evalProductId}
     if EVAL_LICENSE_TYPE_CUSTOM_FIELD and body.licenseType.strip():
@@ -317,6 +317,11 @@ async def resubmit_ticket_intake(ticket_key: str, body: ResubmitEvalIntakeReques
     updated = await jira_client.update_issue(ticket_key, fields)
     if not updated.get("success"):
         return JSONResponse(status_code=500, content={"success": False, "error": "Failed to update the evaluation request"})
+
+    # Best effort: the summary is a convenience for Jira users; the stored intake is authoritative.
+    described = await jira_client.update_issue(ticket_key, {"description": description_for(intake, template)})
+    if not described.get("success"):
+        logger.warning(f"[intake_service] [resubmit_ticket_intake][{ticket_key}] description not updated: {described.get('error')}")
 
     owner = _owner(session_data)
     try:

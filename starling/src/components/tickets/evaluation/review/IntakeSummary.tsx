@@ -11,8 +11,8 @@ import { ORGANIZATION_TYPES, resolvedOrganizations } from "@/utils/evaluation/in
 function Row({ label, value, flagged }: { label: string; value: React.ReactNode; flagged?: boolean }) {
     return (
         <div className={`grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-1 md:gap-4 py-2 border-b border-border last:border-0 ${flagged ? "bg-amber-50 dark:bg-amber-900/20 -mx-2 px-2 rounded" : ""}`}>
-            <Text size="sm" color="neutral-500" className="leading-snug">{label}</Text>
-            <div className="text-sm text-neutral-900 dark:text-neutral-200 whitespace-pre-wrap break-words flex items-start gap-1.5">
+            <Text size="sm" color="neutral-600" className="leading-snug">{label}</Text>
+            <div className="text-sm text-neutral-900 dark:text-neutral-800 whitespace-pre-wrap break-words flex items-start gap-1.5">
                 {flagged && <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" aria-label="Requires GTC attention" />}
                 <span>{value || "—"}</span>
             </div>

@@ -94,7 +94,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
               <Button type="button" variant="ghost" size="sm" onClick={() => changeMonth(-1)} className="p-1">
                 <ChevronLeft className="w-4 h-4" />
               </Button>
-              <div className="text-sm font-bold text-text-heading">
+              <div className="text-sm font-bold">
                 {monthNames[viewDate.getMonth()]} {viewDate.getFullYear()}
               </div>
               <Button type="button" variant="ghost" size="sm" onClick={() => changeMonth(1)} className="p-1">

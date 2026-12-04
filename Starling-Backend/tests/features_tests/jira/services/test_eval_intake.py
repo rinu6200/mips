@@ -286,9 +286,11 @@ async def test_intake_request_creates_ticket_with_summary_and_stores_intake():
 
     assert res["success"] is True
     payload = mock_jira.create_service_desk_ticket.call_args.args[0]
-    assert payload["isAdfRequest"] is True
-    assert payload["requestFieldValues"]["description"]["type"] == "doc"
+    assert "description" not in payload["requestFieldValues"]
     assert "intake" not in payload and "form" not in payload
+    description_call = next(c for c in mock_jira._make_request.call_args_list if "description" in (c.kwargs.get("json_data") or {}).get("fields", {}))
+    assert description_call.args[:2] == ("PUT", "/rest/api/3/issue/ATLPORTAL-9")
+    assert description_call.kwargs["json_data"]["fields"]["description"]["type"] == "doc"
     mock_jira.submit_jsm_form.assert_not_called()
     ticket_key, stored, owner = store.add_version.call_args.args
     assert (ticket_key, owner, stored["questionnaireId"]) == ("ATLPORTAL-9", EMAIL, US_PERSON_TEMPLATE_ID)

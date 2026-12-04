@@ -400,16 +400,18 @@ async def create_eval_license_request(
             )
 
         intake_payload = None
+        intake_description = None
         if request.intake is not None:
             from features.jira.services.evaluation.intake_service import description_for, prepare_intake
 
             intake_payload, intake_template, intake_error = prepare_intake(request.intake, session_data)
             if intake_error:
                 return intake_error
-            # The intake replaces the legacy ProForma questionnaire.
+            # The intake replaces the legacy ProForma questionnaire. The summary description is
+            # written after creation because the Eval request type may not expose Description
+            # on its portal request form, and Jira rejects the whole create in that case.
             body.pop("form", None)
-            body["isAdfRequest"] = True
-            body.setdefault("requestFieldValues", {})["description"] = description_for(intake_payload, intake_template)
+            intake_description = description_for(intake_payload, intake_template)
 
         # Resolve numeric media IDs in description ADF to UUIDs if it is ADF
         if isinstance(body, dict) and "requestFieldValues" in body:
@@ -489,6 +491,17 @@ async def create_eval_license_request(
             if issue_key and intake_payload is not None:
                 from features.jira.services.evaluation.intake_service import finalize_created_intake
 
+                try:
+                    desc_res = await jira_client._make_request(
+                        "PUT",
+                        f"/rest/api/3/issue/{issue_key}",
+                        json_data={"fields": {"description": intake_description}},
+                        force_basic=False,
+                    )
+                    if isinstance(desc_res, dict) and desc_res.get("error"):
+                        logger.warning(f"[eval_service] [create_eval_license_request][{issue_key}] description not set: {desc_res.get('error')}")
+                except Exception as exc:
+                    logger.warning(f"[eval_service] [create_eval_license_request][{issue_key}] description not set: {exc}")
                 await finalize_created_intake(jira_client, issue_key, intake_payload, session_data)
 
         if not created_request or "error" in created_request:
