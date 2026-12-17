@@ -25,6 +25,8 @@ interface TicketHeaderProps {
     ticket: TicketData;
     onUpdate?: () => void;
     daysInStatus?: number | null;
+    trainingRequestTypeId?: string;
+    canApproveOnlineTraining?: boolean;
 }
 
 const TOP_DROPDOWN_ITEMS = [
@@ -34,7 +36,7 @@ const TOP_DROPDOWN_ITEMS = [
     { label: 'Export Details', icon: FileDown, variant: 'default' as const },
 ];
 
-export const TicketHeader: React.FC<TicketHeaderProps> = ({ ticket, onUpdate, daysInStatus }) => {
+export const TicketHeader: React.FC<TicketHeaderProps> = ({ ticket, onUpdate, daysInStatus, trainingRequestTypeId, canApproveOnlineTraining = false }) => {
     const router = useRouter();
     const { showToast } = useToast();
     const searchParams = useSearchParams();
@@ -123,12 +125,26 @@ export const TicketHeader: React.FC<TicketHeaderProps> = ({ ticket, onUpdate, da
 
 
 
+    const isTrainingRequest = trainingRequestTypeId
+        ? ticket.requestTypeId === trainingRequestTypeId
+        : Boolean(ticket.requestType?.toLowerCase().includes('training'));
+
+    const isOnlineTrainingApprover = Boolean(canApproveOnlineTraining);
+
     const isGtcUser = isTradeComplianceUser(user?.email);
     const availableTransitions = React.useMemo(() => {
-        if (isGtcUser) return transitions;
-        // Non-GTC agents must not move a ticket into the GTC-only statuses.
-        return transitions.filter((t) => !isGtcRestrictedStatus(t.to?.name));
-    }, [transitions, isGtcUser]);
+        let filtered = transitions;
+        if (!isGtcUser) {
+            // Non-GTC agents must not move a ticket into the GTC-only statuses.
+            filtered = filtered.filter((t) => !isGtcRestrictedStatus(t.to?.name));
+        }
+        if (isTrainingRequest && !isOnlineTrainingApprover) {
+            filtered = filtered.filter(
+                (t) => (t.to?.name || '').trim().toLowerCase() !== 'online-training approved'
+            );
+        }
+        return filtered;
+    }, [transitions, isGtcUser, isTrainingRequest, isOnlineTrainingApprover]);
 
     const isStatusDisabled = React.useMemo(() => {
         if (isTransitioning) return true;
@@ -139,8 +155,8 @@ export const TicketHeader: React.FC<TicketHeaderProps> = ({ ticket, onUpdate, da
         const isEvalRequest = ticket.requestType?.toLowerCase().includes('eval') || ticket.requestTypeId === process.env.NEXT_PUBLIC_JIRA_EVAL_REQUEST_TYPE_ID;
 
         if (isCustomer) {
-            // For eval requests, we should not show the transition dropdown to the customer at all
-            if (isEvalRequest) {
+            // For eval and training requests, we should not show the transition dropdown to the customer at all
+            if (isEvalRequest || isTrainingRequest) {
                 return true;
             }
             // For support requests, hide transitions unless it is done/resolved/closed
@@ -160,6 +176,12 @@ export const TicketHeader: React.FC<TicketHeaderProps> = ({ ticket, onUpdate, da
                     }
                 }
             }
+            // Agent view logic for Online Training Requests
+            if (isTrainingRequest && currentStatus === 'pending online-training approval') {
+                if (!isOnlineTrainingApprover) {
+                    return true;
+                }
+            }
         }
 
         if (currentStatus === 'pending product approval') {
@@ -167,7 +189,7 @@ export const TicketHeader: React.FC<TicketHeaderProps> = ({ ticket, onUpdate, da
         }
 
         return false;
-    }, [isTransitioning, availableTransitions, isCustomer, selectedStatus, ticket.requestType, ticket.requestTypeId, user?.username, user?.email]);
+    }, [isTransitioning, user?.isImpersonating, availableTransitions, isCustomer, selectedStatus, ticket.requestType, ticket.requestTypeId, isTrainingRequest, isOnlineTrainingApprover, user?.username, user?.email]);
 
     const getTicketVariant = (status: string): any => getTicketStatusVariant(status);
 

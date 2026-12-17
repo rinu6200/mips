@@ -6,7 +6,10 @@ import { MoreVertical } from 'lucide-react';
 import { useConfiguratorHeader } from '@/components/configurator/header/ConfiguratorHeaderContext';
 import { useConfiguratorViewerEmail } from '@/components/configurator/ConfiguratorViewerContext';
 import { SaveAsConfigurationDialog, type SaveAsConfigurationPayload } from '@/components/configurator/dialog/SaveAsConfigurationDialog';
-import { OpenProjectConfigsDialog,type OpenProjectConfigsDialogProps} from '@/components/configurator/dialog/OpenProjectConfigsDialog';
+import {
+  OpenProjectConfigsDialog,
+  type OpenProjectConfigsDialogProps,
+} from '@/components/configurator/dialog/OpenProjectConfigsDialog';
 import { DeleteConfigurationDialog, type DeleteConfigurationDialogMode} from '@/components/configurator/dialog/DeleteConfigurationDialog';
 import { RenameConfigurationDialog, type RenameConfigurationDialogMode,} from '@/components/configurator/dialog/RenameConfigurationDialog';
 import { MoveConfigurationDialog, type MoveConfigurationDialogMode,} from '@/components/configurator/dialog/MoveConfigurationDialog';
@@ -35,7 +38,7 @@ export type ConfiguratorConfigActionsProps = {
    * that require a persisted config (e.g. unsaved draft header).
    */
   context: ConfiguratorConfigActionContext | null;
-  /** When set, shows “Open another config” and mounts {@link OpenProjectConfigsDialog}. */
+  /** When set, shows “Open Another Config” and opens the picker for this project. */
   openAnotherConfig?: ConfiguratorOpenAnotherConfigProps | null;
   /** Extra items after the standard set (e.g. “Download” on IP deliverables rows). */
   trailingDropdownItems?: ConfiguratorDropdownItem[];
@@ -305,6 +308,7 @@ export function ConfiguratorConfigActions({
           open={saveAsOpen}
           onClose={() => setSaveAsOpen(false)}
           defaultProjectId={saveAsDefaultProjectId}
+          defaultLogoId={context.logoId}
           sourceConfigurationName={saveAsSourceName}
           onSaveAs={handleSaveAs}
         />
@@ -342,6 +346,7 @@ export function ConfiguratorConfigActions({
           onClose={() => setDetailsOpen(false)}
           configurationName={context.configurationName.trim() || 'Untitled Config'}
           projectName={context.projectDisplayName ?? null}
+          logoId={context.logoId ?? null}
           ipDisplayName={context.ipDisplayName ?? null}
           ownerDisplayName={context.authorDisplayName ?? null}
           ownerEmail={context.authorEmail ?? null}

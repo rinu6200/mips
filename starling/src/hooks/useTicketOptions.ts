@@ -343,6 +343,27 @@ export function useTicketOptions() {
     });
   }, []);
 
+  const fetchTrainingProductOptions = useCallback(async (requestTypeId: string): Promise<TicketOption[]> => {
+    const cacheKey = `training-product-options-v1-${requestTypeId}`;
+
+    return fetchWithCache(cacheKey, async () => {
+      try {
+        const response = await http.get(`/api/jira/requesttype/${requestTypeId}/field/training-request-products/options`);
+        if (!response.ok) return [];
+
+        const data = await response.json();
+        const opts: any[] = Array.isArray(data) ? data : (data.options || []);
+        return opts.map((opt: any) => ({
+          value: opt.value || opt.label || '',
+          label: opt.label || opt.value || 'Unknown'
+        }));
+      } catch (err) {
+        console.error('Error fetching training product options:', err);
+        return [];
+      }
+    });
+  }, []);
+
   const fetchGFEvalProductOptions = useCallback(async (requestTypeId: string): Promise<TicketOption[]> => {
     const cacheKey = `gf-eval-product-options-${requestTypeId}`;
 
@@ -365,28 +386,36 @@ export function useTicketOptions() {
   }, []);
 
 
-  const fetchProjects = useCallback(async (): Promise<TicketOption[]> => {
-    const cacheKey = `jira-projects`;
+  const fetchProjects = useCallback(async (linkedOnly = false): Promise<TicketOption[]> => {
+    const cacheKey = linkedOnly ? `jira-projects-linked-only` : `jira-projects`;
 
-    return fetchWithCache(cacheKey, async () => {
-      try {
-        const response = await http.get("/api/jira/projects");
-        if (!response.ok) return [];
+    if (globalOptionsCache[cacheKey]) {
+      return globalOptionsCache[cacheKey];
+    }
 
-        const data = await response.json();
-        const projects = data.projects || [];
+    try {
+      const url = linkedOnly ? "/api/jira/projects?linkedOnly=true" : "/api/jira/projects";
+      const response = await http.get(url);
+      if (!response.ok) return [];
 
-        return projects.map((p: any) => ({
-          value: p.id?.toString() || p.key || "",
-          label: p.name || p.key || "Unknown Project",
-          key: p.key,
-          name: p.name
-        }));
-      } catch (err) {
-        console.error("Error in fetchProjects:", err);
-        return [];
+      const data = await response.json();
+      const projects = data.projects || [];
+
+      const mapped = projects.map((p: any) => ({
+        value: p.id?.toString() || p.key || "",
+        label: p.name || p.key || "Unknown Project",
+        key: p.key,
+        name: p.name
+      }));
+
+      if (mapped.length > 0) {
+        globalOptionsCache[cacheKey] = mapped;
       }
-    });
+      return mapped;
+    } catch (err) {
+      console.error("Error in fetchProjects:", err);
+      return [];
+    }
   }, []);
 
   const fetchIssueTypes = useCallback(async (projectId: string): Promise<TicketOption[]> => {
@@ -411,52 +440,67 @@ export function useTicketOptions() {
     });
   }, []);
 
-  const fetchPriorities = useCallback(async (projectId: string): Promise<TicketOption[]> => {
-    const cacheKey = `jira-priorities-${projectId}`;
+  const fetchPriorities = useCallback(async (projectId: string, issueTypeId?: string): Promise<TicketOption[]> => {
+    const cacheKey = `jira-priorities-${projectId}-${issueTypeId || 'all'}`;
 
-    return fetchWithCache(cacheKey, async () => {
-      try {
-        const response = await http.get(`/api/jira/projects/${projectId}/priorities`);
-        if (!response.ok) return [];
+    if (Object.prototype.hasOwnProperty.call(globalOptionsCache, cacheKey)) {
+      return globalOptionsCache[cacheKey];
+    }
 
-        const data = await response.json();
-        const priorities = data.priorities || [];
+    try {
+      const queryStr = issueTypeId ? `?issueTypeId=${encodeURIComponent(issueTypeId)}` : "";
+      const response = await http.get(`/api/jira/projects/${encodeURIComponent(projectId)}/priorities${queryStr}`);
+      if (!response.ok) return [];
 
-        return priorities.map((p: any) => ({
-          value: p.id?.toString() || p.name || "",
-          label: p.name || "Unknown Priority"
-        }));
-      } catch (err) {
-        console.error(`Error in fetchPriorities for ${projectId}:`, err);
-        return [];
+      const data = await response.json();
+      const priorities = data.priorities || [];
+
+      const mapped = priorities.map((p: any) => ({
+        value: p.id?.toString() || p.name || "",
+        label: p.name || "Unknown Priority"
+      }));
+
+      if (data?.success !== false) {
+        globalOptionsCache[cacheKey] = mapped;
       }
-    });
+      return mapped;
+    } catch (err) {
+      console.error(`Error in fetchPriorities for ${projectId}:`, err);
+      return [];
+    }
   }, []);
 
   const fetchOccurredAtOptions = useCallback(async (projectId?: string, issueTypeId?: string): Promise<TicketOption[]> => {
     const cacheKey = `jira-occurred-at-options-${projectId || 'all'}-${issueTypeId || 'all'}`;
 
-    return fetchWithCache(cacheKey, async () => {
-      try {
-        const params = new URLSearchParams();
-        if (projectId) params.set("projectId", projectId);
-        if (issueTypeId) params.set("issueTypeId", issueTypeId);
-        const queryStr = params.toString() ? `?${params.toString()}` : "";
-        const response = await http.get(`/api/jira/occurred-at/options${queryStr}`);
-        if (!response.ok) return [];
+    if (Object.prototype.hasOwnProperty.call(globalOptionsCache, cacheKey)) {
+      return globalOptionsCache[cacheKey];
+    }
 
-        const data = await response.json();
-        const options = data.options || [];
+    try {
+      const params = new URLSearchParams();
+      if (projectId) params.set("projectId", projectId);
+      if (issueTypeId) params.set("issueTypeId", issueTypeId);
+      const queryStr = params.toString() ? `?${params.toString()}` : "";
+      const response = await http.get(`/api/jira/occurred-at/options${queryStr}`);
+      if (!response.ok) return [];
 
-        return options.map((opt: any) => ({
-          value: opt.value || opt.id || "",
-          label: opt.label || opt.value || opt.name || "Unknown",
-        }));
-      } catch (err) {
-        console.error("Error in fetchOccurredAtOptions:", err);
-        return [];
+      const data = await response.json();
+      const options = data.options || [];
+
+      const mapped = options.map((opt: any) => ({
+        value: opt.value || opt.id || "",
+        label: opt.label || opt.value || opt.name || "Unknown",
+      }));
+
+      if (data?.success !== false) {
+        globalOptionsCache[cacheKey] = mapped;
       }
-    });
+      return mapped;
+    } catch (err) {
+      console.error("Error in fetchOccurredAtOptions:", err);
+      return [];
+    }
   }, []);
 
   const fetchProjectProductHierarchy = useCallback(async (
@@ -549,6 +593,7 @@ export function useTicketOptions() {
     fetchAllOrganizations,
     fetchUsersByOrganization,
     fetchEvalProductOptions,
+    fetchTrainingProductOptions,
     fetchGFEvalProductOptions,
     fetchEvalFormDesign,
 

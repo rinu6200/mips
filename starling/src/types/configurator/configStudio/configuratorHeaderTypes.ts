@@ -26,6 +26,8 @@ export interface ConfiguratorHeaderConfig {
   breadcrumbs: ConfiguratorBreadcrumb[];
   /** Second line under the title (e.g. `I8500 Configuration`), Figma-aligned. */
   subtitle?: string | null;
+  /** Logo of the configuration or project currently open in the studio. */
+  logoId?: string | null;
   /** Title is inline-editable (config name). */
   titleEditable?: boolean;
   /** `null` hides the primary action */
@@ -63,6 +65,7 @@ export interface ConfiguratorHeaderConfig {
     authorDisplayName: string;
     createdAt: string;
     updatedAt: string;
+    logoId?: string | null;
     ipDisplayName?: string | null;
   } | null;
 }

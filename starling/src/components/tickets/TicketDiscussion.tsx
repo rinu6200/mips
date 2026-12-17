@@ -12,6 +12,7 @@ import { useMentionNotifications } from '@/hooks/useMentionSuggestions';
 import { getUniqueUserIds } from '@/lib/mentions';
 import { groupSiblingsIntoBlocks, normalizeS3DownloadUrl } from '@/utils/jiraAdapter';
 import { EvaluationAgreementModal } from './EvaluationAgreementModal';
+import { TrainingNDAModal } from './TrainingNDAModal';
 import { isRichContentEmpty } from '@/utils/validation';
 import { isCustomerAccount, isFullAccessAgentAccount, isReadOnlyAgentAccount } from '@/lib/accountRole';
 import { isClosedOrResolvedStatus } from '@/utils/ticketStatus';
@@ -1113,11 +1114,13 @@ const MessageCard: React.FC<{ message: TicketMessage, ticketId?: string, onImage
     const { user } = useUserSession();
     const isInternal = message.isInternal;
     const [isAgreementModalOpen, setIsAgreementModalOpen] = useState(false);
+    const [isNdaModalOpen, setIsNdaModalOpen] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [editContent, setEditContent] = useState(message.content);
     const [editAttachments, setEditAttachments] = useState<Attachment[]>([]);
     const [isSaving, setIsSaving] = useState(false);
     const [agreementModalVersion, setAgreementModalVersion] = useState<string | undefined>(undefined);
+    const [ndaModalVersion, setNdaModalVersion] = useState<string | undefined>(undefined);
 
     const myIdentifiers = new Set([
         user?.name, user?.email, user?.username, user?.username?.split('@')[0],
@@ -1140,9 +1143,8 @@ const MessageCard: React.FC<{ message: TicketMessage, ticketId?: string, onImage
     const renderAgreementComment = (content: string) => {
         const stripHtml = (html: string) => {
             if (typeof window === "undefined") return html;
-            const tmp = document.createElement("div");
-            tmp.innerHTML = html;
-            return tmp.textContent || tmp.innerText || "";
+            const doc = new DOMParser().parseFromString(html, "text/html");
+            return doc.body?.textContent || "";
         };
 
         const cleanText = stripHtml(content);
@@ -1184,6 +1186,50 @@ const MessageCard: React.FC<{ message: TicketMessage, ticketId?: string, onImage
                         className="underline text-brand-primary font-bold hover:text-brand-primary/80 transition-colors focus:outline-none"
                     >
                         Software Evaluation Agreement
+                    </button>{" "}
+                    on {dateTime}
+                </span>
+            );
+        }
+
+        const ndaMatchWithVersion = cleanText.match(/^([^\s]+)\s+accepted the (?:Training\s+)?Non-Disclosure Agreement on\s+(.+?)\s*\(Agreement Version:\s*(.+?)\)$/i);
+        const ndaMatchWithoutVersion = cleanText.match(/^([^\s]+)\s+accepted the (?:Training\s+)?Non-Disclosure Agreement on\s+(.+)$/i);
+
+        if (ndaMatchWithVersion) {
+            const email = ndaMatchWithVersion[1];
+            const dateTime = ndaMatchWithVersion[2];
+            const ver = ndaMatchWithVersion[3];
+            return (
+                <span>
+                    {email} accepted the{" "}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setNdaModalVersion(ver);
+                            setIsNdaModalOpen(true);
+                        }}
+                        className="underline text-brand-primary font-bold hover:text-brand-primary/80 transition-colors focus:outline-none"
+                    >
+                        Non-Disclosure Agreement
+                    </button>{" "}
+                    on {dateTime} (Agreement Version: {ver})
+                </span>
+            );
+        } else if (ndaMatchWithoutVersion) {
+            const email = ndaMatchWithoutVersion[1];
+            const dateTime = ndaMatchWithoutVersion[2];
+            return (
+                <span>
+                    {email} accepted the{" "}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setNdaModalVersion(undefined);
+                            setIsNdaModalOpen(true);
+                        }}
+                        className="underline text-brand-primary font-bold hover:text-brand-primary/80 transition-colors focus:outline-none"
+                    >
+                        Non-Disclosure Agreement
                     </button>{" "}
                     on {dateTime}
                 </span>
@@ -1402,6 +1448,11 @@ const MessageCard: React.FC<{ message: TicketMessage, ticketId?: string, onImage
                 isOpen={isAgreementModalOpen}
                 onClose={() => setIsAgreementModalOpen(false)}
                 version={agreementModalVersion}
+            />
+            <TrainingNDAModal
+                isOpen={isNdaModalOpen}
+                onClose={() => setIsNdaModalOpen(false)}
+                version={ndaModalVersion}
             />
         </div>
     );

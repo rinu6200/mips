@@ -61,3 +61,19 @@ def test_snapshot_uses_cache_on_second_call():
     registry.snapshot()
 
     table.scan.assert_called_once()
+
+
+def test_find_by_display_name_is_case_insensitive_and_returns_all_matches():
+    table = MagicMock()
+    table.scan.return_value = {
+        "Items": [
+            {"ipId": "ip2401", "displayName": "M8500"},
+            {"ipId": "ip8527", "displayName": "I8500"},
+            {"ipId": "ip9999", "displayName": "i8500"},
+        ]
+    }
+    snap = IpNamesRegistry(table).snapshot()
+
+    assert [r.ip_id for r in snap.find_by_display_name(" I8500 ")] == ["ip8527", "ip9999"]
+    assert snap.find_by_display_name("missing") == []
+    assert snap.find_by_display_name("") == []

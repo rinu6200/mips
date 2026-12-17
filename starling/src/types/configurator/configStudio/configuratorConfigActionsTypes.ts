@@ -16,6 +16,8 @@ export interface ConfiguratorConfigActionContext {
   projectId: string;
   /** Human-readable project title for Configuration details and similar UI. */
   projectDisplayName?: string | null;
+  /** Logo name for Configuration details. */
+  logoId?: string | null;
   /** Persisted configuration UUID; omit or null for drafts / rows not linked to a saved config. */
   configurationId: string | null;
   configurationName: string;

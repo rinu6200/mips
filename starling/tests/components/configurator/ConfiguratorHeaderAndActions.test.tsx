@@ -232,7 +232,7 @@ describe('Configurator Header & Action Components', () => {
 
       renderWithProviders(<ConfiguratorSectionHeader />);
 
-      expect(screen.getByText('Dev Tools')).toBeInTheDocument();
+      expect(screen.getByText('Atlas Portal')).toBeInTheDocument();
       expect(screen.getByText('Config Studio')).toBeInTheDocument();
     });
   });

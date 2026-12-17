@@ -215,9 +215,9 @@ def test_get_linked_requests_agent_without_group_blocked(test_client, mock_jira_
             "error": "Ticket not found"
         })
 
-        with patch("routes.jira.validate_user_session", return_value=agent_session), patch("features.jira.services.ticket_query_service.validate_user_session", return_value=agent_session), \
-             patch("routes.jira.get_jira_client", return_value=mock_jira_client), patch("features.jira.services.ticket_query_service.get_jira_client", return_value=mock_jira_client), \
-             patch("routes.jira.is_jira_enabled", return_value=True), patch("features.jira.services.ticket_query_service.is_jira_enabled", return_value=True):
+        with patch("features.jira.routes.validate_user_session", return_value=agent_session), \
+             patch("features.jira.routes.get_jira_client", return_value=mock_jira_client), \
+             patch("features.jira.routes.is_jira_enabled", return_value=True):
             response = test_client.get("/api/jira/linked-requests?ticket_key=RESTRICTED-1", cookies={"user_session": "valid-session"})
             assert response.status_code == 404
             assert response.json()["detail"] == "Ticket not found"
@@ -241,9 +241,9 @@ def test_get_linked_requests_path_agent_without_group_blocked(test_client, mock_
             "error": "Ticket not found"
         })
 
-        with patch("routes.jira.validate_user_session", return_value=agent_session), patch("features.jira.services.ticket_query_service.validate_user_session", return_value=agent_session), \
-             patch("routes.jira.get_jira_client", return_value=mock_jira_client), patch("features.jira.services.ticket_query_service.get_jira_client", return_value=mock_jira_client), \
-             patch("routes.jira.is_jira_enabled", return_value=True), patch("features.jira.services.ticket_query_service.is_jira_enabled", return_value=True):
+        with patch("features.jira.routes.validate_user_session", return_value=agent_session), \
+             patch("features.jira.routes.get_jira_client", return_value=mock_jira_client), \
+             patch("features.jira.routes.is_jira_enabled", return_value=True):
             response = test_client.get("/api/jira/tickets/RESTRICTED-1/linked-requests", cookies={"user_session": "valid-session"})
             assert response.status_code == 404
             assert response.json()["detail"] == "Ticket not found"
@@ -267,9 +267,9 @@ def test_get_all_linked_requests_agent_exclude_restricted(test_client, mock_jira
             "total": 0
         })
 
-        with patch("routes.jira.validate_user_session", return_value=agent_without_group), patch("features.jira.services.ticket_query_service.validate_user_session", return_value=agent_without_group), \
-             patch("routes.jira.get_jira_client", return_value=mock_jira_client), patch("features.jira.services.ticket_query_service.get_jira_client", return_value=mock_jira_client), \
-             patch("routes.jira.is_jira_enabled", return_value=True), patch("features.jira.services.ticket_query_service.is_jira_enabled", return_value=True):
+        with patch("features.jira.routes.validate_user_session", return_value=agent_without_group), \
+             patch("features.jira.routes.get_jira_client", return_value=mock_jira_client), \
+             patch("features.jira.routes.is_jira_enabled", return_value=True):
             response = test_client.get("/api/jira/linked-requests", cookies={"user_session": "valid-session"})
             assert response.status_code == 200
             mock_jira_client.get_all_linked_issues.assert_called_once_with(site_ids=None, exclude_restricted=True)
@@ -282,9 +282,9 @@ def test_get_all_linked_requests_agent_exclude_restricted(test_client, mock_jira
             "accountType": "atlassian",
             "groups": [RESTRICTED_ORG_AGENT_GROUP]
         }
-        with patch("routes.jira.validate_user_session", return_value=agent_with_group), patch("features.jira.services.ticket_query_service.validate_user_session", return_value=agent_with_group), \
-             patch("routes.jira.get_jira_client", return_value=mock_jira_client), patch("features.jira.services.ticket_query_service.get_jira_client", return_value=mock_jira_client), \
-             patch("routes.jira.is_jira_enabled", return_value=True), patch("features.jira.services.ticket_query_service.is_jira_enabled", return_value=True):
+        with patch("features.jira.routes.validate_user_session", return_value=agent_with_group), \
+             patch("features.jira.routes.get_jira_client", return_value=mock_jira_client), \
+             patch("features.jira.routes.is_jira_enabled", return_value=True):
             response = test_client.get("/api/jira/linked-requests", cookies={"user_session": "valid-session"})
             assert response.status_code == 200
             mock_jira_client.get_all_linked_issues.assert_called_once_with(site_ids=None, exclude_restricted=False)

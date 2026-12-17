@@ -63,6 +63,7 @@ class TestCreateSession:
             patch("routes.session.get_app_users_repo") as mock_repo_factory,
             patch("routes.session.external_graph_client", mock_graph),
             patch("routes.session._determine_user_account_info", new_callable=AsyncMock, return_value=(None, None)),
+            patch("routes.session.is_registration_pending", new_callable=AsyncMock, return_value=False) as mock_pending,
         ):
             mock_settings.EXTERNAL_AZURE_CLIENT_ID = "ext-client"
             mock_settings.EXTERNAL_AZURE_TENANT_ID = "tenant-id"
@@ -88,6 +89,7 @@ class TestCreateSession:
                 "create_session_token": mock_token,
                 "settings": mock_settings,
                 "app_repo": mock_repo,
+                "is_registration_pending": mock_pending,
             }
             yield
             self._jwt_decode_patch.stop()
@@ -119,6 +121,30 @@ class TestCreateSession:
         self.mocks["verify_id_token"].side_effect = ValueError("token expired")
         resp = client.post("/api/auth/session", json={"idToken": "bad-jwt"})
         assert resp.status_code == 401
+
+    def test_pending_registration_restricts_session(self):
+        """An invited user who skipped the registration form gets a flagged session."""
+        self.mocks["is_registration_pending"].return_value = True
+        resp = client.post("/api/auth/session", json={"idToken": "valid-jwt"})
+
+        assert resp.status_code == 200
+        assert resp.json()["registrationPending"] is True
+        self.mocks["is_registration_pending"].assert_awaited_once_with("uid")
+        assert self.mocks["create_session_token"].call_args.kwargs["registration_pending"] is True
+
+    def test_completed_registration_session_not_restricted(self):
+        resp = client.post("/api/auth/session", json={"idToken": "valid-jwt"})
+
+        assert resp.json()["registrationPending"] is False
+        assert self.mocks["create_session_token"].call_args.kwargs["registration_pending"] is False
+
+    def test_registration_status_lookup_failure_does_not_block_sign_in(self):
+        """Fails open: a Graph error during the status lookup must not block sign-in."""
+        self.mocks["is_registration_pending"].side_effect = Exception("graph down")
+        resp = client.post("/api/auth/session", json={"idToken": "valid-jwt"})
+
+        assert resp.status_code == 200
+        assert resp.json()["registrationPending"] is False
 
 
 # ===========================================================================
@@ -155,7 +181,10 @@ class TestDestroySession:
             "customer@example.com", ["customer"], account_type="customer",
             jira_account_id="jira-123", is_impersonating=True,
         )
-        with patch("routes.session.settings.ENVIRONMENT", environment), TestClient(
+        with patch(
+            "services.impersonation_audit_service.get_impersonation_audit_service",
+            return_value=MagicMock(log_event=AsyncMock()),
+        ), patch("routes.session.settings.ENVIRONMENT", environment), TestClient(
             app, base_url=base_url, raise_server_exceptions=False,
         ) as browser:
             browser.cookies.set("user_session", admin_token, domain=domain, path="/")

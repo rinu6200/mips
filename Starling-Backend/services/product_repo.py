@@ -210,4 +210,25 @@ class ProductBofRepo(BaseProductRepo):
             table_env_var="DYNAMODB_PRODUCT_BOF",
             table_default_name=settings.DYNAMODB_PRODUCT_BOF
         )
+    def get_features_by_material(self, material: str) -> list[dict]:
+        """Return all BOF rows whose Material equals the requested material."""
+        clean_material = str(material or "").strip()
+        if not clean_material:
+            return []
+
+        items = []
+        scan_kwargs = {
+            "FilterExpression": Attr("Material").eq(clean_material),
+        }
+
+        while True:
+            response = self.table.scan(**scan_kwargs)
+            items.extend(response.get("Items", []))
+
+            last_key = response.get("LastEvaluatedKey")
+            if not last_key:
+                break
+            scan_kwargs["ExclusiveStartKey"] = last_key
+
+        return items
     

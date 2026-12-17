@@ -18,6 +18,9 @@ export const API_ENDPOINTS = {
   ACCESS_PERMISSIONS_DECISION: `${API_BASE_URL}/api/access-permissions/approvals/decision`,
   ACCESS_PERMISSIONS_RETRY: `${API_BASE_URL}/api/access-permissions/approvals/retry`,
   AUTH_PROFILE: `${API_BASE_URL}/api/auth/profile`,
+  AUTH_INVITATION_VERIFY: `${API_BASE_URL}/api/auth/invitation/verify`,
+  AUTH_INVITATION_COMPLETE: `${API_BASE_URL}/api/auth/invitation/complete`,
+  AUTH_REGISTRATION: `${API_BASE_URL}/api/auth/registration`,
   CHECK_ACCESS: `${API_BASE_URL}/api/check-access`,
   CHECK_USER_STATUS: `${API_BASE_URL}/api/check-user-status`,
   ONBOARD: `${API_BASE_URL}/api/onboard`,
@@ -56,6 +59,7 @@ export const API_ENDPOINTS = {
   ADMIN_REMOVE_USER: `${API_BASE_URL}/api/admin/remove-user-from-group`,
   ADMIN_INVITE_USER: `${API_BASE_URL}/api/admin/invite-user`,
   ADMIN_CREATE_CUSTOMER_LOCAL: `${API_BASE_URL}/api/admin/create-customer-local-account`,
+  ADMIN_RESEND_CUSTOMER_INVITATION: `${API_BASE_URL}/api/admin/resend-customer-invitation`,
   ADMIN_ASSIGN_GROUP_TO_APPLICATIONS: `${API_BASE_URL}/api/admin/assign-group-to-applications`,
   ADMIN_ASSIGN_ARTIFACTORY_PERMISSION_TO_GROUP: `${API_BASE_URL}/api/admin-artifactory-permission/assign-artifactory-permission-to-group`,
   ADMIN_REMOVE_ARTIFACTORY_PERMISSION_TO_GROUP: `${API_BASE_URL}/api/admin-artifactory-permission/remove-artifactory-permission-to-group`,
@@ -80,6 +84,8 @@ export const API_ENDPOINTS = {
   ENTITLEMENT_ORDERS_PAGINATED: `${API_BASE_URL}/api/fno/atlas/entitlement-orders-paginated`,
   SITE_IDS: `${API_BASE_URL}/api/fno/atlas/account-ids`,
   FNO_ENTITLEMENTS_BY_SITE: `${API_BASE_URL}/api/fno/atlas/entitlements-by-site`,
+  FNO_ATLAS_PRODUCTS: `${API_BASE_URL}/api/fno/atlas/products`,
+  FNO_ATLAS_PRODUCTS_COUNT: `${API_BASE_URL}/api/fno/atlas/products/count`,
   PRODUCT_BY_ID: `${API_BASE_URL}/api/fno/product`,
   FEATURE_FLAG: (feature: string, env: string) =>
     `${API_BASE_URL}/api/feature-flags/${feature}/${env}`,
@@ -89,11 +95,15 @@ export const API_ENDPOINTS = {
   PRODUCT_BOF_ALL: `${API_BASE_URL}/api/products/bof_all`,
   ARTIFACTORY_GET_TOKENS: `${API_BASE_URL}/api/artifactory-tokens/get-tokens`,
   ARTIFACTORY_CREATE_TOKENS: `${API_BASE_URL}/api/artifactory-tokens/create-token`,
+  ARTIFACTORY_PARTNER_SHARE: (siteId: string) =>
+    `${API_BASE_URL}/api/artifactory/partner-share?site_id=${encodeURIComponent(siteId)}`,
   NOTIFICATION_PREFERENCES:
     `${API_BASE_URL}/api/notification-preferences`,
   GET_NOTIFICATION_PREFERENCES: (accountId: string) =>
     `${API_BASE_URL}/api/notification-preferences/${accountId}`,
   CUSTOMER_MASTER: `${API_BASE_URL}/api/admin/customer-master`,
+  PRODUCT_BOF_BY_MATERIAL: (material: string) =>
+    `${API_BASE_URL}/api/products/bof/by-material/${encodeURIComponent(material)}`,
 };
 
 export default API_BASE_URL;

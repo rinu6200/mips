@@ -3,12 +3,16 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button/Button';
 import { Input } from '@/components/ui/Input/Input';
+import { Select } from '@/components/ui/Select/Select';
 import { Textarea } from '@/components/ui/Textarea/Textarea';
+import { fetchIpAccess } from '@/utils/configurator/api';
+import { listLogos } from '@/utils/configurator/logoAccess';
 import { ConfiguratorFormDialog } from './ConfiguratorFormDialog';
 import { ConfiguratorDialogInlineError } from './ConfiguratorDialogInlineError';
 import type { ConfiguratorProjectColorTag } from '@/types/configurator/configStudio/myProjectsTypes';
 
 export type CreateProjectPayload = {
+  logoId: string;
   title: string;
   description?: string;
   colorTag: ConfiguratorProjectColorTag;
@@ -18,6 +22,8 @@ interface CreateProjectDialogProps {
   open: boolean;
   onClose: () => void;
   onCreate: (payload: CreateProjectPayload) => void | Promise<void>;
+  /** Pre-select this logo when it is one of the caller's memberships. */
+  defaultLogoId?: string | null;
 }
 
 type ColorChoice = ConfiguratorProjectColorTag | null;
@@ -31,7 +37,11 @@ const COLOR_SWATCHES: { value: ColorChoice; label: string; swatchClass: string }
   { value: 'rose', label: 'Rose', swatchClass: 'bg-rose-500' },
 ];
 
-export function CreateProjectDialog({ open, onClose, onCreate }: CreateProjectDialogProps) {
+export function CreateProjectDialog({ open, onClose, onCreate, defaultLogoId }: CreateProjectDialogProps) {
+  const [logoId, setLogoId] = useState('');
+  const [logoOptions, setLogoOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const [logosLoading, setLogosLoading] = useState(false);
+  const [logoError, setLogoError] = useState<string | null>(null);
   const [projectName, setProjectName] = useState('');
   const [description, setDescription] = useState('');
   const [colorChoice, setColorChoice] = useState<ColorChoice>(null);
@@ -47,17 +57,53 @@ export function CreateProjectDialog({ open, onClose, onCreate }: CreateProjectDi
     setNameError(null);
     setSubmitError(null);
     setIsSubmitting(false);
-  }, [open]);
+    setLogoId('');
+    setLogoOptions([]);
+    setLogoError(null);
+    setLogosLoading(true);
+
+    let cancelled = false;
+    fetchIpAccess()
+      .then((access) => {
+        if (cancelled) return;
+        const logos = listLogos(access);
+        setLogoOptions(logos.map((logo) => ({ value: logo.logoId, label: logo.logoName })));
+        const preferred =
+          defaultLogoId && logos.some((logo) => logo.logoId === defaultLogoId)
+            ? defaultLogoId
+            : logos.length === 1
+              ? logos[0].logoId
+              : '';
+        setLogoId(preferred);
+        if (logos.length === 0) setLogoError('No customer profiles are associated with your account.');
+      })
+      .catch(() => {
+        if (!cancelled) setLogoError('Could not load customers.');
+      })
+      .finally(() => {
+        if (!cancelled) setLogosLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, defaultLogoId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
 
     const name = projectName.trim();
+    let ok = true;
+    if (!logoId) {
+      setLogoError('Select a customer');
+      ok = false;
+    }
     if (!name) {
       setNameError('Project name is required');
-      return;
+      ok = false;
     }
+    if (!ok) return;
     setNameError(null);
     setSubmitError(null);
     setIsSubmitting(true);
@@ -66,6 +112,7 @@ export function CreateProjectDialog({ open, onClose, onCreate }: CreateProjectDi
     const desc = description.trim();
     try {
       await onCreate({
+        logoId,
         title: name,
         ...(desc ? { description: desc } : {}),
         colorTag,
@@ -90,13 +137,28 @@ export function CreateProjectDialog({ open, onClose, onCreate }: CreateProjectDi
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={isSubmitting}>
+          <Button type="submit" variant="primary" disabled={isSubmitting || logosLoading || !logoId}>
             {isSubmitting ? 'Creating…' : 'Create project'}
           </Button>
         </>
       }
     >
       {submitError ? <ConfiguratorDialogInlineError>{submitError}</ConfiguratorDialogInlineError> : null}
+      <Select
+        label="Customer"
+        required
+        placeholder={logosLoading ? 'Loading...' : 'Select customer'}
+        options={logoOptions}
+        value={logoId}
+        onValueChange={(value) => {
+          setLogoId(value);
+          if (logoError) setLogoError(null);
+        }}
+        error={logoError ?? undefined}
+        clearable={false}
+        searchable={logoOptions.length > 8}
+        disabled={logosLoading || logoOptions.length === 0}
+      />
       <Input
         label="Project name"
         required

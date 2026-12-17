@@ -24,6 +24,13 @@ async def update_notification_preferences(
     session: dict = Depends(require_session),
 ):
     try:
+        account_type = (session.get("accountType") or "").strip().lower()
+        if account_type not in ("atlassian", "readonlyagent"):
+            raise HTTPException(
+                status_code=403,
+                detail="Only agents can update notification preferences",
+            )
+
         if session.get("accountId") != body.accountId:
             raise HTTPException(status_code=403, detail="Access denied")
 
@@ -32,12 +39,18 @@ async def update_notification_preferences(
             notification_preferences=[
                 pref.model_dump()
                 for pref in body.notificationPreferences
-            ]
+            ],
+            display_name=session.get("displayName") or session.get("name"),
+            email=session.get("email"),
+            role="Agent",
         )
 
         return {
             "message": "Notification preferences updated successfully"
         }
+
+    except HTTPException:
+        raise
 
     except ValueError as e:
         raise HTTPException(
@@ -70,6 +83,9 @@ async def get_notification_preferences(
         return {
             "notificationPreferences": preferences
         }
+
+    except HTTPException:
+        raise
 
     except ValueError as e:
         raise HTTPException(

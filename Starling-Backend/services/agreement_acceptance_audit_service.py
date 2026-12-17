@@ -47,7 +47,12 @@ class AgreementAcceptanceAuditService:
     # this is a runaway guard rather than an expected limit.
     MAX_TICKET_FILTER_PAGES = 20
 
-    def __init__(self):
+    def __init__(
+        self,
+        *,
+        bucket_name: Optional[str] = None,
+        table_name: Optional[str] = None,
+    ):
         region = settings.AWS_REGION or "us-west-2"
 
         client_kwargs: Dict[str, Any] = {"region_name": region}
@@ -55,13 +60,13 @@ class AgreementAcceptanceAuditService:
             client_kwargs["aws_access_key_id"] = settings.AWS_ACCESS_KEY_ID
             client_kwargs["aws_secret_access_key"] = settings.AWS_SECRET_ACCESS_KEY
 
-        self.bucket_name = settings.S3_EVAL_AGREEMENT_AUDIT_BUCKET
+        self.bucket_name = bucket_name or settings.S3_EVAL_AGREEMENT_AUDIT_BUCKET
         self.s3 = boto3.client(
             "s3", config=Config(signature_version="s3v4"), **client_kwargs
         )
 
         dynamodb = boto3.resource("dynamodb", **client_kwargs)
-        self.table = dynamodb.Table(settings.DYNAMODB_EVAL_AGREEMENT_AUDIT_TABLE)
+        self.table = dynamodb.Table(table_name or settings.DYNAMODB_EVAL_AGREEMENT_AUDIT_TABLE)
         self.partition_key = "AGREEMENT_ACCEPTANCE"
 
     def _now_iso(self) -> str:
@@ -276,6 +281,7 @@ class AgreementAcceptanceAuditService:
 
 
 _agreement_acceptance_audit_service: Optional[AgreementAcceptanceAuditService] = None
+_training_nda_audit_service: Optional[AgreementAcceptanceAuditService] = None
 
 
 def get_agreement_acceptance_audit_service() -> AgreementAcceptanceAuditService:
@@ -283,3 +289,25 @@ def get_agreement_acceptance_audit_service() -> AgreementAcceptanceAuditService:
     if _agreement_acceptance_audit_service is None:
         _agreement_acceptance_audit_service = AgreementAcceptanceAuditService()
     return _agreement_acceptance_audit_service
+
+
+def get_training_nda_audit_service() -> AgreementAcceptanceAuditService:
+    global _training_nda_audit_service
+    if _training_nda_audit_service is None:
+        bucket = settings.S3_TRAINING_NDA_AUDIT_BUCKET
+        table = settings.DYNAMODB_TRAINING_NDA_AUDIT_TABLE
+        if not bucket or not table:
+            logger.error(
+                "[agreement_audit] S3_TRAINING_NDA_AUDIT_BUCKET and DYNAMODB_TRAINING_NDA_AUDIT_TABLE must be configured"
+            )
+            raise RuntimeError(
+                "S3_TRAINING_NDA_AUDIT_BUCKET and DYNAMODB_TRAINING_NDA_AUDIT_TABLE must be configured"
+            )
+        logger.info(
+            f"[agreement_audit] Initializing Training NDA audit service bucket={bucket} table={table}"
+        )
+        _training_nda_audit_service = AgreementAcceptanceAuditService(
+            bucket_name=bucket,
+            table_name=table,
+        )
+    return _training_nda_audit_service

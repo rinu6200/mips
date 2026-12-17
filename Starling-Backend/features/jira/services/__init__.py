@@ -74,3 +74,9 @@ __all__ = [
     "create_support_request",
     "create_access_request",
 ]
+
+from features.jira.services.training_service import (
+    create_training_request,
+    fetch_training_nda_agreement,
+    fetch_training_request_products,
+)

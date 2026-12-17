@@ -9,8 +9,29 @@ import httpx
 from typing import Dict, Any, List, Optional, Tuple
 from config.settings import settings
 from utils.logger import logger
+import secrets
 import time
 import uuid
+
+
+def generate_temporary_password() -> str:
+    """Random password that satisfies Entra complexity rules (upper, lower, digit, symbol)."""
+    return f"S!{secrets.token_hex(6)}aA9"
+
+
+def external_extension_attribute(name: str) -> Optional[str]:
+    """Graph name of a custom user attribute in the external tenant, or None if not configured."""
+    app_id = (settings.EXTERNAL_EXTENSION_APP_ID or "").strip().replace("-", "")
+    return f"extension_{app_id}_{name}" if app_id else None
+
+
+class GraphRequestError(Exception):
+    """Graph call failed; keeps the status and body so callers can map specific errors."""
+
+    def __init__(self, message: str, status_code: int, body: str = ""):
+        super().__init__(message)
+        self.status_code = status_code
+        self.body = body
 
 
 class GraphAPIClient:
@@ -186,9 +207,33 @@ class GraphAPIClient:
 
             if response.status_code not in [200, 204]:
                 logger.error(f"Failed to update user {user_id}: {response.text}")
-                raise Exception(f"Failed to update user: {response.status_code}")
+                raise GraphRequestError(
+                    f"Failed to update user: {response.status_code}", response.status_code, response.text
+                )
 
         return True
+
+    async def get_user_by_id_with_fields(self, user_id: str, select_fields: List[str]) -> Optional[Dict[str, Any]]:
+        """Get a user by object ID with an explicit $select (e.g. extension attributes). None if not found."""
+        token = await self.get_app_token()
+
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.get(
+                f"{self.base_url}/users/{user_id}",
+                params={"$select": ",".join(select_fields)},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+
+            if response.status_code == 404:
+                return None
+
+            if response.status_code != 200:
+                logger.error(f"Failed to get user {user_id}: {response.text}")
+                raise GraphRequestError(
+                    f"Failed to get user: {response.status_code}", response.status_code, response.text
+                )
+
+            return response.json()
     
     async def search_user(self, email: str) -> Optional[Dict[str, Any]]:
         """
@@ -265,8 +310,8 @@ class GraphAPIClient:
         *,
         email: str,
         display_name: str,
-        given_name: str,
-        surname: str,
+        given_name: Optional[str] = None,
+        surname: Optional[str] = None,
         job_title: Optional[str] = None,
         issuer: Optional[str] = None,
         company_name: Optional[str] = None,
@@ -274,22 +319,23 @@ class GraphAPIClient:
         city: Optional[str] = None,
         state: Optional[str] = None,
         postal_code: Optional[str] = None,
+        extra_attributes: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """
         Create a local account user in External ID tenant.
+        The password is random and never shared; invited users set their own during registration.
+        `extra_attributes` is merged into the payload as-is (e.g. custom extension attributes).
         """
         token = await self.get_app_token()
 
         local_issuer = (issuer or settings.EXTERNAL_LOCAL_ACCOUNT_ISSUER or "starlingext.onmicrosoft.com").strip()
         mail_nickname = (email.split("@")[0] if "@" in email else email).lower()
         mail_nickname = "".join(ch for ch in mail_nickname if ch.isalnum())[:40] or f"user{uuid.uuid4().hex[:10]}"
-        temporary_password = f"S!{uuid.uuid4().hex[:10]}aA9"
+        temporary_password = generate_temporary_password()
 
         payload: Dict[str, Any] = {
             "accountEnabled": True,
             "displayName": display_name,
-            "givenName": given_name,
-            "surname": surname,
             "mailNickname": mail_nickname,
             "mail": email,
             "otherMails": [email],
@@ -311,6 +357,8 @@ class GraphAPIClient:
             payload["companyName"] = str(company_name).strip()
 
         optional_fields = {
+            "givenName": given_name,
+            "surname": surname,
             "jobTitle": job_title,
             "streetAddress": street_address,
             "city": city,
@@ -320,6 +368,9 @@ class GraphAPIClient:
         for key, value in optional_fields.items():
             if value is not None and str(value).strip() != "":
                 payload[key] = str(value).strip()
+
+        if extra_attributes:
+            payload.update(extra_attributes)
 
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.post(
@@ -347,6 +398,7 @@ class GraphAPIClient:
                 raise Exception(f"Failed to create local account user: {response.status_code}")
 
             logger.info(f"✅ Created local account user in Entra ID: {email} ({display_name})")
+            logger.info(f"Response: {response.json()}")
             return response.json()
     
     async def create_user(self, email: str, display_name: str, external: bool = True) -> Dict[str, Any]:
@@ -491,32 +543,31 @@ class GraphAPIClient:
             
             data = response.json()
             return [group["id"] for group in data.get("value", [])]
-        
+
     async def get_user_group_names(self, user_id: str) -> List[str]:
         """
         Get all names that a user is a member of (optimized single call)
-        
+
         Args:
             user_id: User's object ID
-            
+
         Returns:
-            List of group names that user belongs
+            List of group display names
         """
         token = await self.get_app_token()
-        
+
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.get(
                 f"{self.base_url}/users/{user_id}/memberOf/microsoft.graph.group",
                 params={"$select": "displayName"},
                 headers={"Authorization": f"Bearer {token}"}
             )
-            
+
             if response.status_code != 200:
-                logger.error(f"Failed to get user memberships: {response.text}")
+                logger.error(f"Failed to get user group names: {response.text}")
                 return []
-            
+
             data = response.json()
-            logger.info(f"[DEBUG] group data: {data}")
             return [group["displayName"] for group in data.get("value", [])]
 
     async def get_user_group_display_names(self, user_id: str) -> List[str]:

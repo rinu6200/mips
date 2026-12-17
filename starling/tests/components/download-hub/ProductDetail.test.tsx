@@ -1330,6 +1330,270 @@ describe("ProductDetailCard", () => {
     render(<ProductDetailCard product={mipsWithBadDate as any} />);
     expect(screen.getAllByText("UnparseableDate").length).toBeGreaterThan(0);
   });
+
+  describe("Partner Share Folder Feature", () => {
+    const partnerShareComponent = {
+      componentName: "Partner Share Folder",
+      productCodes: ["PARTNER-SHARE"],
+      isPartnerShare: true,
+      partnerGroupName: "partner-1234-pyrenees-9876",
+      totalCount: 3,
+      folders: [
+        {
+          version: "General",
+          files: [
+            {
+              name: "sk_test_file.txt",
+              url: "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-1234-pyrenees-9876/sk_test_file.txt",
+            },
+            {
+              name: "small.txt",
+              url: "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-1234-pyrenees-9876/small.txt",
+            },
+          ],
+        },
+        {
+          version: "sal",
+          files: [
+            {
+              name: "sal_file.txt",
+              url: "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-1234-pyrenees-9876/sal/sal_file.txt",
+            },
+          ],
+        },
+      ],
+      partnerTree: {
+        name: "partner-1234-pyrenees-9876",
+        path: "",
+        type: "folder" as const,
+        files: [
+          {
+            name: "sk_test_file.txt",
+            url: "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-1234-pyrenees-9876/sk_test_file.txt",
+          },
+          {
+            name: "small.txt",
+            url: "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-1234-pyrenees-9876/small.txt",
+          },
+        ],
+        subfolders: [
+          {
+            name: "sal",
+            path: "sal",
+            type: "folder" as const,
+            files: [
+              {
+                name: "sal_file.txt",
+                url: "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-1234-pyrenees-9876/sal/sal_file.txt",
+              },
+            ],
+            subfolders: [],
+          },
+        ],
+      },
+    };
+
+    it("renders Partner Share Folder visible after Synopsys Legacy Licensing for Pyrenees group", () => {
+      const pyreneesWithPartner = {
+        name: "Site 9876",
+        productId: "9876",
+        isMips: false,
+        components: [
+          {
+            componentName: "MIPS License Utilities",
+            productCodes: ["MIPSLMD-1"],
+            folders: [{ version: "1.0", files: [{ name: "lmd.tar", url: "/lmd.tar" }] }],
+          },
+          {
+            componentName: "Synopsys License Utilities",
+            productCodes: ["SNYPS-0"],
+            folders: [{ version: "1.0", files: [{ name: "scl.tar", url: "/scl.tar" }] }],
+          },
+          partnerShareComponent,
+        ],
+      };
+
+      render(<ProductDetailCard product={pyreneesWithPartner} isCustomer={true} />);
+
+      expect(screen.getAllByText("Partner Share Folder").length).toBeGreaterThan(0);
+      expect(screen.getByTitle("Items: 3")).toBeInTheDocument();
+    });
+
+    it("renders Partner Share Folder when SiteID has NO other entitlements", () => {
+      const zeroEntitlementProduct = {
+        name: "Site 9876",
+        productId: "9876",
+        isMips: false,
+        components: [partnerShareComponent],
+      };
+
+      render(<ProductDetailCard product={zeroEntitlementProduct} isCustomer={true} />);
+
+      expect(screen.getAllByText("Partner Share Folder").length).toBeGreaterThan(0);
+      expect(screen.queryByText("No packages available for this site.")).not.toBeInTheDocument();
+      expect(screen.queryByText("MIPS Licensing")).not.toBeInTheDocument();
+      expect(screen.queryByText("Synopsys Legacy Licensing")).not.toBeInTheDocument();
+
+      expect(screen.getByRole("heading", { name: "Partner Share Folder" })).toBeInTheDocument();
+      expect(screen.getAllByText("sk_test_file.txt").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("small.txt").length).toBeGreaterThan(0);
+      expect(screen.getByText("sal")).toBeInTheDocument();
+    });
+
+    it("renders hierarchical subfolder structure like LCA with nested subfolders and files", () => {
+      const hierarchicalPartnerComponent = {
+        componentName: "Partner Share Folder",
+        isPartnerShare: true,
+        partnerGroupName: "partner-11000126-pyrenees-100000001",
+        totalCount: 3,
+        folders: [],
+        partnerTree: {
+          name: "partner-11000126-pyrenees-100000001",
+          path: "",
+          type: "folder" as const,
+          files: [
+            {
+              name: "root_spec.pdf",
+              url: "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-11000126-pyrenees-100000001/root_spec.pdf",
+            },
+          ],
+          subfolders: [
+            {
+              name: "LCA",
+              path: "LCA",
+              type: "folder" as const,
+              files: [
+                {
+                  name: "lca_guide.pdf",
+                  url: "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-11000126-pyrenees-100000001/LCA/lca_guide.pdf",
+                },
+              ],
+              subfolders: [
+                {
+                  name: "DeepFolder",
+                  path: "LCA/DeepFolder",
+                  type: "folder" as const,
+                  files: [
+                    {
+                      name: "deep_code.c",
+                      url: "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-11000126-pyrenees-100000001/LCA/DeepFolder/deep_code.c",
+                    },
+                  ],
+                  subfolders: [],
+                },
+              ],
+            },
+          ],
+        },
+      };
+
+      render(
+        <ProductDetailCard
+          product={{
+            name: "Site 100000001",
+            productId: "100000001",
+            isMips: false,
+            components: [hierarchicalPartnerComponent],
+          }}
+          isCustomer={true}
+        />,
+      );
+
+      expect(screen.getAllByText("root_spec.pdf").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("LCA").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("lca_guide.pdf").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("DeepFolder").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("deep_code.c").length).toBeGreaterThan(0);
+
+      const lcaLink = screen
+        .getAllByRole("link", { name: /Download/i })
+        .find((a) => a.getAttribute("href")?.includes("lca_guide.pdf"));
+      expect(lcaLink).toHaveAttribute(
+        "href",
+        "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-11000126-pyrenees-100000001/LCA/lca_guide.pdf",
+      );
+    });
+
+    it("converts internal artifactory URLs to atlasportal.jfrog.io remote URLs", () => {
+      const productWithInternalUrl = {
+        name: "Site 9876",
+        productId: "9876",
+        isMips: false,
+        components: [
+          {
+            componentName: "Partner Share Folder",
+            isPartnerShare: true,
+            totalCount: 1,
+            folders: [
+              {
+                version: "General",
+                files: [
+                  {
+                    name: "sk_test_file.txt",
+                    url: "https://artifactory.mips.com/artifactory/pr-partner-generic-prod-local/partner-1234-pyrenees-9876/sk_test_file.txt",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+
+      render(<ProductDetailCard product={productWithInternalUrl} isCustomer={true} />);
+      const downloadButton = screen.getByRole("link", { name: /Download/i });
+      expect(downloadButton).toHaveAttribute(
+        "href",
+        "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-1234-pyrenees-9876/sk_test_file.txt",
+      );
+    });
+
+    it("does NOT display Partner Share Folder if it has 0 files", () => {
+      const productWithEmptyPartner = {
+        name: "Site 11000126",
+        productId: "11000126",
+        isMips: false,
+        components: [
+          {
+            componentName: "ARC EM Processor",
+            productCodes: ["ARC-EM"],
+            folders: [{ version: "v1.0", files: [{ name: "arc_em.zip", url: "/arc_em.zip" }] }],
+          },
+          {
+            componentName: "Partner Share Folder",
+            isPartnerShare: true,
+            totalCount: 0,
+            folders: [],
+            partnerTree: {
+              name: "partner-11000126-pyrenees-100000001",
+              path: "",
+              type: "folder" as const,
+              files: [],
+              subfolders: [],
+            },
+          },
+        ],
+      };
+
+      render(<ProductDetailCard product={productWithEmptyPartner} isCustomer={true} />);
+      expect(screen.getAllByText("ARC EM Processor").length).toBeGreaterThan(0);
+      expect(screen.queryByText("Partner Share Folder")).not.toBeInTheDocument();
+    });
+
+    it("does NOT display Partner Share Folder when isCustomer is false", () => {
+      render(
+        <ProductDetailCard
+          product={{
+            name: "Site 9876",
+            productId: "9876",
+            isMips: false,
+            components: [partnerShareComponent],
+          }}
+          isCustomer={false}
+        />,
+      );
+      expect(screen.queryByText("Partner Share Folder")).not.toBeInTheDocument();
+    });
+  });
 });
 
 

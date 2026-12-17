@@ -4,6 +4,13 @@ import {
   savedProjectConfigFromRoute,
 } from '@/utils/configurator/route';
 
+/** Config Studio home. `logoId` keeps the landing-page customer filter in the address. */
+export function configuratorHubPath(logoId?: string | null): string {
+  const logo = logoId?.trim();
+  if (!logo) return '/configurator';
+  return `/configurator?customer=${encodeURIComponent(logo)}`;
+}
+
 /** Path to the configurator project hub for a given project id. */
 export function configuratorProjectPath(projectId: string): string {
   return `/configurator/project/${projectId}`;

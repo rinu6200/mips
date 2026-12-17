@@ -207,7 +207,10 @@ starling-backend/
 ### Impersonation Audit
 - `GET /api/admin/impersonation-audit` - Combine CAE and customer email filters. Set `partial_match=true` for case-insensitive substring matching; exact matching remains the default.
 - Non-super-admins are always scoped to their exact caller email, including partial customer searches.
-- `limit` bounds the records evaluated per DynamoDB request (maximum 200). Pass the response's `nextKey` as `next_key` to continue. Partial searches can return no matches and still have a continuation cursor; they do not load the entire table in one request.
+- `sessions_only=true` lists matching `SESSION_START` records newest-first through `event-type-index`. `limit` is the maximum matching sessions per page; the portal requests 20. Filtered index pages are followed until the requested page is filled or exhausted. Each row includes a `summary` with its exit time, page count and blocked-action count, calculated using all timeline pages with strongly consistent base-table reads.
+- The deployed `event-type-index` must use `eventType` as partition key and a chronological sort key (`timestamp` or timestamp-prefixed `sk`). Verify this index schema before deployment; unordered scans cannot provide newest-first session pagination. Global secondary index changes are eventually consistent, so a newly started session may take a short time to appear.
+- Without `sessions_only`, `limit` bounds the audit events evaluated per DynamoDB request (maximum 200), preserving the existing event API. Pass the response's `nextKey` as `next_key` to continue either listing mode.
+- Session-start and explicit-exit/logout audit writes are awaited before returning their response. Other navigation/action events remain best-effort background writes. Routine `/api/admin/context` permission-probe denials are not audited as customer actions; genuine resource denials and blocked writes remain recorded.
 
 ### OAuth Providers
 - `GET /api/google/login` - Google OAuth login

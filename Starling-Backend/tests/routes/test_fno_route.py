@@ -388,6 +388,216 @@ def test_get_fno_account_ids_account_email_resolution_and_partner_fallbacks():
 # GET /api/fno/product/{product_id}
 # ============================================================================
 
+def test_get_atlas_products_returns_product_listing_page():
+    mock_repo = MagicMock()
+    mock_repo.get_products_page.return_value = {
+        "items": [{
+            "product_id": "A279-0",
+            "product_name": "DWC ARC HS34x2 CORE",
+            "product_line": "ARC-Classic",
+            "product_family": "HS",
+            "components": ["16", "24", "50"],
+        }],
+        "last_evaluated_key": {"product_id": "A279-0"},
+    }
+    mock_component_repo = MagicMock()
+    mock_component_repo.find_component_ids_by_name.return_value = ["16"]
+    mock_component_repo.get_components_by_ids.return_value = [
+        {"componentId": "50", "component_friendly_name": "ARC HS processor"},
+        {"componentId": "16", "component_friendly_name": "ARC ARCHitect"},
+        {"componentId": "24", "component_friendly_name": "ARC debug"},
+    ]
+    with patch("routes.fno.get_user_session_data", return_value=MOCK_SESSION), \
+         patch("routes.fno.get_product_downloads_repo", return_value=mock_repo), \
+         patch("routes.fno.get_component_files_repo", return_value=mock_component_repo):
+        response = client.get(
+            "/api/fno/atlas/products?query=ARC&limit=25",
+            cookies={"user_session": "valid"},
+        )
+    assert response.status_code == 200
+    assert response.json() == {
+        "success": True,
+        "count": 1,
+        "products": [{
+            "productId": "A279-0",
+            "name": "DWC ARC HS34x2 CORE",
+            "productLine": "ARC-Classic",
+            "productFamily": "HS",
+            "componentIds": ["16", "24", "50"],
+            "componentCount": 3,
+            "componentsMapped": [
+                {"componentId": "16", "componentName": "ARC ARCHitect"},
+                {"componentId": "24", "componentName": "ARC debug"},
+                {"componentId": "50", "componentName": "ARC HS processor"},
+            ],
+        }],
+        "lastEvaluatedKey": {"product_id": "A279-0", "_component_ids": ["16"]},
+    }
+    mock_component_repo.get_components_by_ids.assert_called_once_with(["16", "24", "50"])
+    mock_repo.get_products_page.assert_called_once_with(
+        limit=25,
+        last_evaluated_key=None,
+        query="ARC",
+        component_ids=["16"],
+        lmd=None,
+    )
+    mock_component_repo.find_component_ids_by_name.assert_called_once_with("ARC")
+
+def test_get_atlas_products_reuses_component_ids_from_the_cursor_on_later_pages():
+    """Page 2+ must not re-scan the components table: IDs ride the cursor."""
+    import json as json_module
+    mock_repo = MagicMock()
+    mock_repo.get_products_page.return_value = {
+        "items": [],
+        "last_evaluated_key": None,
+    }
+    mock_component_repo = MagicMock()
+    last_key = json_module.dumps(
+        {"product_id": "A279-0", "_component_ids": ["16", "24"]}
+    )
+    with patch("routes.fno.get_user_session_data", return_value=MOCK_SESSION), \
+         patch("routes.fno.get_product_downloads_repo", return_value=mock_repo), \
+         patch("routes.fno.get_component_files_repo", return_value=mock_component_repo):
+        response = client.get(
+            "/api/fno/atlas/products",
+            params={"query": "ARC", "limit": 25, "last_key": last_key},
+            cookies={"user_session": "valid"},
+        )
+    assert response.status_code == 200
+    mock_component_repo.find_component_ids_by_name.assert_not_called()
+    mock_repo.get_products_page.assert_called_once_with(
+        limit=25,
+        last_evaluated_key={"product_id": "A279-0"},
+        query="ARC",
+        component_ids=["16", "24"],
+        lmd=None,
+    )
+
+def test_get_atlas_products_embeds_an_empty_component_match_list():
+    """No component matches still means 'resolved' — page 2 must not redo it."""
+    import json as json_module
+    mock_repo = MagicMock()
+    mock_repo.get_products_page.return_value = {
+        "items": [{"product_id": "A1-0", "components": []}],
+        "last_evaluated_key": {"product_id": "A1-0"},
+    }
+    mock_component_repo = MagicMock()
+    mock_component_repo.find_component_ids_by_name.return_value = []
+    mock_component_repo.get_components_by_ids.return_value = []
+    with patch("routes.fno.get_user_session_data", return_value=MOCK_SESSION), \
+         patch("routes.fno.get_product_downloads_repo", return_value=mock_repo), \
+         patch("routes.fno.get_component_files_repo", return_value=mock_component_repo):
+        response = client.get(
+            "/api/fno/atlas/products?query=NoSuchComponentXYZ&limit=25",
+            cookies={"user_session": "valid"},
+        )
+    assert response.status_code == 200
+    assert response.json()["lastEvaluatedKey"] == {
+        "product_id": "A1-0",
+        "_component_ids": [],
+    }
+
+def test_get_atlas_products_propagates_component_lookup_failures():
+    mock_repo = MagicMock()
+    mock_component_repo = MagicMock()
+    mock_component_repo.find_component_ids_by_name.side_effect = RuntimeError("components down")
+    with patch("routes.fno.get_user_session_data", return_value=MOCK_SESSION), \
+         patch("routes.fno.get_product_downloads_repo", return_value=mock_repo), \
+         patch("routes.fno.get_component_files_repo", return_value=mock_component_repo):
+        response = client.get(
+            "/api/fno/atlas/products?query=ARC&limit=25",
+            cookies={"user_session": "valid"},
+        )
+    assert response.status_code == 500
+    mock_repo.get_products_page.assert_not_called()
+def test_get_atlas_products_passes_lmd_filter_to_the_repo():
+    mock_repo = MagicMock()
+    mock_repo.get_products_page.return_value = {
+        "items": [],
+        "last_evaluated_key": None,
+    }
+    mock_component_repo = MagicMock()
+    mock_component_repo.find_component_ids_by_name.return_value = []
+    with patch("routes.fno.get_user_session_data", return_value=MOCK_SESSION), \
+         patch("routes.fno.get_product_downloads_repo", return_value=mock_repo), \
+         patch("routes.fno.get_component_files_repo", return_value=mock_component_repo):
+        response = client.get(
+            "/api/fno/atlas/products",
+            params={"query": "ARC", "lmd": "MIPS", "limit": 25},
+            cookies={"user_session": "valid"},
+        )
+    assert response.status_code == 200
+    mock_repo.get_products_page.assert_called_once_with(
+        limit=25,
+        last_evaluated_key=None,
+        query="ARC",
+        component_ids=[],
+        lmd="MIPS",
+    )
+def test_get_atlas_products_normalizes_dynamodb_typed_component_ids():
+    mock_repo = MagicMock()
+    mock_repo.get_products_page.return_value = {
+        "items": [{
+            "product_id": "A279-0",
+            "product_name": "Product",
+            "product_line": "ARC",
+            "product_family": "HS",
+            "components": {"L": [{"S": "16"}, {"S": "24"}]},
+        }],
+        "last_evaluated_key": None,
+    }
+    mock_component_repo = MagicMock()
+    mock_component_repo.find_component_ids_by_name.return_value = []
+    mock_component_repo.get_components_by_ids.return_value = [
+        {"componentId": "16", "component_friendly_name": "ARC Core"},
+        {"componentId": "24", "component_friendly_name": "ARC debug"},
+    ]
+    with patch("routes.fno.get_user_session_data", return_value=MOCK_SESSION), \
+         patch("routes.fno.get_product_downloads_repo", return_value=mock_repo), \
+         patch("routes.fno.get_component_files_repo", return_value=mock_component_repo):
+        response = client.get(
+            "/api/fno/atlas/products?limit=25",
+            cookies={"user_session": "valid"},
+        )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["products"][0]["componentIds"] == ["16", "24"]
+    mock_component_repo.get_components_by_ids.assert_called_once_with(["16", "24"])
+
+def test_get_atlas_products_count_returns_live_total():
+    mock_repo = MagicMock()
+    mock_repo.count_products.return_value = 42
+    with patch("routes.fno.get_user_session_data", return_value=MOCK_SESSION), \
+         patch("routes.fno.get_product_downloads_repo", return_value=mock_repo):
+        response = client.get(
+            "/api/fno/atlas/products/count",
+            cookies={"user_session": "valid"},
+        )
+    assert response.status_code == 200
+    assert response.json() == {"success": True, "totalCount": 42}
+
+def test_get_atlas_products_count_requires_session_and_reports_failures():
+    unauthenticated = client.get("/api/fno/atlas/products/count")
+    assert unauthenticated.status_code == 401
+    mock_repo = MagicMock()
+    mock_repo.count_products.side_effect = RuntimeError("dynamo down")
+    with patch("routes.fno.get_user_session_data", return_value=MOCK_SESSION), \
+         patch("routes.fno.get_product_downloads_repo", return_value=mock_repo):
+        failed = client.get(
+            "/api/fno/atlas/products/count",
+            cookies={"user_session": "valid"},
+        )
+    assert failed.status_code == 500
+
+def test_get_atlas_products_rejects_invalid_pagination_key():
+    with patch("routes.fno.get_user_session_data", return_value=MOCK_SESSION):
+        response = client.get(
+            "/api/fno/atlas/products?last_key=not-json",
+            cookies={"user_session": "valid"},
+        )
+    assert response.status_code == 400
+
+
 def test_get_product_detail_component():
     with patch("routes.fno.get_user_session_data", return_value=MOCK_SESSION), \
          patch("routes.fno.get_component_files_repo") as mock_repo_getter:
@@ -779,8 +989,8 @@ def test_get_product_detail_downloads_repo_flow_and_not_found():
             "visible_versions": ["v1"],
             "file_metadata": {
                 "folders": {
-                    "v1": [{"name": "v1.zip", "path": "/v1.zip"}],
-                    "v2": [{"name": "v2.zip", "path": "/v2.zip"}]  # filtered out
+                    "v1": [{"name": "v1.zip", "path": "/artifacts/v1/v1.zip"}],
+                    "v2": [{"name": "v2.zip", "path": "/artifacts/v2/v2.zip"}]  # filtered out
                 }
             }
         }
@@ -798,6 +1008,7 @@ def test_get_product_detail_downloads_repo_flow_and_not_found():
         comp = prod["components"][0]
         assert len(comp["folders"]) == 1
         assert comp["folders"][0]["version"] == "v1"
+        assert comp["artifactPaths"] == ["/artifacts/v1"]
 
     # 2. Not found in either -> 404
     mock_prod_downloads.get_product_by_id.return_value = None

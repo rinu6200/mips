@@ -4,7 +4,7 @@ import {
 } from '@/utils/configurator/api';
 import { readConfiguratorProjectTitleFromSession } from './projectSession';
 
-export type ProjectIdNameOption = { value: string; label: string };
+export type ProjectIdNameOption = { value: string; label: string; logoId: string };
 
 /**
  * If `projectId` is missing from `options`, fetch the project or fall back to session / placeholder label.
@@ -17,7 +17,11 @@ export async function ensureProjectOptionInList(
   try {
     const data = await fetchConfiguratorProjectDetail(projectId);
     if (data.project.projectId && data.project.name) {
-      const extra = { value: data.project.projectId, label: data.project.name };
+      const extra = {
+        value: data.project.projectId,
+        label: data.project.name,
+        logoId: data.project.logoId,
+      };
       return [...options, extra].sort((a, b) =>
         a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })
       );
@@ -27,7 +31,7 @@ export async function ensureProjectOptionInList(
   }
   const label =
     readConfiguratorProjectTitleFromSession(projectId) ?? `Project ${projectId.slice(0, 8)}…`;
-  const extra = { value: projectId, label };
+  const extra = { value: projectId, label, logoId: '' };
   return [...options, extra].sort((a, b) =>
     a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })
   );
@@ -44,7 +48,7 @@ export async function loadConfiguratorProjectSelectOptions(params?: {
   try {
     const apiProjects = await fetchConfiguratorProjects();
     let opts = apiProjects
-      .map((p) => ({ value: p.projectId, label: p.name }))
+      .map((p) => ({ value: p.projectId, label: p.name, logoId: p.logoId }))
       .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
 
     if (ensureId) {

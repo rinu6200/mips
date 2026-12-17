@@ -29,6 +29,7 @@ export type ComponentFile = {
   url: string;
   date?: string;
   deliverablePostedDate?: string;
+  size?: string;
 };
 
 export type ComponentFolder = {
@@ -38,6 +39,23 @@ export type ComponentFolder = {
   deliverablePostedDate?: string;
 };
 
+export type PartnerTreeNode = {
+  name: string;
+  path: string;
+  type: "folder" | "file";
+  files?: ComponentFile[];
+  subfolders?: PartnerTreeNode[];
+};
+
+export type PartnerShareResponse = {
+  exists: boolean;
+  siteId?: string;
+  groupName?: string;
+  totalCount: number;
+  folders: ComponentFolder[];
+  tree?: PartnerTreeNode;
+};
+
 export type ProductComponent = {
   componentName: string;
   productCodes?: string[];
@@ -45,6 +63,10 @@ export type ProductComponent = {
   date?: string;
   deliverablePostedDate?: string;
   isLoading?: boolean;
+  isPartnerShare?: boolean;
+  partnerTree?: PartnerTreeNode;
+  partnerGroupName?: string;
+  totalCount?: number;
 };
 
 export type ProductDetail = {
@@ -53,9 +75,11 @@ export type ProductDetail = {
   productDescription?: string;
   components: ProductComponent[];
   isMips?: boolean;
+  isCustomer?: boolean;
   mipsProducts?: ProductItem[];
   isStreaming?: boolean;
   streamingPage?: number;
+  partnerShare?: PartnerShareResponse;
 };
 
 export type ProductItem = {
@@ -64,6 +88,8 @@ export type ProductItem = {
   productLine: string;
   productFamily: string;
   partId?: string;
+  componentCount?: number;
+  components?: ProductComponent[];
 };
 
 export type EntitlementProductsPage = {

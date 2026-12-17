@@ -106,12 +106,16 @@ jest.mock('@/hooks/useUserSession', () => ({
 const mockFetchAccountType = jest.fn().mockResolvedValue({ userCategory: 'agent', accountType: 'Internal' });
 const mockFetchEvalEligibility = jest.fn().mockResolvedValue({ canCreateEval: true });
 const mockFetchTicketConfig = jest.fn().mockResolvedValue({});
+const mockFetchJiraConfig = jest.fn().mockResolvedValue({ support_request_type_id: '104' });
+const mockFetchBulkOptions = jest.fn().mockResolvedValue({});
 
 jest.mock('@/hooks/useTicketOptions', () => ({
   useTicketOptions: () => ({
     fetchAccountType: mockFetchAccountType,
     fetchEvalEligibility: mockFetchEvalEligibility,
     fetchTicketConfig: mockFetchTicketConfig,
+    fetchJiraConfig: mockFetchJiraConfig,
+    fetchBulkOptions: mockFetchBulkOptions,
   }),
 }));
 
@@ -211,6 +215,8 @@ describe('TicketsView Integration', () => {
     Array.from(mockSearchParams.keys()).forEach((k) => mockSearchParams.delete(k));
     mockFetchAccountType.mockResolvedValue({ userCategory: 'agent', accountType: 'Internal' });
     mockFetchEvalEligibility.mockResolvedValue({ canCreateEval: true });
+    mockFetchJiraConfig.mockResolvedValue({ support_request_type_id: '104' });
+    mockFetchBulkOptions.mockResolvedValue({});
     const { http } = require('@/lib/http');
     (http.get as jest.Mock).mockResolvedValue({
       ok: true,
@@ -230,6 +236,25 @@ describe('TicketsView Integration', () => {
     });
 
     expect(screen.getByText('Integration error with peripheral bus 1457')).toBeInTheDocument();
+  });
+
+  it('limits Product L2 options to the selected Product L1 using cached hierarchy options', async () => {
+    mockFetchBulkOptions.mockResolvedValue({
+      'product-hierarchy': [
+        { value: 'l1-core', label: 'Core', children: [{ value: 'l2-mips', label: 'MIPS' }] },
+        { value: 'l1-utilities', label: 'Utilities', children: [{ value: 'l2-installer', label: 'Installer' }] },
+      ],
+    });
+
+    render(<TicketsView />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /All Product L1/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Core' }));
+    fireEvent.click(await screen.findByRole('button', { name: /All Product L2/i }));
+
+    expect(await screen.findByRole('button', { name: 'MIPS' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Installer' })).not.toBeInTheDocument();
+    expect(mockFetchBulkOptions).toHaveBeenCalledWith('104');
   });
 
   it('filters table data on search', async () => {
@@ -271,6 +296,37 @@ describe('TicketsView Integration', () => {
     expect(openRequestsBtn).toBeInTheDocument();
     fireEvent.click(openRequestsBtn);
   });
+
+  it.each(['Open Requests', 'All Requests'])(
+    'shows the appropriate status filter options on %s',
+    async (tab) => {
+      const { http } = require('@/lib/http');
+      const excludedStatuses = ['Declined', 'Closed', 'Resolved', ' DECLINED ', ' closed ', 'rEsOlVeD'];
+      mockSearchParams.set('tab', tab);
+      (http.get as jest.Mock).mockImplementation((url: string) => Promise.resolve({
+        ok: true,
+        json: async () => url === '/api/jira/metadata'
+          ? { success: true, statuses: ['Open', 'In Progress', 'Reopened', ...excludedStatuses] }
+          : { success: true, preferences: {} },
+      }));
+
+      render(<TicketsView />);
+
+      fireEvent.click(await screen.findByRole('button', { name: /All Status/i }));
+      expect(await screen.findByRole('button', { name: /^Open(?: What Open means)?$/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^In Progress(?:\s|$)/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Reopened(?:\s|$)/ })).toBeInTheDocument();
+
+      for (const status of ['Declined', 'Closed', 'Resolved']) {
+        const options = screen.queryAllByRole('button', { name: new RegExp(`^${status}(?:\\s|$)`, 'i') });
+        if (tab === 'Open Requests') {
+          expect(options).toHaveLength(0);
+        } else {
+          expect(options).toHaveLength(2);
+        }
+      }
+    }
+  );
 
   it('opens configure columns dropdown and resets column visibility to default', async () => {
     render(<TicketsView />);

@@ -72,6 +72,8 @@ def test_set_impersonation_success_and_session_start_audit():
 
         assert response.status_code == 200
         assert response.text == "Impersonation set"
+        audit_instance.log_event.assert_awaited_once()
+        assert audit_instance.log_event.await_args.kwargs["event_type"] == "SESSION_START"
 
         # Check set-cookie headers
         set_cookies = response.headers.get_list("set-cookie")
@@ -124,7 +126,11 @@ def test_set_impersonation_context_switch():
         assert response.text == "Impersonation set"
 
 
-def test_clear_impersonation_with_active_session():
+@pytest.mark.parametrize("method,path,reason", [
+    ("POST", "/api/clear-impersonation", "MANUAL_EXIT"),
+    ("DELETE", "/api/auth/session", "LOGOUT"),
+])
+def test_clear_impersonation_with_active_session(method, path, reason):
     impersonation_token = create_session_token(
         email="cust@acme.com",
         groups=["group-1"],
@@ -144,8 +150,8 @@ def test_clear_impersonation_with_active_session():
         audit_instance.log_event = AsyncMock()
         mock_audit_svc.return_value = audit_instance
 
-        response = client.post(
-            "/api/clear-impersonation",
+        response = client.request(
+            method, path,
             cookies={
                 "impersonation_session": impersonation_token,
                 "impersonate": impersonate_marker,
@@ -154,7 +160,12 @@ def test_clear_impersonation_with_active_session():
         )
 
         assert response.status_code == 200
-        assert response.text == "Impersonation cleared"
+        audit_instance.log_event.assert_awaited_once()
+        event = audit_instance.log_event.await_args.kwargs
+        assert event["event_type"] == "SESSION_END"
+        assert event["session_id"] == "clear-sess-uuid"
+        assert event["cae_email"] == "admin@mips.com"
+        assert event["metadata"]["reason"] == reason
 
 
 def test_clear_impersonation_without_active_session():

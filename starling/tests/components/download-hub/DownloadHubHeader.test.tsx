@@ -6,6 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import DownloadHubHeader from '@/components/download-hub/DownloadHubHeader';
 import { useSiteIds } from '@/data/downloadHub/useSiteIds';
 import { fetchProductOrSiteDetail, getPackageCount } from '@/data/downloadHub/fetchers';
+import { finishSiteLoad } from '@/data/downloadHub/siteLoadMonitoring';
+import { trackDatadogAction } from '@/lib/datadog';
 
 const mockPush = jest.fn();
 let mockSiteParam: string | null = 'site-1';
@@ -17,6 +19,7 @@ jest.mock('@/lib/datadog', () => ({
 }));
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush }),
+  usePathname: () => '/download-hub',
   useSearchParams: () => ({ get: jest.fn().mockImplementation(() => mockSiteParam) }),
 }));
 
@@ -73,6 +76,13 @@ describe('DownloadHubHeader', () => {
     await userEvent.click(option);
 
     expect(mockPush).toHaveBeenCalledWith('/download-hub?siteId=site-2');
+    finishSiteLoad('site-2', 'success');
+    expect(trackDatadogAction).toHaveBeenCalledWith('download_hub_site_load', expect.objectContaining({
+      site_id: 'site-2',
+      milestone: 'first_content',
+      outcome: 'success',
+      duration_ms: expect.any(Number),
+    }));
   });
 
   it('handles site selection when selectedSiteId is empty string', async () => {

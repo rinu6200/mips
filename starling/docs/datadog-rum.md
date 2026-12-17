@@ -446,6 +446,37 @@ The current flow is:
 4. `src/components/DatadogUserSync.tsx` sets or clears the Datadog user based on MSAL account state
 5. Individual screens call `trackDatadogAction()` or `trackDatadogError()` when something important happens
 
+### Download Hub site load
+
+Selecting a different Site ID starts a browser timer. The `download_hub_site_load`
+RUM action is emitted after React commits the first usable package/product list,
+or the completed empty state. This is a DOM-commit milestone, not a guarantee of
+browser paint or completion of all background pages. The existing
+`download_hub_site_visited` action remains unchanged.
+
+The action context contains `site_id`, `milestone` (`first_content`), `outcome`
+(`success`, `error`, or `cancelled`), and numeric `duration_ms`. A later
+selection cancels an unfinished measurement; leaving Download Hub also cancels
+it. Direct URL visits and selecting the already active site on the root page
+are not timed. Errors after the first usable content are not included in this
+first-content metric. Measurements use browser elapsed time, including time
+spent in a background tab.
+
+In RUM Explorer, inspect Actions with:
+
+```
+@action.name:download_hub_site_load @context.milestone:first_content @context.outcome:success
+```
+
+Create a numeric measure for `@context.duration_ms` in milliseconds if needed.
+On the existing dashboard, add a RUM Actions timeseries with that filter and
+three aggregations of the duration measure: average, P75, and P95. Apply the
+desired application and environment filters. Add a separate count of matching
+success actions for sample size; use the `error` and `cancelled` outcomes for
+separate diagnostic counts. No historical durations exist before deployment.
+Consider site ID sensitivity and tag cardinality before grouping or generating
+custom metrics; RUM-generated metrics may incur additional charges.
+
 ## Environment Variables Used
 
 Defined in the current setup:

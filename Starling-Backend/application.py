@@ -110,7 +110,9 @@ from routes import configurator, ae_containers
 from app.artifactory import close_shared_http_client
 from routes import fno
 from features.jira.routes import router as jira_eval_router
+from features.integrations.routes import router as integrations_router
 from middleware.error_handler import add_exception_handlers
+from middleware.registration_gate import add_registration_gate
 from middleware.process_time import process_time_middleware
 from utils.logger import logger
 from config.settings import settings
@@ -151,6 +153,9 @@ app = FastAPI(
 # CORS Configuration - Use environment-based origins
 allowed_origins = settings.get_cors_origins()
 logger.info(f"CORS allowed origins: {allowed_origins}")
+
+# Registered before CORS so CORS (outermost) also wraps its 403 responses
+add_registration_gate(app)
 
 app.add_middleware(
     CORSMiddleware,
@@ -216,6 +221,9 @@ app.include_router(csv_export.router, prefix="/api", tags=["CSV Export Jobs"])
 app.include_router(
     artifactory_tokens.router, prefix="/api", tags=["Artifactory Tokens"]
 )
+from routes import artifactory
+
+app.include_router(artifactory.partner_share_router, prefix="/api/artifactory", tags=["Artifactory"])
 from routes import customer_master
 
 app.include_router(customer_master.router, prefix="/api", tags=["Customer Master"])
@@ -227,6 +235,7 @@ app.include_router(
 
 app.include_router(configurator.router, prefix="/api", tags=["Configurator"])
 app.include_router(ae_containers.router, prefix="/api", tags=["AE Containers"])
+app.include_router(integrations_router, prefix="/api", tags=["Integrations"])
 
 
 # Minimal /health endpoint for Elastic Beanstalk health checks.

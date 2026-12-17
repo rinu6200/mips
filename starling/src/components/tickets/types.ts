@@ -155,6 +155,7 @@ export interface TicketData {
     productL1?: string;
     productL2?: string;
     evalLicenseProduct?: string;
+    trainingProduct?: string;
     eccn?: { productId: string; eccn: string | null };
     internalPriority?: string;
     internalPriorityId?: string;

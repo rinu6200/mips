@@ -146,12 +146,18 @@ def send_email_sync(
     inline_images: dict = None,
     references: str = None,
     in_reply_to: str = None,
+    thread_topic: str = None,
+    message_id: str = None,
 ):
     """
     Synchronously transmits an email using AWS SES.
     
     Performs normalization to strip duplicate and invalid emails, batches recipients,
     and calls the boto3 SES client's send_email or send_raw_email method for each batch.
+    
+    Parameters:
+        thread_topic: Outlook conversation grouping (e.g., ticket key or subject)
+        message_id: Unique message identifier for email threading
     """
     # 1. Clean up, validate, and prioritize recipients
     to_email, cc_emails, bcc_emails = normalize_recipients(
@@ -206,6 +212,10 @@ def send_email_sync(
                     msg["References"] = references
                 if in_reply_to:
                     msg["In-Reply-To"] = in_reply_to
+                if message_id:
+                    msg["Message-ID"] = message_id
+                if thread_topic:
+                    msg["Thread-Topic"] = thread_topic
 
                 # Create HTML part
                 msg_html = MIMEText(html_body, 'html', 'utf-8')
@@ -229,6 +239,7 @@ def send_email_sync(
 
                 all_destinations = destination.get("ToAddresses", []) + destination.get("CcAddresses", []) + destination.get("BccAddresses", [])
                 try:
+                    logger.info(f"[EMAIL_HEADERS] Message-ID={msg.get('Message-ID')} In-Reply-To={msg.get('In-Reply-To')} References={msg.get('References')} Thread-Topic={msg.get('Thread-Topic')}")
                     response = ses_client.send_raw_email(
                         Source=os.getenv("SES_VERIFIED_EMAIL"),
                         Destinations=all_destinations,
@@ -268,6 +279,10 @@ def send_email_sync(
                      msg["References"] = references
                  if in_reply_to:
                     msg["In-Reply-To"] = in_reply_to
+                 if message_id:
+                    msg["Message-ID"] = message_id
+                 if thread_topic:
+                    msg["Thread-Topic"] = thread_topic
 
                  msg.attach(
                   MIMEText(
@@ -277,18 +292,19 @@ def send_email_sync(
                 )
                )
                  all_destinations = (
-                 destination.get("ToAddresses", [])
-                  + destination.get("CcAddresses", [])
-                  + destination.get("BccAddresses", [])
-               )
+                     destination.get("ToAddresses", [])
+                     + destination.get("CcAddresses", [])
+                     + destination.get("BccAddresses", [])
+                 )
 
+                 logger.info(f"[EMAIL_HEADERS] Message-ID={msg.get('Message-ID')} In-Reply-To={msg.get('In-Reply-To')} References={msg.get('References')} Thread-Topic={msg.get('Thread-Topic')}")
                  response = ses_client.send_raw_email(
                      Source=os.getenv("SES_VERIFIED_EMAIL"),
                      Destinations=all_destinations,
                      RawMessage={
                         "Data": msg.as_bytes()
                         }
-                )
+                 )
 
             logger.info("SES Response: %s", response)
             responses.append(response)
@@ -309,6 +325,8 @@ async def send_email_async(
     inline_images: Optional[dict] = None,
     references: Optional[str] = None,
     in_reply_to: Optional[str] = None,
+    thread_topic: Optional[str] = None,
+    message_id: Optional[str] = None,
 ):
     """
     Asynchronously transmits an email.
@@ -329,4 +347,6 @@ async def send_email_async(
         inline_images,
         references,
         in_reply_to,
+        thread_topic,
+        message_id,
     )

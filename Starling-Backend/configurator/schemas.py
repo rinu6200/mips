@@ -1,8 +1,8 @@
 """
 Pydantic schemas for configurator projects and configurations.
 
-Request bodies must not carry trusted server fields (logoId, audit, status);
-those are set only in the service layer.
+Request bodies must not carry trusted server fields (audit, status).
+``logoId`` is accepted only on project create, and the server checks membership.
 """
 
 from __future__ import annotations
@@ -21,7 +21,9 @@ class ProjectBase(BaseModel):
 
 
 class ProjectCreateRequest(ProjectBase):
-    """Body for creating a project."""
+    """Body for creating a project. ``logoId`` is the logo name the project belongs to."""
+
+    logoId: str = Field(..., min_length=1)
 
 
 class ProjectUpdateRequest(BaseModel):
@@ -55,7 +57,7 @@ class ProjectRead(BaseModel):
 
 
 class ProjectListResponse(BaseModel):
-    """List of projects for the current organization."""
+    """Projects returned to the caller."""
 
     projects: list[ProjectRead]
 
@@ -128,18 +130,25 @@ class IpTypeSummary(BaseModel):
     ipId: str
     displayName: str
 
+
+class LogoIpAccess(BaseModel):
+    """IP types granted through one logo."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    logoId: str
+    logoName: str
+    allowedIpTypes: list[IpTypeSummary] = Field(default_factory=list)
+
+
 class IpAccessResponse(BaseModel):
     """IP access entitlements derived from Entra partner groups."""
 
     model_config = ConfigDict(extra="forbid")
 
-    logoId: Optional[str] = Field(
-        None,
-        description="Logo scope derived from partner-* groups; null means no configurator access groups assigned.",
-    )
-    allowedIpTypes: list[IpTypeSummary] = Field(
-        default_factory=list,
-        description="IP types the signed-in user may access.",
+    allowedIpTypesByLogo: dict[str, LogoIpAccess] = Field(
+        default_factory=dict,
+        description="Membership keyed by logoName from partner-<logoName>-<ipId>-<siteId>. Each value lists the IP types granted for that logo.",
     )
     entraGroupDisplayNames: list[str] = Field(
         default_factory=list,

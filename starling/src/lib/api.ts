@@ -51,6 +51,7 @@ export interface ImpersonationAuditParams {
   cae_email?: string;
   customer_email?: string;
   partial_match?: boolean;
+  sessions_only?: boolean;
   event_type?: string;
   limit?: number;
   next_key?: string;
@@ -61,6 +62,7 @@ export async function fetchImpersonationAuditLogs(params: ImpersonationAuditPara
   if (params.cae_email) query.set("cae_email", params.cae_email);
   if (params.customer_email) query.set("customer_email", params.customer_email);
   if (params.partial_match) query.set("partial_match", "true");
+  if (params.sessions_only) query.set("sessions_only", "true");
   if (params.event_type && params.event_type !== "ALL") query.set("event_type", params.event_type);
   if (params.limit) query.set("limit", String(params.limit));
   if (params.next_key) query.set("next_key", params.next_key);
@@ -77,10 +79,12 @@ export async function fetchImpersonationAuditLogs(params: ImpersonationAuditPara
   return await res.json();
 }
 
-export async function fetchImpersonationSessionTimeline(sessionId: string) {
-  const res = await fetch(`${API_BASE_URL}/api/admin/impersonation-audit/${encodeURIComponent(sessionId)}`, {
+export async function fetchImpersonationSessionTimeline(sessionId: string, nextKey?: string) {
+  const query = nextKey ? `?next_key=${encodeURIComponent(nextKey)}` : "";
+  const res = await fetch(`${API_BASE_URL}/api/admin/impersonation-audit/${encodeURIComponent(sessionId)}${query}`, {
     method: 'GET',
     credentials: 'include',
+    cache: 'no-store',
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

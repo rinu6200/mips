@@ -7,11 +7,11 @@ import FormRenderer from '@/components/formConfigurator/FormRenderer';
 import VisualConfiguratorPage from '@/components/visualConfigurator/SocConfigurator';
 import { readConfiguratorProjectTitleFromSession } from '@/utils/configurator/projectSession';
 import { useConfiguratorHeader } from '@/components/configurator/header/ConfiguratorHeaderContext';
+import { configuratorStudioCrumbs } from '@/components/configurator/header/configuratorHeaderDefaults';
 import {
   formRegistry,
   hasFormConfiguratorModule,
   getFormIdFromIpId,
-  getIpSocDisplayNameFromIpId,
 } from '@/utils/configurator/ipSocLookup';
 import { configuratorProjectPath } from '@/utils/configurator/urls';
 import { ConfiguratorStudioWorkspace } from '@/components/configurator/ConfiguratorStudioWorkspace';
@@ -108,10 +108,10 @@ export function ConfiguratorSavedConfigPageClient({
           title: data.name,
           titleLoading: false,
           titleEditable: !isReadOnly,
-          subtitle: `${getIpSocDisplayNameFromIpId(resolvedFormId)} Configuration`,
+          subtitle: null,
+          logoId: data.logoId,
           breadcrumbs: [
-            { label: 'Dev Tools', href: '/customerportal' },
-            { label: 'Config Studio', href: '/configurator' },
+            ...configuratorStudioCrumbs(data.logoId),
             { label: displayProject, href: configuratorProjectPath(projectId) },
             { label: data.name },
           ],
@@ -126,6 +126,7 @@ export function ConfiguratorSavedConfigPageClient({
             createdAt: data.createdAt,
             updatedAt: data.updatedAt,
             ipDisplayName: /* istanbul ignore next */ data.ipDisplayName ?? null,
+            logoId: data.logoId,
           },
         });
       } catch (err: unknown) {

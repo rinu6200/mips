@@ -97,7 +97,14 @@ const group = {
 };
 const newUser = { id: "new-user", displayName: "New User", mail: "new@example.com", userType: "Member" };
 const member = { id: "member-1", displayName: "Existing User", mail: "existing@example.com", userType: "Member" };
+const pendingMember = {
+  id: "member-pending", displayName: "Invited User", mail: "invited@example.com", userType: "Member", registrationStatus: "pending",
+};
 const fetchMock = jest.fn();
+let mockMembers: object[] = [member];
+let mockResendResponse: { ok: boolean; data: unknown } = {
+  ok: true, data: { message: "Invitation email resent to invited@example.com" },
+};
 const originalFetch = global.fetch;
 let pendingRequests: object[] = [];
 let assignments: object[] = [];
@@ -128,8 +135,10 @@ function mockApi(role = "group_admin", managedGroupIds = [group.id]) {
         data = { allowedDomains: ["example.com"] };
         break;
       case API_ENDPOINTS.ADMIN_GROUP_MEMBERS:
-        data = { members: [member] };
+        data = { members: mockMembers };
         break;
+      case API_ENDPOINTS.ADMIN_RESEND_CUSTOMER_INVITATION:
+        return { ok: mockResendResponse.ok, json: async () => mockResendResponse.data };
       case API_ENDPOINTS.ADMIN_USERS_SEARCH:
         data = { users: [newUser] };
         break;
@@ -185,7 +194,10 @@ function mockApi(role = "group_admin", managedGroupIds = [group.id]) {
       case API_ENDPOINTS.ADMIN_CREATE_CUSTOMER_LOCAL:
         data = {
           message: "Customer created.",
+          created: true,
+          userEmail: JSON.parse(options?.body as string).email,
           groupResult: { groupId: group.id },
+          invitation: { sent: true, invitationId: "inv-1", expiresAt: "2026-11-26T00:00:00+00:00" },
         };
         break;
       case API_ENDPOINTS.ADMIN_DELETE_GROUP:
@@ -250,6 +262,8 @@ beforeEach(() => {
   assignments = [{ email: "admin@example.com", role: "group_admin" }];
   mockActivityLogsData = { logs: [] };
   mockEvalAcceptancesData = null;
+  mockMembers = [member];
+  mockResendResponse = { ok: true, data: { message: "Invitation email resent to invited@example.com" } };
   jest.spyOn(window, "confirm").mockReturnValue(true);
   mockApi();
 });
@@ -305,6 +319,86 @@ it("shows activity logs scoped to the selected site-admin group", async () => {
     for (const [, options] of calls) {
       expect(JSON.parse(options.body).groupId).toBe(group.id);
     }
+  });
+});
+
+describe("resend customer invitation", () => {
+  const resendCalls = () =>
+    fetchMock.mock.calls.filter(([url]) => url === API_ENDPOINTS.ADMIN_RESEND_CUSTOMER_INVITATION);
+
+  beforeEach(() => {
+    mockMembers = [member, pendingMember];
+  });
+
+  it("shows the pending badge and lets a super admin resend after confirming", async () => {
+    mockApi("super_admin");
+    render(<AdminPanel />);
+    await openMembershipManagement();
+
+    expect(await screen.findByText("Pending registration")).toBeInTheDocument();
+    // Only the pending member gets a resend button
+    expect(screen.getAllByTitle("Resend invitation")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: `Resend invitation to ${pendingMember.mail}` }));
+
+    expect(await screen.findByText("Resend Invitation")).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`new invitation email to ${pendingMember.mail}`))).toBeInTheDocument();
+    expect(resendCalls()).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Resend" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      API_ENDPOINTS.ADMIN_RESEND_CUSTOMER_INVITATION,
+      expect.objectContaining({ body: JSON.stringify({ groupId: group.id, userId: pendingMember.id }) }),
+    ));
+    expect(await screen.findByText("Invitation email resent to invited@example.com")).toBeInTheDocument();
+  });
+
+  it("does not resend when the admin cancels", async () => {
+    mockApi("super_admin");
+    render(<AdminPanel />);
+    await openMembershipManagement();
+
+    fireEvent.click(await screen.findByTitle("Resend invitation"));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByText("Resend Invitation")).not.toBeInTheDocument();
+    expect(resendCalls()).toHaveLength(0);
+  });
+
+  it("shows the backend error when resend fails", async () => {
+    mockApi("super_admin");
+    mockResendResponse = { ok: false, data: { detail: "This user has no pending registration" } };
+    render(<AdminPanel />);
+    await openMembershipManagement();
+
+    fireEvent.click(await screen.findByTitle("Resend invitation"));
+    fireEvent.click(await screen.findByRole("button", { name: "Resend" }));
+
+    expect(await screen.findByText("This user has no pending registration")).toBeInTheDocument();
+    expect(screen.queryByText("Resend Invitation")).not.toBeInTheDocument();
+  });
+
+  it("shows the badge but no resend button to site admins", async () => {
+    render(<AdminPanel />);
+    await openMembershipManagement();
+
+    expect(await screen.findByText("Pending registration")).toBeInTheDocument();
+    expect(screen.queryByTitle("Resend invitation")).not.toBeInTheDocument();
+  });
+
+  it("labels resend entries in the activity log", async () => {
+    mockActivityLogsData = {
+      logs: [
+        { logId: "l1", timestamp: "2026-11-25T00:00:00Z", action: "resend_invitation", actorEmail: "a@x.com", metadata: { invitationSent: true } },
+        { logId: "l2", timestamp: "2026-11-25T00:00:00Z", action: "resend_invitation", actorEmail: "a@x.com", metadata: { invitationSent: false } },
+      ],
+    };
+    render(<AdminPanel />);
+    await openMembershipManagement();
+    fireEvent.click(screen.getByRole("button", { name: "Activity Logs" }));
+
+    expect(await screen.findByText("Resend Invitation")).toBeInTheDocument();
+    expect(screen.getByText("Resend Invitation failed")).toBeInTheDocument();
   });
 });
 
@@ -506,7 +600,7 @@ it("creates a customer local account via modal", async () => {
       })
     );
   });
-  expect(await screen.findByText("Customer created.")).toBeInTheDocument();
+  expect(await screen.findByText("Customer created. Invitation email sent to john.doe@customer.com.")).toBeInTheDocument();
 });
 
 it("deletes a group as super admin", async () => {
@@ -871,7 +965,7 @@ it("fills optional fields when creating customer local account", async () => {
       })
     );
   });
-  expect(await screen.findByText("Customer created.")).toBeInTheDocument();
+  expect(await screen.findByText("Customer created. Invitation email sent to alice.smith@customer.com.")).toBeInTheDocument();
 });
 
 it("handles Entra customer search, customer selection, and partner group selection", async () => {
@@ -1988,4 +2082,74 @@ test("switches to Impersonation Audit tab when clicked", async () => {
   });
 
   expect(screen.getByTestId("impersonation-audit-tab")).toBeInTheDocument();
+});
+
+it("switches between Eval Agreement and Training NDA audit logs in Audit Logs tab", async () => {
+  mockApi("super_admin");
+  const origImpl = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (url: string, opts?: any) => {
+    if (typeof url === "string" && url.startsWith(API_ENDPOINTS.ADMIN_AGREEMENT_ACCEPTANCES)) {
+      if (url.includes("agreementType=training")) {
+        return {
+          ok: true,
+          json: async () => ({
+            acceptances: [
+              {
+                acceptanceId: "tr-acc-1",
+                ticketId: "UN-7097",
+                userEmail: "trainee@example.com",
+                agreementVersion: "November 3, 2026",
+                createdAt: "2026-12-11T08:15:01Z",
+              },
+            ],
+            total: 1,
+            nextCursor: null,
+          }),
+        } as any;
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          acceptances: [
+            {
+              acceptanceId: "ev-acc-1",
+              ticketId: "UN-1001",
+              userEmail: "eval@example.com",
+              agreementVersion: "1.0",
+              createdAt: "2026-11-01T00:00:00Z",
+            },
+          ],
+          total: 1,
+          nextCursor: null,
+        }),
+      } as any;
+    }
+    return origImpl(url, opts);
+  });
+
+  render(<AdminPanel />);
+  const auditLogsBtn = await screen.findByRole("button", { name: "Audit Logs" });
+  await act(async () => {
+    fireEvent.click(auditLogsBtn);
+  });
+
+  expect(await screen.findByText("UN-1001")).toBeInTheDocument();
+  expect(screen.getByText("eval@example.com")).toBeInTheDocument();
+
+  const ticketFilterInput = screen.getByPlaceholderText("e.g. UN-1234") as HTMLInputElement;
+  fireEvent.change(ticketFilterInput, { target: { value: "UN-1001" } });
+  expect(ticketFilterInput.value).toBe("UN-1001");
+
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Training NDA" }));
+  });
+
+  expect(ticketFilterInput.value).toBe("");
+  expect(await screen.findByText("UN-7097")).toBeInTheDocument();
+  expect(screen.getByText("trainee@example.com")).toBeInTheDocument();
+  const trainingCall = fetchMock.mock.calls.find(
+    (call) => typeof call[0] === "string" && call[0].includes("agreementType=training")
+  );
+  expect(trainingCall).toBeDefined();
+  expect(String(trainingCall?.[0])).not.toContain("ticketId=UN-1001");
 });

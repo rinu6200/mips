@@ -14,9 +14,10 @@ from configurator.deps import (
 
 def test_entitlements_caching():
     email = "USER@mips.com"
-    _set_cached_entitlements(email, "LOGO1", frozenset(["IP1"]), frozenset(["Group1"]))
+    logos = {"LOGO1": frozenset(["IP1"])}
+    _set_cached_entitlements(email, logos, frozenset(["IP1"]), frozenset(["Group1"]))
     cached = _get_cached_entitlements("user@mips.com")
-    assert cached == ("LOGO1", frozenset(["IP1"]), frozenset(["Group1"]))
+    assert cached == (logos, frozenset(["IP1"]), frozenset(["Group1"]))
 
 @pytest.mark.asyncio
 async def test_resolve_logo_entitlements_success_and_errors():
@@ -39,24 +40,28 @@ async def test_resolve_logo_entitlements_success_and_errors():
     mock_client.get_user_group_display_names = AsyncMock(return_value=["Other-Group"])
     with patch("configurator.deps.resolve_graph_client_and_user_for_email", AsyncMock(return_value=(mock_client, {"id": "uid1"}, "tenant"))), \
          patch("configurator.deps._published_product_ip_ids") as mock_published:
-        logo_id, ip_ids, _ = await _resolve_logo_entitlements("nonemployee@mips.com")
-        assert logo_id is None
+        logos, ip_ids, _ = await _resolve_logo_entitlements("nonemployee@mips.com")
+        assert logos == {}
         assert ip_ids == frozenset()
         mock_published.assert_not_called()
 
-    # Partner group parsing ValueError
+    # Several partner groups become one membership per logo, plus published IPs for employees
+    published = frozenset(["ip_published"])
     mock_client.get_user_group_display_names = AsyncMock(return_value=["MIPS-Employees", "partner-logoA-ip1-L1", "partner-logoB-ip2-L2"])
-    with patch("configurator.deps.resolve_graph_client_and_user_for_email", AsyncMock(return_value=(mock_client, {"id": "uid1"}, "tenant"))):
-        with pytest.raises(HTTPException) as exc4:
-            await _resolve_logo_entitlements("invalidgroups@mips.com")
-        assert exc4.value.status_code == 400
+    with patch("configurator.deps.resolve_graph_client_and_user_for_email", AsyncMock(return_value=(mock_client, {"id": "uid1"}, "tenant"))), \
+         patch("configurator.deps._published_product_ip_ids", return_value=published):
+        logos, ip_ids, group_names = await _resolve_logo_entitlements("multilogo@mips.com")
+        assert logos["logoA"] == published | frozenset(["ip1"])
+        assert logos["logoB"] == published | frozenset(["ip2"])
+        assert ip_ids == published | frozenset(["ip1", "ip2"])
+        assert "MIPS-Employees" in group_names
 
     # Valid employee & partner group
     mock_client.get_user_group_display_names = AsyncMock(return_value=["MIPS-Employees", "partner-LogoX-IP100-L10"])
     with patch("configurator.deps.resolve_graph_client_and_user_for_email", AsyncMock(return_value=(mock_client, {"id": "uid1"}, "tenant"))), \
          patch("configurator.deps._published_product_ip_ids", return_value=frozenset(["ip_published"])):
-        logo_id, ip_ids, group_names = await _resolve_logo_entitlements("valid@mips.com")
-        assert logo_id == "L10"
+        logos, ip_ids, group_names = await _resolve_logo_entitlements("valid@mips.com")
+        assert logos == {"LogoX": frozenset(["ip100", "ip_published"])}
         assert ip_ids == frozenset(["ip100", "ip_published"])
         assert "MIPS-Employees" in group_names
 
@@ -64,10 +69,11 @@ async def test_resolve_logo_entitlements_success_and_errors():
 async def test_get_current_user_cookie_and_bearer_auth():
     # Cookie auth success
     with patch("configurator.deps.decode_session_token", return_value={"email": "cookie@mips.com", "displayName": "Cookie User", "authenticated": True}):
-        with patch("configurator.deps._resolve_logo_entitlements", AsyncMock(return_value=("L1", frozenset(["IP1"]), frozenset()))):
+        with patch("configurator.deps._resolve_logo_entitlements", AsyncMock(return_value=({"L1": frozenset(["IP1"])}, frozenset(["IP1"]), frozenset()))):
             user = await get_current_user(user_session="valid_cookie_token")
             assert user["email"] == "cookie@mips.com"
             assert user["displayName"] == "Cookie User"
+            assert user["logos"] == {"L1": frozenset(["IP1"])}
 
     # Invalid cookie token
     with patch("configurator.deps.decode_session_token", side_effect=ValueError("Expired")):
@@ -86,10 +92,11 @@ async def test_get_current_user_cookie_and_bearer_auth():
     mock_bearer.credentials = "bearer_jwt"
     with patch("configurator.deps.verify_access_token", return_value={"sub": "123"}):
         with patch("configurator.deps.extract_user_info", return_value={"mail": "bearer@mips.com", "displayName": "Bearer User"}):
-            with patch("configurator.deps._resolve_logo_entitlements", AsyncMock(return_value=("L2", frozenset(["IP2"]), frozenset()))):
+            with patch("configurator.deps._resolve_logo_entitlements", AsyncMock(return_value=({"L2": frozenset(["IP2"])}, frozenset(["IP2"]), frozenset()))):
                 user = await get_current_user(user_session=None, bearer=mock_bearer)
                 assert user["email"] == "bearer@mips.com"
                 assert user["displayName"] == "Bearer User"
+                assert user["logos"] == {"L2": frozenset(["IP2"])}
 
     # Bearer auth error
     with patch("configurator.deps.verify_access_token", side_effect=ValueError("Invalid Bearer")):

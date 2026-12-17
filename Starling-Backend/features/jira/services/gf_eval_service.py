@@ -11,6 +11,8 @@ from config.settings import settings
 from features.jira.helpers.adf_helper import _resolve_description_adf_field
 from features.jira.helpers.helper import _ensure_requester_account_id
 from features.jira.schemas import CreateGFEvalTicketRequest
+from features.jira.services.eval_service import ensure_original_submission
+from services.eval_license_automation import run
 from services.activity_logger import ActivityLogger
 from utils.jira_client import get_jira_client
 from utils.logger import logger
@@ -21,9 +23,8 @@ activity_logger = ActivityLogger()
 async def _update_gf_eval(issue_key: str, target_customer_email: str, jira_client):
     logger.info(f"[gf_eval_service] [_update_gf_eval][{issue_key}] background task started reporter={target_customer_email}")
     try:
-        from services import eval_license_automation
         logger.info(f"[gf_eval_service] [_update_gf_eval][{issue_key}] initiating reporter={target_customer_email}")
-        auto_result = await eval_license_automation.run(
+        auto_result = await run(
             issue_key=issue_key,
             reporter_email=target_customer_email,
             jira_client=jira_client,
@@ -175,7 +176,6 @@ async def create_gf_eval_ticket(
         # Validate Description character length (max 5,000 characters)
         raw_desc_text = ""
         if isinstance(request.description, str):
-            import re
             raw_desc_text = re.sub(r'<[^>]+>', '', request.description).strip()
         elif isinstance(request.description, dict):
             raw_desc_text = str(request.description)
@@ -304,7 +304,6 @@ async def create_gf_eval_ticket(
                 desc_str = request.description.strip()
                 if desc_str.startswith("{") and "type" in desc_str:
                     try:
-                        import json
                         parsed_adf = json.loads(desc_str)
                         if isinstance(parsed_adf, dict) and parsed_adf.get("type") == "doc":
                             update_fields["description"] = await _resolve_description_adf_field(parsed_adf, jira_client)
@@ -314,7 +313,6 @@ async def create_gf_eval_ticket(
                         pass
 
                 if "description" not in update_fields:
-                    import re
                     parts = re.split(r'</p>|<br\s*/?>', desc_str)
                     content_nodes = []
                     for part in parts:
@@ -378,7 +376,6 @@ async def create_gf_eval_ticket(
                     resolved_form_id = request.form.get("formId") or None
                     logger.info(f"[gf_eval_service] [create_gf_eval_ticket][{issue_key}] submitting form answers formId={resolved_form_id}")
                     await jira_client.submit_jsm_form(issue_key, answers_dict, form_template_id=resolved_form_id, request_type_id=req_id)
-                    from features.jira.services.eval_service import ensure_original_submission
                     await ensure_original_submission(jira_client, issue_key)
 
             target_customer_email = request.customerEmail or user_email
@@ -409,7 +406,6 @@ async def create_gf_eval_ticket(
 
             if raw_error:
                 try:
-                    import json
                     parsed_err = json.loads(raw_error) if isinstance(raw_error, str) else raw_error
                     if isinstance(parsed_err, dict):
                         if "errorMessage" in parsed_err and parsed_err["errorMessage"]:

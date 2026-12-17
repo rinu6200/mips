@@ -36,6 +36,7 @@ STATUS_DRAFT = "DRAFT"
 
 INDEX_ORG_CONFIGURATIONS = "OrganizationConfigurationsIndex"
 INDEX_CONFIGURATION_BY_ID = "ConfigurationByIdIndex"
+INDEX_PROJECT_BY_ID = "ProjectByIdIndex"
 
 
 def _row_logo_id(item: dict[str, Any]) -> str:
@@ -60,19 +61,18 @@ def configuration_visible_to_user(
     """
     Whether the caller may *read* this configuration in listings and GET.
 
-    Same ``logoId`` as the user; if ip is unset, only the author sees the row;
-    otherwise ``ipId`` must be known and in ``allowedIpIds``.
+    The row's logo must be one of the user's logos. If ip is unset, only the
+    author sees the row; otherwise ``ipId`` must be known and granted for that logo.
     """
-    if user.get("logoId") is None:
-        return False
-    if _row_logo_id(item) != user["logoId"]:
+    allowed_ip_ids = user.get("logos", {}).get(_row_logo_id(item))
+    if allowed_ip_ids is None:
         return False
     ip_id = _stored_ip_id(item)
     if ip_id is None:
         return item.get("authorUserId") == user["userId"]
     if ip_names.snapshot().get_by_id(ip_id) is None:
         return False
-    return ip_allowed(ip_id, user["allowedIpIds"])
+    return ip_allowed(ip_id, allowed_ip_ids)
 
 
 def _is_conditional_check_failed(exc: ClientError) -> bool:
@@ -155,23 +155,13 @@ def _build_configuration_item(
     }
 
 
-def _require_configuration_readable(
-    item: dict[str, Any], logo_id: str, user: CurrentUser, ip_names: IpNamesRegistry
+def _require_configuration_visible(
+    item: dict[str, Any], user: CurrentUser, ip_names: IpNamesRegistry
 ) -> None:
-    if _row_logo_id(item) != logo_id or not configuration_visible_to_user(
-        item, user, ip_names
-    ):
+    if not configuration_visible_to_user(item, user, ip_names):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Configuration not found",
-        )
-
-
-def _require_configuration_in_logo_scope(item: dict[str, Any], logo_id: str) -> None:
-    if _row_logo_id(item) != logo_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Configuration is not in your logo scope",
         )
 
 
@@ -243,23 +233,35 @@ class ConfiguratorService:
         self._configurations = tables.configurations
         self._ip_names = ip_names
 
-    def _require_logo_project(self, logo_id: str, project_id: str) -> dict[str, Any]:
-        resp = self._projects.get_item(
-            Key={
-                "pk": make_project_pk(logo_id),
-                "sk": make_project_sk(project_id),
-            }
+    def _get_project_items_by_id(self, project_id: str) -> list[dict[str, Any]]:
+        resp = self._projects.query(
+            IndexName=INDEX_PROJECT_BY_ID,
+            KeyConditionExpression=Key("projectId").eq(project_id),
         )
-        item = resp.get("Item")
-        if not item:
+        return [
+            item
+            for item in resp.get("Items", [])
+            if str(item.get("sk", "")).startswith("PROJECT#")
+        ]
+
+    def _require_member_project(self, user: CurrentUser, project_id: str) -> dict[str, Any]:
+        """Load a project by id. A row whose logo is outside the caller's memberships is not found."""
+        items = self._get_project_items_by_id(project_id)
+        if len(items) == 0:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Project not found",
             )
-        if _row_logo_id(item) != logo_id:
+        if len(items) > 1:
             raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Project is not in your logo scope",
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Data inconsistency: multiple projects for the same id",
+            )
+        item = items[0]
+        if _row_logo_id(item) not in (user.get("logos") or {}):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Project not found",
             )
         return item
 
@@ -351,9 +353,9 @@ class ConfiguratorService:
         return projects
 
     def get_project_detail(
-        self, logo_id: str, project_id: str, user: CurrentUser
+        self, user: CurrentUser, project_id: str
     ) -> tuple[ProjectRead, list[ConfigurationRead]]:
-        proj_item = self._require_logo_project(logo_id, project_id)
+        proj_item = self._require_member_project(user, project_id)
         project = _item_to_project(proj_item)
 
         cfg_resp = self._configurations.query(
@@ -408,14 +410,13 @@ class ConfiguratorService:
 
     def update_project(
         self,
-        logo_id: str,
         user: CurrentUser,
         project_id: str,
         body: ProjectUpdateRequest,
     ) -> ProjectRead:
-        self._require_logo_project(logo_id, project_id)
+        proj = self._require_member_project(user, project_id)
+        logo_id = _row_logo_id(proj)
         if body.name is None and body.description is None and body.color is None:
-            proj = self._require_logo_project(logo_id, project_id)
             return _item_to_project(proj)
 
         expr_names: dict[str, str] = {}
@@ -468,8 +469,9 @@ class ConfiguratorService:
             )
         return _item_to_project(resp["Attributes"])
 
-    def delete_project(self, logo_id: str, project_id: str) -> None:
-        self._require_logo_project(logo_id, project_id)
+    def delete_project(self, user: CurrentUser, project_id: str) -> None:
+        proj = self._require_member_project(user, project_id)
+        logo_id = _row_logo_id(proj)
         try:
             self._projects.delete_item(
                 Key={
@@ -494,15 +496,14 @@ class ConfiguratorService:
         return _visible_configurations(list(resp.get("Items", [])), user, self._ip_names)
 
     def get_configuration(
-        self, logo_id: str, configuration_id: str, user: CurrentUser
+        self, configuration_id: str, user: CurrentUser
     ) -> ConfigurationRead:
         item = self._get_configuration_item_strict(configuration_id)
-        _require_configuration_readable(item, logo_id, user, self._ip_names)
+        _require_configuration_visible(item, user, self._ip_names)
         return _item_to_configuration(item, self._ip_names)
 
     def create_configuration(
         self,
-        logo_id: str,
         user: CurrentUser,
         project_id: str,
         name: str,
@@ -510,17 +511,18 @@ class ConfiguratorService:
         release_ip_version: int,
         config_data: Optional[dict[str, Any]],
     ) -> ConfigurationRead:
-        if not ip_allowed(ip_id, user["allowedIpIds"]):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="No permission to create configurations for this IP type",
-            )
         if self._ip_names.snapshot().get_by_id(ip_id) is None:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Unknown ipId",
             )
-        proj = self._require_logo_project(logo_id, project_id)
+        proj = self._require_member_project(user, project_id)
+        logo_id = _row_logo_id(proj)
+        if not ip_allowed(ip_id, user["logos"][logo_id]):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No permission to create configurations for this IP type",
+            )
         configuration_id = str(uuid.uuid4())
         ts = now_iso()
         item = _build_configuration_item(
@@ -548,16 +550,22 @@ class ConfiguratorService:
 
     def duplicate_configuration(
         self,
-        logo_id: str,
         user: CurrentUser,
         source_configuration_id: str,
         target_project_id: Optional[str],
     ) -> ConfigurationRead:
         source = self._get_configuration_item_strict(source_configuration_id)
-        _require_configuration_readable(source, logo_id, user, self._ip_names)
+        _require_configuration_visible(source, user, self._ip_names)
 
         resolved_project_id = target_project_id or source["projectId"]
-        proj = self._require_logo_project(logo_id, resolved_project_id)
+        proj = self._require_member_project(user, resolved_project_id)
+        logo_id = _row_logo_id(proj)
+        ip_id = _stored_ip_id(source)
+        if ip_id is not None and not ip_allowed(ip_id, user["logos"][logo_id]):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No permission to create configurations for this IP type",
+            )
 
         new_id = str(uuid.uuid4())
         ts = now_iso()
@@ -588,14 +596,13 @@ class ConfiguratorService:
 
     def update_configuration(
         self,
-        logo_id: str,
         user: CurrentUser,
         configuration_id: str,
         name: Optional[str],
         config_data: Optional[dict[str, Any]],
     ) -> ConfigurationRead:
         item = self._get_configuration_item_strict(configuration_id)
-        _require_configuration_in_logo_scope(item, logo_id)
+        _require_configuration_visible(item, user, self._ip_names)
         _require_configuration_author(item, user, action="update")
         if name is None and config_data is None:
             return _item_to_configuration(item, self._ip_names)
@@ -642,11 +649,9 @@ class ConfiguratorService:
             )
         return _item_to_configuration(resp["Attributes"], self._ip_names)
 
-    def delete_configuration(
-        self, logo_id: str, user: CurrentUser, configuration_id: str
-    ) -> None:
+    def delete_configuration(self, user: CurrentUser, configuration_id: str) -> None:
         item = self._get_configuration_item_strict(configuration_id)
-        _require_configuration_in_logo_scope(item, logo_id)
+        _require_configuration_visible(item, user, self._ip_names)
         _require_configuration_author(item, user, action="delete")
         if item.get("status") != STATUS_DRAFT:
             raise HTTPException(
@@ -655,6 +660,7 @@ class ConfiguratorService:
             )
 
         project_id = item["projectId"]
+        logo_id = _row_logo_id(item)
         ts = now_iso()
 
         try:

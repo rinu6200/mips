@@ -37,8 +37,11 @@ import {
   useToast,
   Empty,
 } from "@/components/ui";
-import { ProductDetail, ComponentFile, ProductComponent, ProductItem } from "@/types/downloadHub";
-import { findProductById } from "@/data/downloadHub/fetchers";
+import { ProductDetail, ComponentFile, ProductComponent, ProductItem, PartnerTreeNode } from "@/types/downloadHub";
+import { findProductById, fetchPartnerShareFolder } from "@/data/downloadHub/fetchers";
+import { useUserSession } from "@/hooks/useUserSession";
+import { isCustomerAccount } from "@/lib/accountRole";
+import { BACKEND_USER_SESSION_KEY } from "@/config/constants";
 
 const ARTIFACTORY_BASE_URL =
   process.env.NEXT_PUBLIC_ARTIFACTORY_BASE_URL ||
@@ -353,7 +356,6 @@ export const compareFolderVersions = (
     if (pA.revision !== pB.revision) {
       return pA.revision - pB.revision;
     }
-    /* istanbul ignore next -- semver subRevision is hardcoded to 0 */
     if (pA.subRevision !== pB.subRevision) {
       return pA.subRevision - pB.subRevision;
     }
@@ -429,24 +431,71 @@ const isVersionedPackage = (comp: ProductComponent) => {
     return /(?:[A-Za-z]+-?)?\d{4}[._]\d{1,2}|v\d+|\d+\.\d+/i.test(v);
   });
 
-  return hasYearVersion;
+  return !isPartnerSharePackage(comp) && hasYearVersion;
 };
 
-export const ProductDetailCard = ({
+export const isPartnerSharePackage = (c: ProductComponent) => {
+  return Boolean(
+    c.isPartnerShare ||
+    c.componentName.trim().toLowerCase() === "partner share folder" ||
+    c.componentName.toLowerCase().includes("partner share")
+  );
+};
+
+export const hasComponentFiles = (c: ProductComponent) => {
+  if (c.isLoading) return true;
+  if (isPartnerSharePackage(c)) {
+    const count =
+      c.totalCount ??
+      (c.folders?.reduce((acc, f) => acc + (f.files?.length || 0), 0) || 0);
+    const hasTreeFiles =
+      c.partnerTree &&
+      ((c.partnerTree.files && c.partnerTree.files.length > 0) ||
+        (c.partnerTree.subfolders && c.partnerTree.subfolders.length > 0));
+    return count > 0 || Boolean(hasTreeFiles);
+  }
+  return (
+    Array.isArray(c.folders) &&
+    c.folders.some((f) => Array.isArray(f.files) && f.files.length > 0)
+  );
+};
+
+export function ProductDetailCard({
   product,
   isMips: isMipsProp,
+  isCustomer: isCustomerProp,
 }: {
   product: ProductDetail;
   isMips?: boolean;
-}) => {
-  const components = Array.isArray(product.components) ? product.components : [];
+  isCustomer?: boolean;
+}) {
+  const { user } = useUserSession();
 
-  const nonEmptyComponents = components.filter(
-    (c) =>
-      Boolean(c.isLoading) ||
-      (Array.isArray(c.folders) &&
-        c.folders.some((f) => Array.isArray(f.files) && f.files.length > 0)),
+  // Partner Share Folder should be visible to isCustomer only
+  const isCustomer = Boolean(
+    isCustomerProp ??
+    product.isCustomer ??
+    (user?.accountType ? isCustomerAccount(user.accountType) : undefined) ??
+    (() => {
+      if (typeof window !== "undefined") {
+        try {
+          const stored = sessionStorage.getItem(BACKEND_USER_SESSION_KEY);
+          if (stored) {
+            const parsed = JSON.parse(stored);
+            if (parsed?.accountType) return isCustomerAccount(parsed.accountType);
+          }
+        } catch { }
+      }
+      return false;
+    })()
   );
+
+  const rawComponents = Array.isArray(product.components) ? product.components : [];
+  const components = isCustomer
+    ? rawComponents
+    : rawComponents.filter((c) => !isPartnerSharePackage(c));
+
+  const nonEmptyComponents = components.filter(hasComponentFiles);
 
   const isMips = Boolean(
     isMipsProp ??
@@ -470,39 +519,158 @@ export const ProductDetailCard = ({
     )
   );
 
-  // ── MIPS Mode State ──
-  const [selectedProductItem, setSelectedProductItem] = useState<ProductItem | null>(() => {
-    if (product.mipsProducts && product.mipsProducts.length > 0) {
-      const found = product.mipsProducts.find(
-        (p) => p.productId === product.productId || p.name === product.name
-      );
-      return found || product.mipsProducts[0];
-    }
-    return null;
-  });
+  const rawProductsList =
+    product.mipsProducts && product.mipsProducts.length > 0
+      ? product.mipsProducts
+      : product.name && nonEmptyComponents.length > 0
+        ? [
+          {
+            productId: product.productId,
+            name: product.name,
+            productLine: "MIPS Products",
+            productFamily: "MIPS Packages",
+          },
+        ]
+        : [];
+
+  const productCacheRef = useRef<Map<string, ProductDetail>>(
+    new Map([
+      [product.productId || product.name, product],
+      ...(product.productId ? [[product.productId, product] as [string, ProductDetail]] : []),
+      ...(product.name ? [[product.name, product] as [string, ProductDetail]] : []),
+    ])
+  );
 
   const [activeProductDetail, setActiveProductDetail] = useState<ProductDetail>(product);
   const [isLoadingProduct, setIsLoadingProduct] = useState(false);
   const [productSearchQuery, setProductSearchQuery] = useState("");
-  const productCacheRef = useRef<Map<string, ProductDetail>>(
-    new Map([[product.productId || product.name, product]])
-  );
   const { showToast } = useToast();
+
+  const isProductNonEmpty = (p: ProductItem) => {
+    if (p.componentCount === 0) return false;
+    if (Array.isArray(p.components) && p.components.length === 0) return false;
+    const cacheKey = p.productId || p.name;
+    const cached =
+      productCacheRef.current.get(cacheKey) ||
+      (p.productId ? productCacheRef.current.get(p.productId) : undefined) ||
+      (p.name ? productCacheRef.current.get(p.name) : undefined);
+    if (cached) {
+      return (cached.components || []).some(
+        (c) =>
+          Array.isArray(c.folders) &&
+          c.folders.some((f) => Array.isArray(f.files) && f.files.length > 0)
+      );
+    }
+    // If this product matches the current active product detail, check activeProductDetail
+    if (
+      p.productId === activeProductDetail?.productId ||
+      p.name === activeProductDetail?.name ||
+      p.productId === product.productId ||
+      p.name === product.name
+    ) {
+      return (activeProductDetail?.components || product.components || []).some(
+        (c) =>
+          Array.isArray(c.folders) &&
+          c.folders.some((f) => Array.isArray(f.files) && f.files.length > 0)
+      );
+    }
+    // If rawProductsList has only 1 product and activeProductDetail has 0 components
+    if (
+      rawProductsList.length === 1 &&
+      (!activeProductDetail?.components || activeProductDetail.components.length === 0) &&
+      (!product.components || product.components.length === 0)
+    ) {
+      return false;
+    }
+    return true;
+  };
+
+  const productsList = rawProductsList.filter(isProductNonEmpty);
+
+  // ── MIPS Mode State ──
+  const [selectedProductItem, setSelectedProductItem] = useState<ProductItem | null>(() => {
+    if (productsList.length > 0) {
+      const found = productsList.find(
+        (p) => p.productId === product.productId || p.name === product.name
+      );
+      return found || productsList[0];
+    }
+    return null;
+  });
 
   useEffect(() => {
     setActiveProductDetail(product);
     if (product.productId || product.name) {
       productCacheRef.current.set(product.productId || product.name, product);
+      if (product.productId) productCacheRef.current.set(product.productId, product);
+      if (product.name) productCacheRef.current.set(product.name, product);
     }
-    if (product.mipsProducts && product.mipsProducts.length > 0) {
-      const found = product.mipsProducts.find(
+    if (productsList.length > 0) {
+      const found = productsList.find(
         (p) => p.productId === product.productId || p.name === product.name
       );
-      setSelectedProductItem(found || product.mipsProducts[0]);
+      setSelectedProductItem(found || productsList[0]);
     } else {
       setSelectedProductItem(null);
     }
-  }, [product]);
+  }, [product, productsList.length]);
+
+  useEffect(() => {
+    if (isMips && productsList.length > 0) {
+      const isCurrentValid = productsList.some(
+        (p) => p.productId === selectedProductItem?.productId || p.name === selectedProductItem?.name
+      );
+      if (!isCurrentValid) {
+        handleSelectProduct(productsList[0]);
+      }
+    }
+  }, [isMips, productsList.length]);
+
+  // Check if Partner Share Folder exists in Artifactory for Pyrenees group sites
+  useEffect(() => {
+    if (isMips || !isCustomer || !product.productId) return;
+    const hasPartner = (activeProductDetail.components || []).some(
+      (c) => Boolean(c.isPartnerShare || c.componentName.toLowerCase().includes("partner share"))
+    );
+    if (hasPartner) return;
+
+    let isMounted = true;
+    const controller = new AbortController();
+
+    fetchPartnerShareFolder(product.productId, controller.signal)
+      .then((share) => {
+        if (!isMounted || !share || !share.exists || (share.totalCount ?? 0) === 0) return;
+        const partnerComp: ProductComponent = {
+          componentName: "Partner Share Folder",
+          productCodes: ["PARTNER-SHARE"],
+          folders: share.folders || [],
+          isPartnerShare: true,
+          partnerTree: share.tree,
+          partnerGroupName: share.groupName,
+          totalCount: share.totalCount,
+        };
+        setActiveProductDetail((prev) => {
+          if (
+            (prev.components || []).some(
+              (c) => Boolean(c.isPartnerShare || c.componentName.toLowerCase().includes("partner share"))
+            )
+          ) {
+            return prev;
+          }
+          return {
+            ...prev,
+            components: [...(prev.components || []), partnerComp],
+            partnerShare: share,
+          };
+        });
+      })
+      .catch(() => { });
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
+  }, [product.productId, isMips, isCustomer, activeProductDetail.components]);
 
   const handleSelectProduct = async (prod: ProductItem) => {
     if (
@@ -530,10 +698,12 @@ export const ProductDetailCard = ({
     setIsLoadingProduct(true);
     try {
       const detail = await findProductById(prod.productId);
-      // Preserve all parent product (Pyrenees) fields — only update components from
-      // the fetched MIPS sub-product. MIPS-specific fields are injected explicitly.
+      // Preserve all parent product fields — only update components from
+      // the fetched sub-product.
       const enrichedDetail: ProductDetail = {
         ...product,
+        name: prod.name || detail.name || product.name,
+        productId: prod.productId || detail.productId || product.productId,
         components: detail.components,
         isMips: true,
         mipsProducts: product.mipsProducts,
@@ -556,6 +726,7 @@ export const ProductDetailCard = ({
   // State to track collapsible sections expansion (expanded by default at page load)
   const [isMipsExpanded, setIsMipsExpanded] = useState(true);
   const [isLegacyExpanded, setIsLegacyExpanded] = useState(true);
+  const [isPartnerExpanded, setIsPartnerExpanded] = useState(true);
 
   // Helper to extract or fallback product codes for a component
   const getComponentProductCodes = (c: ProductComponent): string[] => {
@@ -565,9 +736,6 @@ export const ProductDetailCard = ({
         if (code) codes.add(code.trim());
       });
     }
-    if (product.productId && (product.productId.endsWith("-1") || product.productId.endsWith("-0"))) {
-      codes.add(product.productId.trim());
-    }
 
     // Only apply fallback mappings if product codes are genuinely unavailable from FNO entitlement data
     if (codes.size === 0) {
@@ -576,7 +744,6 @@ export const ProductDetailCard = ({
       if (name === "asip_designer" || name === "asip designer") {
         codes.add("A434-1");
       } else if (name.includes("mips license utilities") || name.includes("mipslmd")) {
-        /* istanbul ignore next -- unreachable because callers return early on licensing names */
         codes.add("MIPSLMD-1");
       } else if (
         name.includes("scl") ||
@@ -584,7 +751,6 @@ export const ProductDetailCard = ({
         name === "asip_designer_scl" ||
         name === "asip_programmer_scl"
       ) {
-        /* istanbul ignore next -- unreachable because callers return early on licensing names */
         codes.add("SNYPS-0");
       } else if (name.includes("cronus") || name.includes("bosch") || name.includes("audio_subsystem") || name.includes("arc_audio")) {
         codes.add("9542-0");
@@ -595,6 +761,7 @@ export const ProductDetailCard = ({
   };
 
   const isMipsLicensingPackage = (c: ProductComponent) => {
+    if (isPartnerSharePackage(c)) return false;
     const name = c.componentName.trim().toLowerCase();
     if (name.includes("scl") || name.includes("synopsys license utilities")) return false;
     if (name.includes("mips license utilities") || name.includes("mipslmd")) return true;
@@ -604,6 +771,7 @@ export const ProductDetailCard = ({
   };
 
   const isLegacyLicensingPackage = (c: ProductComponent) => {
+    if (isPartnerSharePackage(c)) return false;
     if (isMipsLicensingPackage(c)) return false;
     const name = c.componentName.trim().toLowerCase();
     if (name.includes("scl") || name.includes("synopsys license utilities")) return true;
@@ -635,6 +803,28 @@ export const ProductDetailCard = ({
   const hasDash1Product = totalMipsComponents.length > 0;
   const hasDash0Product = totalLegacyComponents.length > 0;
 
+  const partnerShareComponent = !isMips && isCustomer
+    ? (activeProductDetail.components || nonEmptyComponents).find(isPartnerSharePackage)
+    : undefined;
+
+  const partnerShareCount =
+    partnerShareComponent?.totalCount ??
+    (partnerShareComponent?.folders?.reduce((acc, f) => acc + (f.files?.length || 0), 0) || 0);
+
+  const hasPartnerShareFiles =
+    partnerShareComponent &&
+    (partnerShareCount > 0 ||
+      Boolean(
+        partnerShareComponent.partnerTree &&
+        ((partnerShareComponent.partnerTree.files && partnerShareComponent.partnerTree.files.length > 0) ||
+          (partnerShareComponent.partnerTree.subfolders && partnerShareComponent.partnerTree.subfolders.length > 0))
+      ));
+
+  const filteredPartnerShare = partnerShareComponent && hasPartnerShareFiles && (
+    packageSearchQuery.trim().length === 0 ||
+    partnerShareComponent.componentName.toLowerCase().includes(packageSearchQuery.toLowerCase())
+  ) ? partnerShareComponent : undefined;
+
   const mipsComponents = !isMips && hasDash1Product
     ? filteredComponents
       .filter((c) => isMipsLicensingPackage(c))
@@ -649,7 +839,7 @@ export const ProductDetailCard = ({
 
   const otherComponents = !isMips
     ? filteredComponents
-      .filter((c) => !isMipsLicensingPackage(c) && !isLegacyLicensingPackage(c))
+      .filter((c) => !isMipsLicensingPackage(c) && !isLegacyLicensingPackage(c) && !isPartnerSharePackage(c))
       .sort((a, b) => a.componentName.localeCompare(b.componentName, undefined, { sensitivity: "base" }))
     : filteredComponents
       .sort((a, b) => a.componentName.localeCompare(b.componentName, undefined, { sensitivity: "base" }));
@@ -657,6 +847,7 @@ export const ProductDetailCard = ({
   const availableComponents = [
     ...(hasDash1Product ? mipsComponents : []),
     ...(hasDash0Product ? legacyComponents : []),
+    ...(filteredPartnerShare ? [filteredPartnerShare] : []),
     ...otherComponents,
   ];
 
@@ -665,12 +856,13 @@ export const ProductDetailCard = ({
     (selectedPackageName && availableComponents.find((c) => c.componentName === selectedPackageName)) ||
     (!isMips && hasDash1Product ? mipsComponents[0] : undefined) ||
     (!isMips && hasDash0Product ? legacyComponents[0] : undefined) ||
+    filteredPartnerShare ||
     otherComponents[0] ||
     (isMips ? nonEmptyComponents[0] : undefined);
 
   const renderPackageButton = (
     comp: ProductComponent,
-    category: "mips" | "legacy" | "other",
+    category: "mips" | "legacy" | "partner" | "other",
   ) => {
     const isSelected = comp.componentName === activeComponent?.componentName;
 
@@ -695,6 +887,11 @@ export const ProductDetailCard = ({
           {category === "legacy" && (
             <div className="w-6 h-6 rounded-lg bg-emerald-50/80 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800/60 flex items-center justify-center shrink-0">
               <Box className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            </div>
+          )}
+          {category === "partner" && (
+            <div className="w-6 h-6 rounded-lg bg-blue-50/80 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800/60 flex items-center justify-center shrink-0">
+              <Folder className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             </div>
           )}
           {category === "other" && (() => {
@@ -747,18 +944,26 @@ export const ProductDetailCard = ({
       .map((file) => {
         const fileUrl = file.url || "";
         let href = fileUrl;
-        if (!fileUrl.startsWith("http://") && !fileUrl.startsWith("https://")) {
-          if (fileUrl.startsWith("/artifactory/")) {
-            href = `https://atlasportal.jfrog.io${fileUrl}`;
-          } else if (fileUrl.startsWith("/pp-artifacts-prod/")) {
+        if (href.includes("pr-partner-generic-prod-local")) {
+          href = href
+            .replace("artifactory.mips.com", "atlasportal.jfrog.io")
+            .replace("pr-partner-generic-prod-local", "pr-partner-generic-prod-remote");
+        }
+        if (!href.startsWith("http://") && !href.startsWith("https://")) {
+          if (href.startsWith("/artifactory/")) {
+            href = `https://atlasportal.jfrog.io${href}`;
+          } else if (href.startsWith("/pp-artifacts-prod/")) {
             // MIPS download path
-            href = `https://atlasportal.jfrog.io/artifactory${fileUrl}`;
-          } else if (fileUrl.startsWith("/pr-artifacts-prod/")) {
+            href = `https://atlasportal.jfrog.io/artifactory${href}`;
+          } else if (href.startsWith("/pr-artifacts-prod/")) {
             // Pyrenees download path
-            href = `https://atlasportal.jfrog.io/artifactory${fileUrl}`;
+            href = `https://atlasportal.jfrog.io/artifactory${href}`;
+          } else if (href.startsWith("/pr-partner-generic-prod-remote/")) {
+            // Partner share download path
+            href = `https://atlasportal.jfrog.io/artifactory${href}`;
           } else {
             const cleanBase = baseUrl.replace(/\/+$/, "");
-            const cleanUrl = fileUrl.startsWith("/") ? fileUrl : `/${fileUrl}`;
+            const cleanUrl = href.startsWith("/") ? href : `/${href}`;
             href = `${cleanBase}${cleanUrl}`;
           }
         }
@@ -849,19 +1054,30 @@ export const ProductDetailCard = ({
   };
 
   if (isMips) {
-    const productsList =
-      product.mipsProducts && product.mipsProducts.length > 0
-        ? product.mipsProducts
-        : product.name
-          ? [
-            {
-              productId: product.productId,
-              name: product.name,
-              productLine: "MIPS Products",
-              productFamily: "MIPS Packages",
-            },
-          ]
-          : [];
+    if (productsList.length === 0) {
+      if (product.isStreaming) {
+        return (
+          <div className="flex-1 min-w-0 w-full">
+            <Card className="p-12 text-center flex flex-col items-center justify-center gap-3 bg-card shadow-xs">
+              <Loader2 className="w-7 h-7 animate-spin text-brand-primary" />
+              <Heading level={4} className="font-semibold text-neutral-900 dark:text-neutral-100">
+                Discovering MIPS Products...
+              </Heading>
+              <Text size="sm" variant="muted">
+                Resolving software products and components for this site in real time.
+              </Text>
+            </Card>
+          </div>
+        );
+      }
+      return (
+        <Empty
+          icon={Package}
+          heading="No Downloads Available"
+          message="No products or components available for this site."
+        />
+      );
+    }
 
     const filteredProducts = productsList.filter(
       (p) =>
@@ -905,9 +1121,14 @@ export const ProductDetailCard = ({
       }
       return 0;
     };
-    const mipsComponentsList = [...(activeProductDetail.components || [])].sort(
-      (a, b) => getComponentSortDate(b) - getComponentSortDate(a), // descending: newest first
-    );
+    const mipsComponentsList = [...(activeProductDetail.components || [])]
+      .filter((c) =>
+        Array.isArray(c.folders) &&
+        c.folders.some((f) => Array.isArray(f.files) && f.files.length > 0)
+      )
+      .sort(
+        (a, b) => getComponentSortDate(b) - getComponentSortDate(a), // descending: newest first
+      );
 
     return (
       <div>
@@ -1059,7 +1280,9 @@ export const ProductDetailCard = ({
                       };
                       return parseVersion(b.version || "") - parseVersion(a.version || "");
                     });
-                    const versionCount = folders.length;
+                    const versionCount = comp.partnerTree
+                      ? (comp.partnerTree.subfolders?.length || 0) + (comp.partnerTree.files?.length ? 1 : 0)
+                      : folders.length;
                     const compDateRaw =
                       comp.deliverablePostedDate ||
                       comp.date ||
@@ -1178,7 +1401,7 @@ export const ProductDetailCard = ({
       <h2 className="sr-only">Product Details</h2>
 
       {/* ── 2. Sidebar & Package Content Layout ── */}
-      {nonEmptyComponents.length > 0 || Boolean(product.isStreaming) ? (
+      {nonEmptyComponents.length > 0 || Boolean(hasPartnerShareFiles) || Boolean(product.isStreaming) ? (
         <div className="flex flex-col md:flex-row gap-6 items-start">
           {/* ── Left Package Navigation Sidebar ── */}
           <Card className="w-full md:w-64 lg:w-96 shrink-0 md:sticky md:top-4 overflow-hidden shadow-sm">
@@ -1190,7 +1413,7 @@ export const ProductDetailCard = ({
                 </Text>
               </div>
               <Badge variant="neutral" size="xs">
-                {filteredComponents.length}
+                {availableComponents.length}
               </Badge>
             </CardHeader>
 
@@ -1301,6 +1524,54 @@ export const ProductDetailCard = ({
                       )}
                     </div>
                   )}
+
+                  {/* ── Partner Share Folder Section (Rendered for Pyrenees group if folder exists in Artifactory) ── */}
+                  {filteredPartnerShare && (
+                    <div className="rounded-xl border border-border overflow-hidden bg-card shadow-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsPartnerExpanded((prev) => !prev);
+                          setSelectedPackageName(filteredPartnerShare.componentName);
+                        }}
+                        className={`w-full flex items-center justify-between p-3 hover:bg-neutral-10 dark:hover:bg-neutral-800/50 transition-colors cursor-pointer ${selectedPackageName === filteredPartnerShare.componentName
+                          ? "bg-brand-primary/5"
+                          : ""
+                          }`}
+                        aria-expanded={isPartnerExpanded}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800/60 flex items-center justify-center shrink-0">
+                            <FileBadge className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                          </div>
+                          <div className="text-left min-w-0">
+                            <div className="text-sm font-semibold text-neutral-900 dark:text-neutral-800 leading-tight">
+                              Partner Share Folder
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className="bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 font-semibold px-2.5 py-0.5 rounded-full text-xs"
+                            title={`Items: ${partnerShareCount}`}
+                          >
+                            {partnerShareCount}
+                          </span>
+                          {isPartnerExpanded || packageSearchQuery.trim().length > 0 ? (
+                            <ChevronDown className="w-4 h-4 text-neutral-500" />
+                          ) : (
+                            <ChevronRight className="w-4 h-4 text-neutral-500" />
+                          )}
+                        </div>
+                      </button>
+
+                      {(isPartnerExpanded || packageSearchQuery.trim().length > 0) && (
+                        <div className="border-t border-border">
+                          {renderPackageButton(filteredPartnerShare, "partner")}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
 
@@ -1350,27 +1621,104 @@ export const ProductDetailCard = ({
               // Alphabetical fallback — prevents random insertion-order differences
               return (a.version || "").localeCompare(b.version || "", undefined, { sensitivity: "base" });
             });
-            const versionCount = folders.length;
+            const versionCount = comp.partnerTree
+              ? (comp.partnerTree.subfolders?.length || 0) + (comp.partnerTree.files?.length ? 1 : 0)
+              : folders.length;
 
             // Determine category color (matches left sidebar)
+            const isPartner = isPartnerSharePackage(comp);
             const compCategory = !isMips && isMipsLicensingPackage(comp)
               ? "mips"
               : !isMips && isLegacyLicensingPackage(comp)
                 ? "legacy"
-                : "other";
+                : isPartner
+                  ? "partner"
+                  : "other";
             const { color: derivedColor, bgColor: derivedBgColor } = getIconColors(comp.componentName);
             const categoryIconColor =
               compCategory === "mips"
                 ? "text-blue-600 dark:text-blue-400"
                 : compCategory === "legacy"
                   ? "text-emerald-600 dark:text-emerald-400"
-                  : derivedColor;
+                  : compCategory === "partner"
+                    ? "text-blue-600 dark:text-blue-400"
+                    : derivedColor;
             const categoryIconBgColor =
               compCategory === "mips"
                 ? "bg-blue-50 dark:bg-blue-900/30"
                 : compCategory === "legacy"
                   ? "bg-emerald-50 dark:bg-emerald-900/30"
-                  : derivedBgColor;
+                  : compCategory === "partner"
+                    ? "bg-blue-50 dark:bg-blue-900/30"
+                    : derivedBgColor;
+
+            const renderHierarchicalTree = (node: PartnerTreeNode, level = 0): React.ReactNode => {
+              const nodeFiles = (node.files || []).filter(
+                (f): f is ComponentFile => !!f && typeof f.url === "string" && f.url.trim().length > 0,
+              );
+              const subfolders = node.subfolders || [];
+
+              if (level === 0) {
+                return (
+                  <div className="divide-y divide-border bg-card">
+                    {nodeFiles.length > 0 && (
+                      <details
+                        open
+                        className="group/folder border-b border-border last:border-b-0"
+                      >
+                        <summary className="flex items-center justify-between cursor-pointer select-none py-3 px-4 hover:bg-neutral-10 transition-colors [&::-webkit-details-marker]:hidden marker:content-['']">
+                          <div className="flex items-center gap-2">
+                            <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400 group-open/folder:hidden" aria-hidden="true" />
+                            <ChevronDown className="h-4 w-4 shrink-0 text-neutral-400 hidden group-open/folder:block" aria-hidden="true" />
+                            <Folder className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                            <Text size="sm" color="neutral-900" weight="bold">
+                              Files
+                            </Text>
+                          </div>
+                          <Text size="xs" color="neutral-400" weight="bold">
+                            {nodeFiles.length} {nodeFiles.length === 1 ? "file" : "files"}
+                          </Text>
+                        </summary>
+                        <div className="border-t border-border">
+                          {renderFileTable(nodeFiles)}
+                        </div>
+                      </details>
+                    )}
+                    {subfolders.map((child) => renderHierarchicalTree(child, level + 1))}
+                  </div>
+                );
+              }
+
+              return (
+                <details
+                  key={`${node.path || node.name}:${level}`}
+                  open
+                  className="group/folder border-b border-border last:border-b-0"
+                >
+                  <summary
+                    className="flex items-center justify-between cursor-pointer select-none py-3 px-4 hover:bg-neutral-10 transition-colors [&::-webkit-details-marker]:hidden marker:content-['']"
+                    style={{ paddingLeft: `${Math.max(16, level * 20)}px` }}
+                  >
+                    <div className="flex items-center gap-2">
+                      <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400 group-open/folder:hidden" aria-hidden="true" />
+                      <ChevronDown className="h-4 w-4 shrink-0 text-neutral-400 hidden group-open/folder:block" aria-hidden="true" />
+                      <Folder className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                      <Text size="sm" color="neutral-900" weight="bold">
+                        {node.name}
+                      </Text>
+                    </div>
+                    <Text size="xs" color="neutral-400" weight="bold">
+                      {nodeFiles.length} {nodeFiles.length === 1 ? "file" : "files"}
+                    </Text>
+                  </summary>
+
+                  <div className="border-t border-border">
+                    {nodeFiles.length > 0 && renderFileTable(nodeFiles)}
+                    {subfolders.map((child) => renderHierarchicalTree(child, level + 1))}
+                  </div>
+                </details>
+              );
+            };
 
             if (!isVersioned) {
               // Non-versioned platform/utility packages (e.g. Synopsys License Utilities, LMD, Linux & Windows files)
@@ -1381,7 +1729,7 @@ export const ProductDetailCard = ({
                     <CardHeader withBorder className="gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <IconBadge
-                          icon={Box}
+                          icon={isPartner ? Folder : Box}
                           color={categoryIconColor}
                           bgColor={categoryIconBgColor}
                           className="w-10 h-10 rounded-xl shrink-0 !p-2.5"
@@ -1390,6 +1738,7 @@ export const ProductDetailCard = ({
                           <Heading level={3} color="neutral-900" className="text-sm font-bold leading-tight">
                             {comp.componentName}
                           </Heading>
+
                         </div>
                       </div>
                       {comp.isLoading || (versionCount === 0 && Boolean(product.isStreaming)) ? (
@@ -1410,41 +1759,43 @@ export const ProductDetailCard = ({
                         <Loader2 className="w-5 h-5 animate-spin text-brand-primary" />
                         <Text size="sm">Loading package folders and files...</Text>
                       </div>
+                    ) : comp.partnerTree ? (
+                      renderHierarchicalTree(comp.partnerTree)
                     ) : (
                       <div className="divide-y divide-border bg-card">
-                      {folders.map((folder, folderIdx) => {
-                        const files = (folder?.files || []).filter(
-                          (f): f is ComponentFile =>
-                            !!f && typeof f.url === "string" && f.url.trim().length > 0,
-                        );
-                        const folderName = folder.version || "General";
+                        {folders.map((folder, folderIdx) => {
+                          const files = (folder?.files || []).filter(
+                            (f): f is ComponentFile =>
+                              !!f && typeof f.url === "string" && f.url.trim().length > 0,
+                          );
+                          const folderName = folder.version || "General";
 
-                        return (
-                          <details
-                            key={`${comp.componentName}:platform:${folderIdx}:${folderName}`}
-                            open
-                            className="group/folder border-b border-border last:border-b-0"
-                          >
-                            <summary className="flex items-center justify-between cursor-pointer select-none py-3 px-4 hover:bg-neutral-10 transition-colors [&::-webkit-details-marker]:hidden marker:content-['']">
-                              <div className="flex items-center gap-2">
-                                <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400 group-open/folder:hidden" aria-hidden="true" />
-                                <ChevronDown className="h-4 w-4 shrink-0 text-neutral-400 hidden group-open/folder:block" aria-hidden="true" />
-                                <Folder className={`h-4 w-4 shrink-0 ${categoryIconColor}`} aria-hidden="true" />
-                                <Text size="sm" color="neutral-900" weight="bold">
-                                  {folderName}
+                          return (
+                            <details
+                              key={`${comp.componentName}:platform:${folderIdx}:${folderName}`}
+                              open
+                              className="group/folder border-b border-border last:border-b-0"
+                            >
+                              <summary className="flex items-center justify-between cursor-pointer select-none py-3 px-4 hover:bg-neutral-10 transition-colors [&::-webkit-details-marker]:hidden marker:content-['']">
+                                <div className="flex items-center gap-2">
+                                  <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400 group-open/folder:hidden" aria-hidden="true" />
+                                  <ChevronDown className="h-4 w-4 shrink-0 text-neutral-400 hidden group-open/folder:block" aria-hidden="true" />
+                                  <Folder className={`h-4 w-4 shrink-0 ${categoryIconColor}`} aria-hidden="true" />
+                                  <Text size="sm" color="neutral-900" weight="bold">
+                                    {folderName}
+                                  </Text>
+                                </div>
+                                <Text size="xs" color="neutral-400" weight="bold">
+                                  {files.length} {files.length === 1 ? "file" : "files"}
                                 </Text>
-                              </div>
-                              <Text size="xs" color="neutral-400" weight="bold">
-                                {files.length} {files.length === 1 ? "file" : "files"}
-                              </Text>
-                            </summary>
+                              </summary>
 
-                            <div className="border-t border-border">
-                              {renderFileTable(files)}
-                            </div>
-                          </details>
-                        );
-                      })}
+                              <div className="border-t border-border">
+                                {renderFileTable(files)}
+                              </div>
+                            </details>
+                          );
+                        })}
                       </div>
                     )}
                   </Card>
@@ -1480,27 +1831,13 @@ export const ProductDetailCard = ({
                         </Heading>
                       </div>
                     </div>
-                    {comp.isLoading || (versionCount === 0 && Boolean(product.isStreaming)) ? (
-                      <Badge variant="neutral" size="sm" className="shrink-0 flex items-center gap-1.5">
-                        <Loader2 className="w-3 h-3 animate-spin text-brand-primary" />
-                        <span>Loading...</span>
-                      </Badge>
-                    ) : (
-                      <Badge variant="success-light" size="sm" className="shrink-0">
-                        {versionCount} {versionCount === 1 ? "version" : "versions"}
-                      </Badge>
-                    )}
+                    <Badge variant="success-light" size="sm" className="shrink-0">
+                      {versionCount} {versionCount === 1 ? "version" : "versions"}
+                    </Badge>
                   </CardHeader>
 
                   {/* ── Latest Release Section ── */}
-                  {comp.isLoading || (versionCount === 0 && Boolean(product.isStreaming)) ? (
-                    <div className="p-8 flex flex-col items-center justify-center gap-3 text-neutral-500 bg-card">
-                      <Loader2 className="w-5 h-5 animate-spin text-brand-primary" />
-                      <Text size="sm">Loading package folders and files...</Text>
-                    </div>
-                  ) : (
-                    <>
-                      <details open className="group/latest border-b border-border">
+                  <details open className="group/latest border-b border-border">
                     <summary className="flex items-center justify-between cursor-pointer select-none py-3 px-4 bg-neutral-10/50 hover:bg-neutral-10 transition-colors [&::-webkit-details-marker]:hidden marker:content-['']">
                       <div className="flex items-center gap-2">
                         <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400 group-open/latest:hidden" aria-hidden="true" />
@@ -1573,8 +1910,6 @@ export const ProductDetailCard = ({
                         })}
                       </div>
                     </details>
-                  )}
-                    </>
                   )}
                 </Card>
               </div>

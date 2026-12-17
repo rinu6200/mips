@@ -321,6 +321,7 @@ export function ConfiguratorStudioWorkspace({
           open={saveAsDialogOpen}
           onClose={() => setSaveAsDialogOpen(false)}
           defaultProjectId={projectId}
+          defaultLogoId={studioConfiguration?.logoId}
           sourceConfigurationName={sourceConfigurationName ?? UNTITLED_CONFIG_NAME}
           onSaveAs={handleSaveAs}
         />

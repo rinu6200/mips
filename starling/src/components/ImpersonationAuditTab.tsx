@@ -42,6 +42,25 @@ interface AuditEvent {
   httpStatus?: number;
   metadata?: Record<string, any>;
   ipAddress?: string;
+  summary?: {
+    endedAt: string | null;
+    pageCount: number;
+    blockedCount: number;
+  };
+}
+
+function isPermissionProbe(event: AuditEvent) {
+  return event.eventType === "ACCESS_DENIED" && event.urlPath?.replace(/\/$/, "") === "/api/admin/context";
+}
+
+function blockedResource(path?: string) {
+  if (path?.startsWith("/api/auth/profile")) return "Account profile";
+  if (path?.includes("notification-preferences")) return "Notification preferences";
+  if (path?.includes("attachment")) return "Ticket attachments";
+  if (path?.includes("comment")) return "Ticket discussion";
+  if (path?.startsWith("/api/jira")) return "Support tickets";
+  if (path?.startsWith("/api/admin")) return "Administration";
+  return "Requested resource";
 }
 
 interface GroupedSession {
@@ -81,6 +100,7 @@ export default function ImpersonationAuditTab() {
   const [timelineLoading, setTimelineLoading] = useState(false);
   const [timelineEvents, setTimelineEvents] = useState<AuditEvent[]>([]);
   const [timelineError, setTimelineError] = useState<string | null>(null);
+  const latestTimelineRequest = useRef(0);
 
   // Load audit logs
   const loadLogs = useCallback(async (filters: EmailFilters, cursor?: string) => {
@@ -101,7 +121,8 @@ export default function ImpersonationAuditTab() {
       const data = await fetchImpersonationAuditLogs({
         ...filters,
         partial_match: true,
-        limit: 100,
+        sessions_only: true,
+        limit: 20,
         next_key: cursor,
       });
       if (requestId !== latestRequest.current) return;
@@ -143,20 +164,32 @@ export default function ImpersonationAuditTab() {
 
   // Open timeline drawer for a session
   const openTimeline = async (sessionId: string) => {
+    const requestId = ++latestTimelineRequest.current;
     setSelectedSessionId(sessionId);
     setTimelineLoading(true);
     setTimelineError(null);
     try {
-      const data = await fetchImpersonationSessionTimeline(sessionId);
-      setTimelineEvents(data.items || []);
+      const items: AuditEvent[] = [];
+      let nextKey: string | undefined;
+      do {
+        const data = nextKey
+          ? await fetchImpersonationSessionTimeline(sessionId, nextKey)
+          : await fetchImpersonationSessionTimeline(sessionId);
+        items.push(...data.items);
+        nextKey = data.nextKey || undefined;
+      } while (nextKey);
+      if (requestId !== latestTimelineRequest.current) return;
+      setTimelineEvents(items.filter((event) => !isPermissionProbe(event)));
     } catch (err: any) {
+      if (requestId !== latestTimelineRequest.current) return;
       setTimelineError(err.message || "Failed to load session timeline");
     } finally {
-      setTimelineLoading(false);
+      if (requestId === latestTimelineRequest.current) setTimelineLoading(false);
     }
   };
 
   const closeTimeline = () => {
+    latestTimelineRequest.current += 1;
     setSelectedSessionId(null);
     setTimelineEvents([]);
     setTimelineError(null);
@@ -167,6 +200,7 @@ export default function ImpersonationAuditTab() {
     const map = new Map<string, GroupedSession>();
 
     events.forEach((ev) => {
+      if (isPermissionProbe(ev)) return;
       const sid = ev.sessionId || "unknown";
       if (!map.has(sid)) {
         map.set(sid, {
@@ -204,6 +238,12 @@ export default function ImpersonationAuditTab() {
         s.blockedCount += 1;
         s.hasBlocked = true;
       }
+      if (ev.summary) {
+        s.endedAt = ev.summary.endedAt || undefined;
+        s.pageCount = ev.summary.pageCount;
+        s.blockedCount = ev.summary.blockedCount;
+        s.hasBlocked = ev.summary.blockedCount > 0;
+      }
     });
 
     // Compute durations
@@ -217,7 +257,8 @@ export default function ImpersonationAuditTab() {
         const secs = Math.floor((diffMs % 60000) / 1000);
         s.durationStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
       } else {
-        s.durationStr = s.endedAt ? "Completed" : "In progress";
+        s.durationStr = s.endedAt ? "Completed"
+          : s.events.some((event) => event.summary) ? "No exit recorded" : "In progress";
       }
     });
 
@@ -486,7 +527,7 @@ export default function ImpersonationAuditTab() {
             {loadingMore ? "Loading more..." : loadMoreError ? "Retry loading more" : "Load more"}
           </button>
           <p className="text-xs text-muted-foreground">
-            {sessions.length} {sessions.length === 1 ? "session" : "sessions"} loaded. Session details update as more records are loaded.
+            {sessions.length} {sessions.length === 1 ? "session" : "sessions"} loaded, newest first. Up to 20 sessions per page.
           </p>
         </div>
       )}
@@ -607,11 +648,13 @@ export default function ImpersonationAuditTab() {
                             <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-700 dark:text-red-300 space-y-1">
                               <p className="font-bold flex items-center gap-1.5">
                                 <AlertTriangle className="w-3.5 h-3.5" />
-                                Blocked Action Attempt (403 Forbidden)
+                                {ev.eventType === "WRITE_BLOCKED" ? "Change prevented" : "Access denied"}
                               </p>
-                              <p className="font-mono">{ev.httpMethod} {ev.urlPath}</p>
+                              <p>{blockedResource(ev.urlPath)}</p>
                               <p className="text-[11px] text-red-600 dark:text-red-400">
-                                Reason: Customer View is strictly read-only. Modifying customer data is forbidden.
+                                {ev.eventType === "WRITE_BLOCKED"
+                                  ? "This change was prevented because Customer View is read-only."
+                                  : "The customer does not have permission to access this resource."}
                               </p>
                             </div>
                           )}

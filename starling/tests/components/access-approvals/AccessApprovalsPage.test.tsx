@@ -28,7 +28,7 @@ const item = (overrides: Partial<AccessPermissionItem> = {}): AccessPermissionIt
   requestId: "r1", permissionKey: "view_entitlements", label: "View Entitlements",
   status: "pending", requesterEmail: "alice@mips.com", requesterName: "Alice",
   requiredStages: ["A"], currentStage: "A", currentApproverGroupId: "group-a",
-  currentApproverGroupLabel: "TicketsApproval", approvals: [], executionOk: null,
+  currentApproverGroupLabel: "TicketsApproval", pendingApproverUsers: [], approvals: [], executionOk: null,
   createdAt: "2026-10-01T00:00:00Z", updatedAt: "2026-10-01T00:00:00Z", ...overrides,
 });
 const mockDecide = jest.fn();
@@ -114,16 +114,16 @@ test("preserves individual decline with reason and stage protection", async () =
 });
 
 test("loads history only when expanded and shows approval stage and current state", async () => {
-  historyResult.data = { pages: [{ history: [{ ...item({ status: "execution_failed" }), myApprovals: [{ stage: "A", stageLabel: "TicketsApproval", decidedAt: "2026-10-02T00:00:00Z" }] }] }] };
+  historyResult.data = { pages: [{ history: [{ ...item({ status: "execution_failed" }), decisions: [{ stage: "A", stageLabel: "TicketsApproval", approverEmail: "approver@mips.com", decision: "approved", decidedAt: "2026-10-02T00:00:00Z" }] }] }] };
   historyResult.hasNextPage = true;
   render(<AccessApprovalsPage />);
   expect(useAccessApprovalHistory).toHaveBeenLastCalledWith(false);
-  expect(screen.queryByText(/Approved by you/)).not.toBeInTheDocument();
-  const details = screen.getByText("Your approval history").closest("details")!;
+  expect(screen.queryByText(/Approved by approver@mips\.com/)).not.toBeInTheDocument();
+  const details = screen.getByText("Approval history").closest("details")!;
   details.open = true;
   fireEvent(details, new Event("toggle"));
   await waitFor(() => expect(useAccessApprovalHistory).toHaveBeenLastCalledWith(true));
-  expect(screen.getByText(/Approved by you/)).toHaveTextContent("TicketsApproval");
+  expect(screen.getByText(/Approved by approver@mips\.com/)).toHaveTextContent("TicketsApproval");
   expect(screen.getByText("execution_failed")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Load more history" }));
   expect(mockHistoryNext).toHaveBeenCalled();
@@ -131,10 +131,10 @@ test("loads history only when expanded and shows approval stage and current stat
 
 test("shows empty history and history fetch errors without hiding pending approvals", async () => {
   const { rerender } = render(<AccessApprovalsPage />);
-  const details = screen.getByText("Your approval history").closest("details")!;
+  const details = screen.getByText("Approval history").closest("details")!;
   details.open = true;
   fireEvent(details, new Event("toggle"));
-  await waitFor(() => expect(screen.getByText("You have not approved any permissions yet.")).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText("No approve/decline decisions have been recorded yet.")).toBeInTheDocument());
   historyResult.error = new Error("Unavailable");
   rerender(<AccessApprovalsPage />);
   expect(screen.getByRole("alert")).toHaveTextContent("Could not load approval history");
@@ -160,8 +160,8 @@ test("renders failed items, retries execution (success, executionError, error), 
     pages: [
       {
         history: [
-          { ...item({ requestId: "rh-1", status: "approved" }), myApprovals: [{ stage: "A", stageLabel: "S1", decidedAt: "2026-10-01T00:00:00Z" }] },
-          { ...item({ requestId: "rh-2", permissionKey: "write_support_cases", status: "approved" }), myApprovals: [{ stage: "A", stageLabel: "S2", decidedAt: "2026-10-03T00:00:00Z" }] },
+          { ...item({ requestId: "rh-1", status: "approved" }), decisions: [{ stage: "A", stageLabel: "S1", approverEmail: "approver@mips.com", decision: "approved", decidedAt: "2026-10-01T00:00:00Z" }] },
+          { ...item({ requestId: "rh-2", permissionKey: "write_support_cases", status: "approved" }), decisions: [{ stage: "A", stageLabel: "S2", approverEmail: "approver@mips.com", decision: "approved", decidedAt: "2026-10-03T00:00:00Z" }] },
         ],
       },
     ],
@@ -173,7 +173,7 @@ test("renders failed items, retries execution (success, executionError, error), 
   expect(screen.getByText("Entra group missing")).toBeInTheDocument();
 
   // Open history & click Refresh
-  const details = screen.getByText("Your approval history").closest("details")!;
+  const details = screen.getByText("Approval history").closest("details")!;
   details.open = true;
   fireEvent(details, new Event("toggle"));
   fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
@@ -194,6 +194,23 @@ test("renders failed items, retries execution (success, executionError, error), 
   mockRetry.mockRejectedValueOnce(new Error("Retry boom"));
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   await waitFor(() => expect(mockToast).toHaveBeenCalledWith("Retry boom", "error"));
+});
+
+test("hides all mutating controls and shows a banner for read-only viewers", async () => {
+  (useAccessApprovals as jest.Mock).mockReturnValue({
+    data: {
+      canAct: false,
+      pending: [item(), item({ permissionKey: "write_support_cases", label: "Write Support", requiredStages: ["A", "C"] })],
+      failed: [item({ requestId: "rf-1", permissionKey: "view_entitlements", label: "Failed Perm", status: "execution_failed", executionErrors: ["Entra group missing"] })],
+    },
+    isLoading: false, isFetching: false, refetch: jest.fn(),
+  });
+  render(<AccessApprovalsPage />);
+  expect(screen.getByText(/Read-only access/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Accept all/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Decline" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
 });
 
 test("handles single approval with executionError, executed, and error catch", async () => {
@@ -255,7 +272,7 @@ test("handles retry history click and error state (both denied and generic)", ()
   // Test retry history button click
   historyResult.error = new Error("History failed");
   const { unmount } = render(<AccessApprovalsPage />);
-  const details = screen.getByText("Your approval history").closest("details")!;
+  const details = screen.getByText("Approval history").closest("details")!;
   details.open = true;
   fireEvent(details, new Event("toggle"));
   const retryBtn = screen.getByRole("button", { name: "Retry history" });
@@ -353,8 +370,8 @@ test("covers formatDateTime null, isLoading, decline message, and other remainin
               requestId: "rhist1",
               permissionKey: "p1",
               requesterName: undefined, // line 398 false branch
-              myApprovals: [
-                { stage: "StageHist", stageLabel: undefined, decidedAt: "2026-10-01" }, // line 401 fallback
+              decisions: [
+                { stage: "StageHist", stageLabel: undefined, approverEmail: "approver@mips.com", decision: "declined", reason: "Not needed", decidedAt: "2026-10-01" }, // line 401 fallback
               ],
             }),
           ],
@@ -386,7 +403,7 @@ test("covers formatDateTime null, isLoading, decline message, and other remainin
   await waitFor(() => expect(mockToast).toHaveBeenCalledWith("Retry failed", "error"));
 
   // Open history with refetch when historyOpen is true (line 200)
-  const details = screen.getByText("Your approval history").closest("details")!;
+  const details = screen.getByText("Approval history").closest("details")!;
   details.open = true;
   fireEvent(details, new Event("toggle"));
   fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
@@ -416,7 +433,7 @@ test("covers formatDateTime null, isLoading, decline message, and other remainin
     refetch: jest.fn(),
   });
   const { unmount: unmountEmptyHist } = render(<AccessApprovalsPage />);
-  const details2 = screen.getByText("Your approval history").closest("details")!;
+  const details2 = screen.getByText("Approval history").closest("details")!;
   details2.open = true;
   fireEvent(details2, new Event("toggle"));
   expect(screen.getByText(/No approvals found in this page/)).toBeInTheDocument();

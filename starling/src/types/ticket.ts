@@ -198,6 +198,9 @@ export interface JiraConfig {
   support_request_type_id: string;
   access_request_type_id: string;
   eval_request_type_id: string;
+  training_request_type_id?: string;
+  training_product_name?: string;
+  can_approve_online_training?: boolean;
   eval_license_requester_group_id?: string;
   access_request_users_group_id?: string;
   custom_fields: {
@@ -206,6 +209,7 @@ export interface JiraConfig {
     internal_priority: string;
     support_request_type: string;
     eval_product: string;
+    training_product?: string;
     request_participants: string;
     internal_cc: string;
     email_list?: string;

@@ -8,6 +8,7 @@ import { IPDeliverablesSection } from '@/components/configurator/landingPage/IPD
 import { IP_DELIVERABLES_SAMPLE_DATA } from '@/data/configurator/ipDeliverablesSampleData';
 import { rememberConfiguratorProjectInSession } from '@/utils/configurator/projectSession';
 import { useConfiguratorHeader } from '@/components/configurator/header/ConfiguratorHeaderContext';
+import { configuratorStudioCrumbs } from '@/components/configurator/header/configuratorHeaderDefaults';
 import { API_ENDPOINTS } from '@/config/api';
 import { http } from '@/lib/http';
 import { Input } from '@/components/ui/Input/Input';
@@ -407,16 +408,14 @@ export function ConfiguratorProjectPageClient({
   }, [projectId]);
 
   useEffect(() => {
-    const baseCrumbs = [
-      { label: 'Dev Tools', href: '/customerportal' as const },
-      { label: 'Config Studio', href: '/configurator' as const },
-    ] as const;
+    const studioCrumbs = configuratorStudioCrumbs(project?.logoId);
 
     if (configsLoading) {
       setHeader({
         title: 'Loading...',
         titleLoading: false,
-        breadcrumbs: [...baseCrumbs, { label: 'Loading...' }],
+        subtitle: null,
+        breadcrumbs: [...studioCrumbs, { label: 'Loading...' }],
       });
       return;
     }
@@ -425,7 +424,8 @@ export function ConfiguratorProjectPageClient({
       setHeader({
         title: project.name,
         titleLoading: false,
-        breadcrumbs: [...baseCrumbs, { label: project.name }],
+        subtitle: null,
+        breadcrumbs: [...studioCrumbs, { label: project.name }],
       });
       return;
     }
@@ -433,9 +433,10 @@ export function ConfiguratorProjectPageClient({
     setHeader({
       title: 'Project',
       titleLoading: false,
-      breadcrumbs: [...baseCrumbs, { label: 'Project' }],
+      subtitle: null,
+      breadcrumbs: [...studioCrumbs, { label: 'Project' }],
     });
-  }, [configsLoading, project?.name, setHeader]);
+  }, [configsLoading, project?.name, project?.logoId, setHeader]);
 
   const configsForProject: MyConfigRow[] = useMemo(() => {
     return (apiConfigurations ?? []).map((c) =>

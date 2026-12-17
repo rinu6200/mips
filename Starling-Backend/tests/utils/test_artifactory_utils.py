@@ -318,3 +318,189 @@ class TestDownloadRepoFile:
         with patch.object(art_utils, "find_file_in_repo", new=AsyncMock(return_value=fake_entry)):
             with pytest.raises(RuntimeError, match="Failed to download file from Artifactory"):
                 await art_utils.download_repo_file("myfile.bin", _FAKE_REPO)
+
+
+# ===========================================================================
+# 6. Partner Share Folder (pr-partner-generic-prod-local -> remote)
+# ===========================================================================
+
+class TestPartnerShareFolder:
+    @pytest.mark.asyncio
+    @respx.mock
+    async def test_get_artifactory_data_uses_partner_setting_for_local_repo(self):
+        partner_base = art_utils._normalize_artifactory_base(
+            art_utils.settings.PARTNER_ARTIFACTORY_URL
+        )
+        expected_url = (
+            f"{partner_base}/api/storage/"
+            f"{art_utils.LOCAL_REPO_NAME}/partner-logoA-pyrenees-T-JKL"
+        )
+        respx.get(expected_url).mock(return_value=httpx.Response(200, json={"children": []}))
+        result = await art_utils.get_artifactory_data(
+            art_utils.LOCAL_REPO_NAME, "partner-logoA-pyrenees-T-JKL"
+        )
+        assert result == {"children": []}
+
+    def test_construct_partner_download_url(self):
+        url = art_utils.construct_partner_download_url("partner-1234-pyrenees-9876", "/sk_test_file.txt")
+        assert url == (
+            "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/"
+            "partner-1234-pyrenees-9876/sk_test_file.txt"
+        )
+
+        nested_url = art_utils.construct_partner_download_url(
+            "partner-logoA-pyrenees-T-JKL", "test1/example.txt"
+        )
+        assert nested_url == (
+            "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/"
+            "partner-logoA-pyrenees-T-JKL/test1/example.txt"
+        )
+
+    @pytest.mark.asyncio
+    async def test_find_partner_folder_for_site_matches_numeric_and_alphanumeric(self):
+        root_data = {
+            "children": [
+                {"uri": "/partner-1234-pyrenees-9876", "folder": True},
+                {"uri": "/partner-logoA-pyrenees-T-JKL", "folder": True},
+                {"uri": "/partner-11001112-mips-99992119", "folder": True},
+            ]
+        }
+        with patch.object(art_utils, "get_artifactory_data", new=AsyncMock(return_value=root_data)):
+            assert await art_utils.find_partner_folder_for_site("9876") == "partner-1234-pyrenees-9876"
+            assert await art_utils.find_partner_folder_for_site("t-jkl") == "partner-logoA-pyrenees-T-JKL"
+            assert await art_utils.find_partner_folder_for_site("0000") is None
+            assert await art_utils.find_partner_folder_for_site("  ") is None
+
+    @pytest.mark.asyncio
+    async def test_find_partner_folder_propagates_artifactory_error(self):
+        with patch.object(
+            art_utils,
+            "get_artifactory_data",
+            new=AsyncMock(side_effect=RuntimeError("Artifactory request failed")),
+        ):
+            with pytest.raises(RuntimeError, match="Artifactory request failed"):
+                await art_utils.find_partner_folder_for_site("T-JKL")
+
+    @pytest.mark.asyncio
+    async def test_fetch_partner_folder_contents_recursive_and_skips_hidden(self):
+        root_folder = {
+            "lastModified": "2026-12-02T19:49:47Z",
+            "children": [
+                {"uri": "/.keep", "folder": False},
+                {"uri": "/.gitkeep", "folder": False},
+                {"uri": "/small.txt", "folder": False},
+                {"uri": "/test1", "folder": True},
+            ],
+        }
+        sub_folder = {
+            "lastModified": "2026-12-04T09:09:23Z",
+            "children": [
+                {"uri": "/example.txt", "folder": False},
+            ],
+        }
+
+        async def fake_get(repo, path=""):
+            if path == "partner-logoA-pyrenees-T-JKL":
+                return root_folder
+            if path == "partner-logoA-pyrenees-T-JKL/test1":
+                return sub_folder
+            return None
+
+        with patch.object(art_utils, "get_artifactory_data", new=fake_get):
+            files, tree = await art_utils.fetch_partner_folder_contents(
+                art_utils.LOCAL_REPO_NAME, "partner-logoA-pyrenees-T-JKL"
+            )
+
+        assert len(files) == 2
+        assert files[0]["name"] == "small.txt"
+        assert files[0]["url"] == (
+            "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/"
+            "partner-logoA-pyrenees-T-JKL/small.txt"
+        )
+        assert files[1]["name"] == "example.txt"
+        assert files[1]["url"] == (
+            "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/"
+            "partner-logoA-pyrenees-T-JKL/test1/example.txt"
+        )
+        assert tree["name"] == "partner-logoA-pyrenees-T-JKL"
+        assert len(tree["files"]) == 1
+        assert len(tree["subfolders"]) == 1
+        assert tree["subfolders"][0]["name"] == "test1"
+        assert len(tree["subfolders"][0]["files"]) == 1
+
+    @pytest.mark.asyncio
+    async def test_fetch_partner_folder_contents_missing_returns_empty(self):
+        with patch.object(art_utils, "get_artifactory_data", new=AsyncMock(return_value=None)):
+            files, tree = await art_utils.fetch_partner_folder_contents(
+                art_utils.LOCAL_REPO_NAME, "missing-group"
+            )
+        assert files == []
+        assert tree["files"] == []
+        assert tree["subfolders"] == []
+
+    @pytest.mark.asyncio
+    async def test_get_partner_share_data_found(self):
+        sample_files = [
+            {
+                "name": "small.txt",
+                "folder": "General",
+                "url": "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-logoA-pyrenees-T-JKL/small.txt",
+                "size": "—",
+                "date": "2026-12-02 19:49:47",
+            },
+            {
+                "name": "example.txt",
+                "folder": "test1",
+                "url": "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-logoA-pyrenees-T-JKL/test1/example.txt",
+                "size": "—",
+                "date": "2026-12-04 09:09:23",
+            },
+        ]
+        sample_tree = {
+            "name": "partner-logoA-pyrenees-T-JKL",
+            "path": "",
+            "type": "folder",
+            "files": [sample_files[0]],
+            "subfolders": [
+                {
+                    "name": "test1",
+                    "path": "test1",
+                    "type": "folder",
+                    "files": [sample_files[1]],
+                    "subfolders": [],
+                }
+            ],
+        }
+        with (
+            patch.object(
+                art_utils,
+                "find_partner_folder_for_site",
+                new=AsyncMock(return_value="partner-logoA-pyrenees-T-JKL"),
+            ),
+            patch.object(
+                art_utils,
+                "fetch_partner_folder_contents",
+                new=AsyncMock(return_value=(sample_files, sample_tree)),
+            ),
+        ):
+            result = await art_utils.get_partner_share_data("T-JKL")
+
+        assert result["exists"] is True
+        assert result["siteId"] == "T-JKL"
+        assert result["groupName"] == "partner-logoA-pyrenees-T-JKL"
+        assert result["totalCount"] == 2
+        assert [f["version"] for f in result["folders"]] == ["General", "test1"]
+        assert result["tree"] == sample_tree
+
+    @pytest.mark.asyncio
+    async def test_get_partner_share_data_not_found(self):
+        with patch.object(art_utils, "find_partner_folder_for_site", new=AsyncMock(return_value=None)):
+            result = await art_utils.get_partner_share_data("unknown")
+        assert result == {
+            "exists": False,
+            "siteId": "unknown",
+            "groupName": None,
+            "totalCount": 0,
+            "folders": [],
+            "tree": None,
+        }

@@ -24,7 +24,8 @@ export type StarlingEvent =
   | 'ready'
   | 'dirty'
   | 'saved'
-  | 'save-failed';
+  | 'save-failed'
+  | 'deleted';
 
 export function setConfiguratorAccessToken(token: string | null): void {
   configuratorAccessToken = token;

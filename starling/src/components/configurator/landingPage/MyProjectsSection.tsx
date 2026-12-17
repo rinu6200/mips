@@ -2,12 +2,11 @@
 
 import Link from 'next/link';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FolderOpen } from 'lucide-react';
+import { FolderOpen, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/Button/Button';
 import { Tooltip } from '@/components/ui/Tooltip/Tooltip';
-import { API_ENDPOINTS } from '@/config/api';
-import { http } from '@/lib/http';
 import { getProjectInitials, projectColorMarkClass } from '@/utils/configurator/projectUtils';
+import { createConfiguratorProject } from '@/utils/configurator/api';
 import { mapProjectReadToConfiguratorProject } from '@/utils/configurator/myProjectsMapping';
 import {
   type ConfiguratorProject,
@@ -23,7 +22,6 @@ import {
 } from '@/utils/configurator/urls';
 import { rememberConfiguratorProjectInSession } from '@/utils/configurator/projectSession';
 import { isConfiguratorConfigIdSegment } from '@/utils/configurator/configId';
-import type { ProjectRead } from '@/types/configurator/configuratorApiSchemas';
 import { ConfiguratorProjectsSkeleton } from '@/components/configurator/ConfiguratorSkeleton';
 
 function ProjectInitialsMark({ title, colorTag }: { title: string; colorTag?: ConfiguratorProject['colorTag'] }) {
@@ -58,6 +56,8 @@ function resolveCardMeta(
 
 interface MyProjectsSectionProps {
   projects?: ConfiguratorProject[];
+  /** Section heading (default: My Projects). */
+  sectionTitle?: string;
   /** When true, show a skeleton for the project cards (e.g. while GET /api/configurator/projects runs). */
   loading?: boolean;
   /** Live stats from the configs list, keyed by project id. */
@@ -69,6 +69,7 @@ interface MyProjectsSectionProps {
 
 export function MyProjectsSection({
   projects = [] as ConfiguratorProject[],
+  sectionTitle = 'My Projects',
   loading = false,
   metaByProjectId,
   onSelectProject,
@@ -91,25 +92,13 @@ export function MyProjectsSection({
 
   const handleCreateProject = useCallback(
     async (payload: CreateProjectPayload) => {
-      const response = await http.post(API_ENDPOINTS.CONFIGURATOR_PROJECTS, {
+      const created = await createConfiguratorProject({
+        logoId: payload.logoId,
         name: payload.title,
         ...(payload.description ? { description: payload.description } : {}),
         ...(payload.colorTag ? { color: payload.colorTag } : {}),
       });
-
-      const data = (await response.json().catch(() => null)) as ProjectRead | null;
-
-      if (!response.ok) {
-        const detail =
-          data && typeof (data as any).detail === 'string' ? (data as any).detail : null;
-        throw new Error(detail || `Failed to create project (${response.status})`);
-      }
-
-      if (!data?.projectId || !data?.name) {
-        throw new Error('Project created, but response was missing required fields.');
-      }
-
-      const newProject = mapProjectReadToConfiguratorProject(data);
+      const newProject = mapProjectReadToConfiguratorProject(created);
 
       rememberConfiguratorProjectInSession(newProject.id, newProject.title);
       setProjectsList((prev) => [newProject, ...prev]);
@@ -129,7 +118,7 @@ export function MyProjectsSection({
           id="configurator-my-projects-heading"
           className="text-lg font-bold leading-7 text-foreground"
         >
-          My Projects
+          {sectionTitle}
         </h2>
         <Button
           type="button"
@@ -199,6 +188,15 @@ export function MyProjectsSection({
                   <ProjectInitialsMark title={project.title} colorTag={project.colorTag} />
                 </Link>
                 <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-center gap-2">
+                    {project.logoId ? (
+                      <p className="min-w-0 truncate text-xs text-muted-foreground">{project.logoId}</p>
+                    ) : null}
+                    <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground/80">
+                      <Layers className="h-3.5 w-3.5" aria-hidden />
+                      {configLabel}
+                    </span>
+                  </div>
                   <Link
                     href={configuratorProjectPath(project.id)}
                     className="block truncate text-sm font-bold text-foreground hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2"
@@ -206,24 +204,18 @@ export function MyProjectsSection({
                   >
                     {project.title}
                   </Link>
-                  <div className="mt-0.5 flex min-w-0 items-center gap-x-2 whitespace-nowrap text-xs">
-                    <span className="shrink-0 font-medium text-foreground/80">{configLabel}</span>
-                    {lastSavedConfig && lastSavedHref ? (
-                      <>
-                        <span aria-hidden className="shrink-0 text-border">
-                          ·
-                        </span>
-                        <span className="shrink-0 text-muted-foreground">Last saved</span>
-                        <Link
-                          href={lastSavedHref}
-                          className="min-w-0 truncate font-medium text-brand-primary hover:underline"
-                          title={lastSavedConfig.name}
-                        >
-                          {lastSavedConfig.name}
-                        </Link>
-                      </>
-                    ) : null}
-                  </div>
+                  {lastSavedConfig && lastSavedHref ? (
+                    <div className="mt-0.5 flex min-w-0 items-center gap-x-2 whitespace-nowrap text-xs">
+                      <span className="shrink-0 text-muted-foreground">Latest: </span>
+                      <Link
+                        href={lastSavedHref}
+                        className="min-w-0 truncate font-medium text-foreground underline"
+                        title={lastSavedConfig.name}
+                      >
+                        {lastSavedConfig.name}
+                      </Link>
+                    </div>
+                  ) : null}
                 </div>
               </div>
             );

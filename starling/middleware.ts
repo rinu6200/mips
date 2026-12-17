@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { COMPLETE_REGISTRATION_PATH } from '@/lib/registrationGate';
 import { buildSessionCookieHeader } from '@/lib/session-cookies';
 
 console.log('🚀 MIDDLEWARE FILE LOADED');
@@ -11,7 +12,7 @@ export async function middleware(request: NextRequest) {
   console.log('🔍 MIDDLEWARE TRIGGERED FOR:', pathname);
 
   // Skip middleware only for truly public/static routes
-  const publicPaths = ['/login', '/auth/callback', '/auth/ppa', '/login/callback', '/api/auth', '/_next', '/favicon.ico', '/customerportal', '/debug', '/embed/configurator'];
+  const publicPaths = ['/login', '/auth/callback', '/auth/ppa', '/login/callback', '/invite', '/api/auth', '/_next', '/favicon.ico', '/customerportal', '/debug', '/embed/configurator'];
   if (publicPaths.some(path => pathname.startsWith(path))) {
     console.log('⏭️  SKIPPING - Public path');
     return NextResponse.next();
@@ -47,6 +48,26 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(loginUrl);
     }
 
+    // Invited users who skipped the registration form (e.g. via Forgot password) may only
+    // use the registration page until they complete it.
+    const session = await response.json().catch(() => ({}));
+    const onRegistrationPage = pathname.startsWith(COMPLETE_REGISTRATION_PATH);
+    // The backend re-issues the cookie when it lifts the restriction; pass it on to the browser
+    const refreshedCookie = response.headers.get('set-cookie');
+    const withRefreshedCookie = (res: NextResponse) => {
+      if (refreshedCookie) res.headers.append('set-cookie', refreshedCookie);
+      return res;
+    };
+
+    if (session.registrationPending && !onRegistrationPage) {
+      const registrationUrl = new URL(COMPLETE_REGISTRATION_PATH, request.url);
+      registrationUrl.searchParams.set('returnUrl', pathname + request.nextUrl.search);
+      return withRefreshedCookie(NextResponse.redirect(registrationUrl));
+    }
+    if (!session.registrationPending && onRegistrationPage) {
+      return withRefreshedCookie(NextResponse.redirect(new URL('/dashboard', request.url)));
+    }
+
     // Check feature flag for Knowledge Base routes
     if (pathname.startsWith('/knowledge-base')) {
       let kbEnabled = false;
@@ -64,11 +85,11 @@ export async function middleware(request: NextRequest) {
     // Session is valid, allow request and inject pathname
     const requestHeaders = new Headers(request.headers);
     requestHeaders.set('x-invoke-path', pathname);
-    return NextResponse.next({
+    return withRefreshedCookie(NextResponse.next({
       request: {
         headers: requestHeaders,
       }
-    });
+    }));
   } catch (error) {
     console.error('Session validation error:', error);
     const loginUrl = new URL('/login', request.url);

@@ -80,3 +80,125 @@ async def test_download_artifactory_file_unexpected_error():
         response = client.get("/api/artifactory/download?file_path=error.txt")
         assert response.status_code == 500
         assert "unexpected error" in response.json()["detail"].lower()
+
+
+def test_partner_share_requires_auth():
+    with _no_session():
+        resp = client.get("/api/artifactory/partner-share?site_id=100000001")
+    assert resp.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_partner_share_folder_exists_success():
+    mock_partner_data = {
+        "exists": True,
+        "siteId": "9876",
+        "groupName": "partner-1234-pyrenees-9876",
+        "totalCount": 3,
+        "folders": [
+            {
+                "version": "General",
+                "files": [
+                    {
+                        "name": "sk_test_file.txt",
+                        "url": "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-1234-pyrenees-9876/sk_test_file.txt",
+                    },
+                    {
+                        "name": "small.txt",
+                        "url": "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-1234-pyrenees-9876/small.txt",
+                    },
+                ],
+            },
+            {
+                "version": "sal",
+                "files": [
+                    {
+                        "name": "sal_file.txt",
+                        "url": "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-1234-pyrenees-9876/sal/sal_file.txt",
+                    }
+                ],
+            },
+        ],
+        "tree": {
+            "name": "partner-1234-pyrenees-9876",
+            "path": "",
+            "type": "folder",
+            "files": [
+                {
+                    "name": "sk_test_file.txt",
+                    "url": "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-1234-pyrenees-9876/sk_test_file.txt",
+                }
+            ],
+            "subfolders": [
+                {
+                    "name": "sal",
+                    "path": "sal",
+                    "type": "folder",
+                    "files": [
+                        {
+                            "name": "sal_file.txt",
+                            "url": "https://atlasportal.jfrog.io/artifactory/pr-partner-generic-prod-remote/partner-1234-pyrenees-9876/sal/sal_file.txt",
+                        }
+                    ],
+                    "subfolders": [],
+                }
+            ],
+        },
+    }
+    with (
+        patch("routes.artifactory.get_account_ids_from_groups", new_callable=AsyncMock, return_value=["9876"]),
+        patch("routes.artifactory.get_partner_share_data", new_callable=AsyncMock) as mock_get_share,
+    ):
+        mock_get_share.return_value = mock_partner_data
+        response = client.get("/api/artifactory/partner-share?site_id=9876")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["exists"] is True
+        assert data["groupName"] == "partner-1234-pyrenees-9876"
+        assert data["totalCount"] == 3
+        assert len(data["folders"]) == 2
+        assert "tree" in data
+
+
+@pytest.mark.asyncio
+async def test_partner_share_forbidden_for_unauthorized_site():
+    with (
+        patch("routes.fno._is_agent", return_value=False),
+        patch("routes.artifactory.get_account_ids_from_groups", new_callable=AsyncMock, return_value=["1111"]),
+    ):
+        response = client.get("/api/artifactory/partner-share?site_id=9876")
+        assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_partner_share_folder_not_found():
+    mock_not_found = {
+        "exists": False,
+        "siteId": "nonexistent",
+        "groupName": None,
+        "totalCount": 0,
+        "folders": [],
+        "tree": None,
+    }
+    with (
+        patch("routes.artifactory.get_account_ids_from_groups", new_callable=AsyncMock, return_value=["nonexistent"]),
+        patch("routes.artifactory.get_partner_share_data", new_callable=AsyncMock) as mock_get_share,
+    ):
+        mock_get_share.return_value = mock_not_found
+        response = client.get("/api/artifactory/partner-share?site_id=nonexistent")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["exists"] is False
+        assert data["totalCount"] == 0
+
+
+@pytest.mark.asyncio
+async def test_partner_share_runtime_error():
+    with (
+        patch("routes.artifactory.get_account_ids_from_groups", new_callable=AsyncMock, return_value=["error"]),
+        patch("routes.artifactory.get_partner_share_data", new_callable=AsyncMock) as mock_get_share,
+    ):
+        mock_get_share.side_effect = RuntimeError("Artifactory communication failed")
+        response = client.get("/api/artifactory/partner-share?site_id=error")
+        assert response.status_code == 500
+        assert "Artifactory communication failed" in response.json()["detail"]

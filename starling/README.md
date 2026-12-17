@@ -56,8 +56,11 @@ This application uses a **two-layer authentication system** with dual login prov
 
 ### Impersonation Audit Logs
 - Super admins can combine case-insensitive partial CAE and customer email searches. Other admins remain restricted to their own sessions.
-- The event-type filter is not shown. Each request evaluates at most 100 audit records; **Load more** follows the backend cursor on demand and merges events into existing sessions without duplicates.
-- Partial searches may produce an empty page with more records available. Continue with **Load more**; session counts and details reflect the records loaded so far.
+- The list requests up to 20 matching sessions per page, newest first, rather than grouping a page of individual events. **Load more** appends older sessions; **Refresh** starts again at the newest session without reloading the browser.
+- Each session includes a server-side summary calculated from its complete timeline, so duration and counts do not depend on loading more sessions. The drawer follows timeline cursors as well.
+- Sessions without a recorded exit show **No exit recorded**, not an inferred duration or an assertion that the session is still active. Historical missing exit events cannot be reconstructed.
+- Routine admin-permission probes are excluded from the displayed audit trail. Genuine denied access and blocked changes have separate, human-readable descriptions; raw API paths remain stored in the audit records.
+- Account settings are read-only during Customer View, including notification preferences and token management. The backend also rejects profile updates.
 
 ### Automatic User Provisioning
 - **Entra ID Sync** - Automatically creates users in Entra ID on first login

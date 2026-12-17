@@ -277,6 +277,37 @@ def test_group_members_endpoint():
         assert data["members"][0]["mail"] == "u1@mips.com"
 
 
+def test_group_members_endpoint_includes_registration_status(monkeypatch):
+    from config.settings import settings
+
+    monkeypatch.setattr(settings, "EXTERNAL_EXTENSION_APP_ID", "2519001f-bbb4-4b15-9672-80ef7c8af27c")
+    status_attr = "extension_2519001fbbb44b15967280ef7c8af27c_RegistrationStatus"
+    with (
+        patch("routes.admin.get_admin_context", new_callable=AsyncMock) as mock_ctx,
+        patch("routes.admin.external_graph_client") as mock_graph,
+        patch("httpx.AsyncClient.get") as mock_http_get,
+    ):
+        mock_ctx.return_value = SUPER_ADMIN_CTX
+        mock_graph.get_app_token = AsyncMock(return_value="fake_token")
+        mock_graph.base_url = "https://graph.microsoft.com/v1.0"
+
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {
+            "value": [
+                {"id": "u1", "mail": "u1@mips.com", "displayName": "User 1", status_attr: "pending"},
+                {"id": "u2", "mail": "u2@mips.com", "displayName": "User 2"},
+            ]
+        }
+        mock_http_get.return_value = mock_resp
+
+        response = client.post("/api/admin/group-members", json={"groupId": "grp-123"})
+
+        assert status_attr in mock_http_get.call_args.kwargs["params"]["$select"]
+        statuses = {m["id"]: m["registrationStatus"] for m in response.json()["members"]}
+        assert statuses == {"u1": "pending", "u2": None}
+
+
 def test_delete_group_forbidden_for_group_admin():
     with patch("routes.admin.get_admin_context", new_callable=AsyncMock) as mock_ctx:
         mock_ctx.return_value = GROUP_ADMIN_CTX
@@ -828,6 +859,32 @@ def test_agreement_acceptances_endpoint():
         assert len(res.json()["acceptances"]) == 1
 
 
+def test_agreement_acceptances_training_nda_and_validation():
+    with (
+        patch("routes.admin.get_admin_context", new_callable=AsyncMock, return_value=SUPER_ADMIN_CTX),
+        patch(
+            "services.agreement_acceptance_audit_service.get_training_nda_audit_service"
+        ) as mock_training_getter,
+    ):
+        training_mock = MagicMock()
+        training_mock.list_acceptances.return_value = ([{"ticketId": "UN-7097", "acceptanceId": "tr-1"}], None)
+        training_mock.count_acceptances.return_value = 1
+        mock_training_getter.return_value = training_mock
+
+        res_training = client.get("/api/admin/agreement-acceptances?agreementType=training&ticketId=UN-7097")
+        assert res_training.status_code == 200
+        assert res_training.json()["acceptances"][0]["ticketId"] == "UN-7097"
+        assert res_training.json()["total"] == 1
+        mock_training_getter.assert_called_once()
+
+        res_invalid = client.get("/api/admin/agreement-acceptances?agreementType=unknown")
+        assert res_invalid.status_code == 400
+
+        mock_training_getter.side_effect = RuntimeError("not configured")
+        res_unconfigured = client.get("/api/admin/agreement-acceptances?agreementType=training")
+        assert res_unconfigured.status_code == 503
+
+
 def test_group_name_and_site_names():
     # 1. /groups/{group_id}/name
     with patch(
@@ -1036,10 +1093,10 @@ async def test_execute_membership_request_add_and_remove():
 
 
 def test_create_customer_local_account_route():
-    # 1. Validation error: missing first name
+    # 1. Validation error: missing email (first/last name are optional for invited customers)
     res_err = client.post(
         "/api/admin/create-customer-local-account",
-        json={"email": "cust@mips.com", "lastName": "Doe"},
+        json={"firstName": "John", "lastName": "Doe"},
     )
     assert res_err.status_code in (400, 422)
 

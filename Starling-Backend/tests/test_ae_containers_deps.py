@@ -138,6 +138,23 @@ def test_require_container_editor_roles():
     asyncio.run(run())
 
 
+def test_app_service_principal_is_an_ae_admin():
+    app_user = {**_USER, "servicePrincipal": True}
+
+    async def run() -> None:
+        with patch(
+            "ae_containers.deps.resolve_graph_client_and_user_for_email",
+            new_callable=AsyncMock,
+        ) as resolve_mock:
+            assert await deps.require_ae_admin(user=app_user, user_session=None) is app_user
+            assert await deps.can_view_all_container_statuses(user=app_user, user_session=None)
+            assert await deps.require_container_editor(user=app_user, user_session=None) == "admin"
+
+        resolve_mock.assert_not_called()
+
+    asyncio.run(run())
+
+
 def test_require_ae_admin_bearer_rejects_when_graph_user_missing():
     async def run() -> None:
         with patch(

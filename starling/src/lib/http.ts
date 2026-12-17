@@ -1,4 +1,5 @@
 import { clearSessionCache } from "@/hooks/useUserSession";
+import { COMPLETE_REGISTRATION_PATH, REGISTRATION_INCOMPLETE_CODE, navigateTo } from "@/lib/registrationGate";
 
 type Body = object | FormData | null | undefined;
 
@@ -15,11 +16,31 @@ function handleUnauthorized(): void {
     }
 }
 
+/** Other 403s (permissions, admin-only, ...) are left to the caller; only a pending registration redirects. */
+async function isRegistrationIncomplete(res: Response): Promise<boolean> {
+    try {
+        if (!res.headers?.get("content-type")?.includes("application/json")) return false;
+        const body = await res.clone().json();
+        return body?.code === REGISTRATION_INCOMPLETE_CODE;
+    } catch {
+        return false;
+    }
+}
+
+function redirectToCompleteRegistration(): void {
+    if (typeof window === "undefined") return;
+    if (window.location.pathname.startsWith(COMPLETE_REGISTRATION_PATH)) return;
+    const returnUrl = encodeURIComponent(window.location.pathname + window.location.search);
+    navigateTo(`${COMPLETE_REGISTRATION_PATH}?returnUrl=${returnUrl}`);
+}
+
 export async function httpRequest(url: string, init?: RequestInit): Promise<Response> {
     const res = await fetch(url, { credentials: "include", ...init });
 
     if (res.status === 401) {
         handleUnauthorized();
+    } else if (res.status === 403 && (await isRegistrationIncomplete(res))) {
+        redirectToCompleteRegistration();
     }
 
     return res;

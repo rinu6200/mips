@@ -318,6 +318,13 @@ function RequestStatusPanel({ request, email }: { request: AccessPermissionReque
                     Reason: {declined.reason}
                   </Text>
                 )}
+                {item.pendingApproverUsers?.length > 0 && (
+                  <Text size="xs" color="neutral-500">
+                    Pending on: {item.pendingApproverUsers
+                      .map((u) => `${u.displayName} (${u.email})`)
+                      .join(" or ")}
+                  </Text>
+                )}
               </div>
             </div>
           );

@@ -5,6 +5,7 @@ Tests all methods of GraphAPIClient and resolve_graph_client_and_user_for_email.
 Mocks all external HTTP calls via respx and unittest.mock.
 """
 
+import json
 import time
 import pytest
 import respx
@@ -13,6 +14,9 @@ from unittest.mock import patch, AsyncMock
 
 from utils.graph_client import (
     GraphAPIClient,
+    GraphRequestError,
+    external_extension_attribute,
+    generate_temporary_password,
     graph_client,
     external_graph_client,
     resolve_graph_client_and_user_for_email,
@@ -352,6 +356,128 @@ class TestCreateLocalAccountUser:
                 given_name="New",
                 surname="User",
             )
+
+    @pytest.mark.asyncio
+    @respx.mock
+    async def test_create_local_account_user_omits_missing_names(self, client):
+        client._access_token = "valid-token"
+        client._token_expiry = time.time() + 1000
+
+        route = respx.post(f"{client.base_url}/users").mock(
+            return_value=httpx.Response(201, json={"id": "new-user-1"})
+        )
+
+        await client.create_local_account_user(
+            email="new@example.com",
+            display_name="new",
+        )
+
+        payload = json.loads(route.calls.last.request.content)
+        assert payload["passwordProfile"]["password"]
+        assert payload["passwordProfile"]["forceChangePasswordNextSignIn"] is False
+        # Names are optional and omitted when not provided
+        assert "givenName" not in payload
+        assert "surname" not in payload
+
+    @pytest.mark.asyncio
+    @respx.mock
+    async def test_create_local_account_user_includes_extra_attributes(self, client):
+        client._access_token = "valid-token"
+        client._token_expiry = time.time() + 1000
+
+        route = respx.post(f"{client.base_url}/users").mock(
+            return_value=httpx.Response(201, json={"id": "new-user-1"})
+        )
+
+        await client.create_local_account_user(
+            email="new@example.com",
+            display_name="new",
+            extra_attributes={"extension_abc_RegistrationStatus": "pending"},
+        )
+
+        payload = json.loads(route.calls.last.request.content)
+        assert payload["extension_abc_RegistrationStatus"] == "pending"
+
+class TestUpdateUserErrors:
+    @pytest.mark.asyncio
+    @respx.mock
+    async def test_update_user_error_keeps_status_and_body(self, client):
+        client._access_token = "valid-token"
+        client._token_expiry = time.time() + 1000
+
+        respx.patch(f"{client.base_url}/users/usr-1").mock(
+            return_value=httpx.Response(400, text="password does not comply")
+        )
+
+        with pytest.raises(GraphRequestError) as exc_info:
+            await client.update_user("usr-1", {"passwordProfile": {"password": "x"}})
+
+        assert exc_info.value.status_code == 400
+        assert "password does not comply" in exc_info.value.body
+
+
+class TestGetUserByIdWithFields:
+    @pytest.mark.asyncio
+    @respx.mock
+    async def test_returns_selected_fields(self, client):
+        client._access_token = "valid-token"
+        client._token_expiry = time.time() + 1000
+
+        route = respx.get(f"{client.base_url}/users/usr-1").mock(
+            return_value=httpx.Response(200, json={"id": "usr-1", "lastPasswordChangeDateTime": "2026-11-18T10:00:00Z"})
+        )
+
+        user = await client.get_user_by_id_with_fields("usr-1", ["id", "lastPasswordChangeDateTime"])
+
+        assert user["lastPasswordChangeDateTime"] == "2026-11-18T10:00:00Z"
+        assert route.calls.last.request.url.params["$select"] == "id,lastPasswordChangeDateTime"
+
+    @pytest.mark.asyncio
+    @respx.mock
+    async def test_returns_none_when_not_found(self, client):
+        client._access_token = "valid-token"
+        client._token_expiry = time.time() + 1000
+
+        respx.get(f"{client.base_url}/users/missing").mock(return_value=httpx.Response(404))
+
+        assert await client.get_user_by_id_with_fields("missing", ["id"]) is None
+
+    @pytest.mark.asyncio
+    @respx.mock
+    async def test_raises_on_other_errors(self, client):
+        client._access_token = "valid-token"
+        client._token_expiry = time.time() + 1000
+
+        respx.get(f"{client.base_url}/users/usr-1").mock(return_value=httpx.Response(403, text="denied"))
+
+        with pytest.raises(GraphRequestError) as exc_info:
+            await client.get_user_by_id_with_fields("usr-1", ["id"])
+        assert exc_info.value.status_code == 403
+
+
+class TestGenerateTemporaryPassword:
+    def test_meets_complexity_and_is_random(self):
+        first = generate_temporary_password()
+        second = generate_temporary_password()
+
+        assert first != second
+        assert len(first) >= 12
+        assert any(c.isupper() for c in first)
+        assert any(c.islower() for c in first)
+        assert any(c.isdigit() for c in first)
+        assert any(not c.isalnum() for c in first)
+
+
+class TestExternalExtensionAttribute:
+    def test_builds_graph_name_without_dashes(self, monkeypatch):
+        monkeypatch.setattr(settings, "EXTERNAL_EXTENSION_APP_ID", "2519001f-bbb4-4b15-9672-80ef7c8af27c")
+
+        assert external_extension_attribute("CreatedBy") == "extension_2519001fbbb44b15967280ef7c8af27c_CreatedBy"
+
+    def test_none_when_not_configured(self, monkeypatch):
+        monkeypatch.setattr(settings, "EXTERNAL_EXTENSION_APP_ID", None)
+
+        assert external_extension_attribute("CreatedBy") is None
 
 
 class TestCreateAndInviteUser:

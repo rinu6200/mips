@@ -223,6 +223,28 @@ class AccessPermissionApprovalsRepo:
         ]
         return items, response.get("LastEvaluatedKey")
 
+    def list_all_decided_by_page(self, last_key: Optional[Dict[str, str]] = None):
+        """Read a bounded page of permission items with at least one recorded
+        approve/decline decision, by any approver (not scoped to one actor).
+        """
+        kwargs: Dict[str, Any] = {
+            "Limit": 100,
+            "FilterExpression": Attr("sk").begins_with("PERMISSION#"),
+            "ConsistentRead": True,
+        }
+        if last_key:
+            kwargs["ExclusiveStartKey"] = last_key
+        response = self.table.scan(**kwargs)
+        items = [
+            item for item in response.get("Items", [])
+            if any(
+                approval.get("decision") in ("approved", "declined")
+                for approval in item.get("approvals", [])
+            )
+        ]
+        return items, response.get("LastEvaluatedKey")
+
+
 
 _repo: Optional[AccessPermissionApprovalsRepo] = None
 

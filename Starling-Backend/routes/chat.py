@@ -1,19 +1,22 @@
 """Chat completion streaming endpoint powered by Nova AI service."""
 
-from typing import AsyncIterator, Dict, List, Optional, Any
+from typing import Annotated, AsyncIterator, Dict, List, Optional, Any
 import os
 import json
 import re
 
 import httpx
 
-from fastapi import APIRouter, HTTPException, Request, Cookie
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from openai import AsyncOpenAI, OpenAIError
 
 from config.settings import settings
 from utils.logger import logger
-from utils.session import validate_user_session
+from configurator.deps import get_current_user, get_ip_names_registry
+from configurator.ip_names import IpNameRecord, IpNamesRegistry
+from configurator.partner_groups import ip_allowed
+from configurator.types import CurrentUser
 
 router = APIRouter()
 
@@ -92,6 +95,27 @@ def _get_knowledge_base_name(product: str) -> str:
     if not _PRODUCT_ID_PATTERN.match(product_id):
         raise HTTPException(status_code=400, detail=f"Invalid product: {product}")
     return f"product-{product_id}"
+
+
+def _resolve_accessible_product(
+    product: str, user: CurrentUser, ip_names: IpNamesRegistry
+) -> IpNameRecord:
+    """Resolve ``product`` to an ``ip-names`` record the user may access.
+
+    ``product`` is an IP id (e.g. "ip8527"). For backwards compatibility with
+    frontends that still send the display name (e.g. "I8500"), a display name
+    is also accepted when no IP id matches.
+
+    Unknown products and products the user cannot access both return 404, so
+    the response does not reveal which IPs exist.
+    """
+    snapshot = ip_names.snapshot()
+    by_id = snapshot.get_by_id(product)
+    candidates = [by_id] if by_id is not None else snapshot.find_by_display_name(product)
+    for record in candidates:
+        if record.display_name and ip_allowed(record.ip_id, user["allowedIpIds"]):
+            return record
+    raise HTTPException(status_code=404, detail=f"Unknown product: {product}")
 
 
 async def _knowledge_base_exists(knowledge_base: str) -> bool:
@@ -237,20 +261,19 @@ async def _handle_chat_stream(
 
 @router.post("/chat/configurator/{product}")
 async def create_chat_completion(
-    product: str, request: Request, user_session: Optional[str] = Cookie(None)
+    product: str,
+    request: Request,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    ip_names: Annotated[IpNamesRegistry, Depends(get_ip_names_registry)],
 ) -> StreamingResponse:
-    """Stream chat completions for a specific product configurator."""
+    """Stream chat completions for a specific product configurator.
 
-    # Validate the user has a valid session and is a member of the external MIPS group.
-    mips_groups = []
-    if settings.EXTERNAL_GROUP_MIPS_COM:
-        mips_groups.append(settings.EXTERNAL_GROUP_MIPS_COM)
-    else:
-        raise HTTPException(status_code=500, detail="EXTERNAL_GROUP_MIPS_COM is not configured")
-    
-    validate_user_session(
-        user_session, allowed_groups=mips_groups
-    )
+    Auth is the same as the other configurator routes (session cookie or Entra Bearer
+    JWT). ``product`` is an IP id (a display name is also accepted, for older
+    frontends), and the caller must have access to that IP. The prompt and Nova
+    knowledge base use the IP's display name from the ``ip-names`` table.
+    """
+    product = _resolve_accessible_product(product, current_user, ip_names).display_name
 
     # Parse request body to extract form context and data
     try:

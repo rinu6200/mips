@@ -65,6 +65,102 @@ async def test_get_priorities(client):
 
 
 @pytest.mark.asyncio
+async def test_get_priorities_scoped_by_issue_type(client):
+    # Bug issue type has priority field
+    client._make_request.return_value = {
+        "fields": [
+            {"fieldId": "summary", "key": "summary"},
+            {
+                "fieldId": "priority",
+                "key": "priority",
+                "allowedValues": [{"id": "1", "name": "High"}, {"id": "2", "name": "Medium"}],
+            },
+        ]
+    }
+    res_bug = await client.get_priorities("10400", issue_type_id="20001")
+    assert res_bug["success"] is True
+    assert [p["id"] for p in res_bug["data"]] == ["1", "2"]
+    client._make_request.assert_awaited_with(
+        "GET",
+        "/rest/api/3/issue/createmeta/10400/issuetypes/20001",
+        params={"startAt": 0, "maxResults": 200},
+    )
+
+    # Story/Epic issue type has priority field removed
+    client._make_request.return_value = {
+        "fields": [
+            {"fieldId": "summary", "key": "summary"},
+            {"fieldId": "description", "key": "description"},
+        ]
+    }
+    res_story = await client.get_priorities("10400", issue_type_id="20002")
+    assert res_story["success"] is True
+    assert res_story["data"] == []
+
+    # Paginated createmeta response where priority appears on page 2 + URL-encoded path segments
+    client._make_request.reset_mock()
+    client._make_request.side_effect = [
+        {"fields": [{"fieldId": "summary", "key": "summary"}], "startAt": 0, "total": 2, "isLast": False},
+        {
+            "fields": [
+                {"fieldId": "priority", "key": "priority", "allowedValues": [{"id": "3", "name": "Low"}]}
+            ],
+            "startAt": 1,
+            "total": 2,
+            "isLast": True,
+        },
+    ]
+    res_paged = await client.get_priorities("PROJ/1", issue_type_id="IT/2")
+    assert res_paged["success"] is True
+    assert [p["id"] for p in res_paged["data"]] == ["3"]
+    assert client._make_request.await_count == 2
+    first_call_args, first_call_kwargs = client._make_request.await_args_list[0]
+    assert first_call_args == ("GET", "/rest/api/3/issue/createmeta/PROJ%2F1/issuetypes/IT%2F2")
+    assert first_call_kwargs["params"] == {"startAt": 0, "maxResults": 200}
+
+
+@pytest.mark.asyncio
+async def test_get_custom_field_options_returns_empty_without_global_fallback_when_absent_from_createmeta(client):
+    client._make_request.return_value = {
+        "fields": [
+            {"fieldId": "summary", "key": "summary"},
+            {"fieldId": "description", "key": "description"},
+        ]
+    }
+    res = await client.get_custom_field_options("customfield_10354", project_id="10400", issue_type_id="20002")
+    assert res == {"success": True, "options": []}
+    # Must not fall through to /field/{id}/option or /context
+    assert client._make_request.await_count == 1
+    called_url = client._make_request.await_args_list[0][0][1]
+    assert called_url == "/rest/api/3/issue/createmeta/10400/issuetypes/20002"
+
+    # When Jira returns 'values' instead of 'fields', options are still parsed from createmeta
+    client._make_request.reset_mock()
+    client._make_request.return_value = {
+        "values": [
+            {
+                "fieldId": "customfield_10354",
+                "key": "customfield_10354",
+                "allowedValues": [{"value": "Regression Testing"}],
+            }
+        ]
+    }
+    res_values = await client.get_custom_field_options("customfield_10354", project_id="10400", issue_type_id="20001")
+    assert res_values == {
+        "success": True,
+        "options": [{"value": "Regression Testing", "label": "Regression Testing"}],
+    }
+    assert client._make_request.await_count == 1
+
+    # When createmeta fails for a scoped (project_id, issue_type_id) lookup, never fall back to global endpoints
+    client._make_request.reset_mock()
+    client._make_request.return_value = {"error": "404 Not Found"}
+    res_err = await client.get_custom_field_options("customfield_10354", project_id="10400", issue_type_id="20002")
+    assert res_err["success"] is False
+    assert client._make_request.await_count == 1
+
+
+@pytest.mark.asyncio
 async def test_get_service_desk_request_types(client):
     client._make_request.return_value = {
         "values": [{"id": "101", "name": "Service Request"}]
@@ -1993,6 +2089,62 @@ async def test_upload_attachments_streamed_retries_and_v2_fallback(client):
     finally:
         if os.path.exists(temp_path):
             os.remove(temp_path)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status_code", [429, 503])
+async def test_upload_attachments_streamed_can_disable_retries_for_inbound_idempotency(client, status_code):
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".txt") as temp_file:
+        temp_file.write(b"single attempt")
+        temp_path = temp_file.name
+
+    files = [{
+        "filename": "single.txt",
+        "tmp_path": temp_path,
+        "content_type": "text/plain",
+        "size_bytes": 14,
+    }]
+    response = MagicMock()
+    response.status_code = status_code
+    response.text = "temporarily unavailable"
+
+    try:
+        with patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=response) as post:
+            result = await client.upload_attachments_streamed(
+                "PROJ-12",
+                files,
+                retry_transient=False,
+            )
+        assert result["success"] is False
+        assert result["status_code"] == status_code
+        post.assert_awaited_once()
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+
+
+@pytest.mark.asyncio
+async def test_platform_comment_preserves_rate_limit_status(client):
+    with patch.object(client, "_make_request", new_callable=AsyncMock) as request:
+        request.side_effect = HTTPException(status_code=429, detail="Rate limited")
+        result = await client.add_platform_comment("PROJ-12", {"type": "doc", "content": []})
+    assert result["success"] is False
+    assert result["status_code"] == 429
+
+
+@pytest.mark.asyncio
+async def test_platform_comment_error_does_not_log_email_content(client, caplog):
+    caplog.set_level("DEBUG")
+    client._make_request = JiraClient._make_request.__get__(client)
+    private_content = "PRIVATE_COMMENT_RESPONSE"
+    response = httpx.Response(
+        400, text=private_content,
+        request=httpx.Request("POST", "https://test.atlassian.net"),
+    )
+    with patch.object(client, "_execute_with_retry", new_callable=AsyncMock, return_value=response):
+        result = await client.add_platform_comment("PROJ-12", {"type": "doc", "content": []})
+    assert result["success"] is False
+    assert private_content not in caplog.text
 
 
 @pytest.mark.asyncio

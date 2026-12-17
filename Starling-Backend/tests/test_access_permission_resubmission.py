@@ -37,6 +37,7 @@ def api(monkeypatch):
         "BaseModel": BaseModel, "Field": Field, "HTTPException": HTTPException,
         "Request": Request, "router": APIRouter(), "logger": MagicMock(),
         "_get_session": MagicMock(return_value={"email": "alice@mips.com", "groups": ["existing-membership"], "displayName": "Alice"}),
+        "_get_fresh_group_ids": AsyncMock(return_value=["existing-membership"]),
         "get_access_permission_approvals_repo": lambda: repo,
         "execute_request_if_decided": AsyncMock(),
         "notify_approvers": MagicMock(), "fire_and_forget": MagicMock(),

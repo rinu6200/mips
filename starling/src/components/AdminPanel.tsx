@@ -1,13 +1,15 @@
 "use client";
 
 import { useState, useEffect, useRef, JSX } from "react";
+import DOMPurify from "dompurify";
 import { API_ENDPOINTS } from "@/config/api";
 import { http } from "@/lib/http";
-import { Users, Shield, Plus, UserPlus, UserMinus, Loader2, ArrowLeft, Check, X, Mail, Trash2, Search, Upload, FileText, Download } from "lucide-react";
+import { Users, Shield, Plus, UserPlus, UserMinus, Loader2, ArrowLeft, Check, X, Mail, Trash2, Search, Upload, FileText, Download, Send } from "lucide-react";
 import { setImpersonation } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Modal } from "@/components/ui/Modal/Modal";
+import { ConfirmModal } from "@/components/ui/ConfirmModal/ConfirmModal";
 import ConfirmDialog from "./dialog/ConfirmDialog";
 import { ArtifactoryPermissionResponseType, PermissionDataType, ProductTableDataType } from "@/types/admin";
 import { DatePicker } from "@/components/ui/DatePicker/DatePicker";
@@ -44,6 +46,8 @@ type Member = {
   displayName: string;
   mail: string;
   userType: string;
+  // "pending" / "completed" for customers invited via Create Customer
+  registrationStatus?: string | null;
 };
 
 type EntraCustomerSearchResult = {
@@ -88,7 +92,7 @@ type AddUserAuditEntry = {
 type ActivityLogEntry = {
   logId: string;
   timestamp: string;
-  action: "add_user" | "remove_user" | "create_permission";
+  action: "add_user" | "remove_user" | "create_permission" | "resend_invitation";
   actorEmail: string;
   actorName?: string;
   targetEmail?: string;
@@ -192,6 +196,70 @@ export default function AdminPanel() {
       setIsUploading(false);
     }
   };
+
+  // Online Training NDA states
+  const [trainingNdaContent, setTrainingNdaContent] = useState("");
+  const [trainingNdaVersion, setTrainingNdaVersion] = useState("");
+  const [loadingTrainingNda, setLoadingTrainingNda] = useState(false);
+  const [selectedTrainingNdaFile, setSelectedTrainingNdaFile] = useState<File | null>(null);
+  const [isUploadingTrainingNda, setIsUploadingTrainingNda] = useState(false);
+  const [customTrainingNdaVersionDate, setCustomTrainingNdaVersionDate] = useState<Date>(new Date());
+
+  const fetchTrainingNdaData = async () => {
+    setLoadingTrainingNda(true);
+    setError("");
+    try {
+      const response = await http.get("/api/jira/training-nda-agreement");
+      if (!response.ok) {
+        throw new Error("Failed to fetch Online Training NDA");
+      }
+      const data = await response.json();
+      setTrainingNdaContent(data.content || "");
+      setTrainingNdaVersion(data.version || "");
+    } catch (err: any) {
+      setError(err.message || "Failed to load Online Training NDA data");
+    } finally {
+      setLoadingTrainingNda(false);
+    }
+  };
+
+  const handleUploadTrainingNda = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTrainingNdaFile) return;
+
+    setIsUploadingTrainingNda(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const formData = new FormData();
+      formData.append("file", selectedTrainingNdaFile);
+      if (customTrainingNdaVersionDate) {
+        const formattedVer = customTrainingNdaVersionDate.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric"
+        });
+        formData.append("version", formattedVer);
+      }
+
+      const response = await http.post("/api/admin/training-nda/upload", formData);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || "Failed to upload Online Training NDA document");
+      }
+
+      const data = await response.json();
+      setSuccess(`Online Training Non-Disclosure Agreement version "${ data.version }" uploaded and published successfully!`);
+      setSelectedTrainingNdaFile(null);
+      fetchTrainingNdaData();
+    } catch (err: any) {
+      setError(err.message || "Failed to upload Online Training NDA document");
+    } finally {
+      setIsUploadingTrainingNda(false);
+    }
+  };
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupSearchQuery, setGroupSearchQuery] = useState("");
   const [selectedGroup, setSelectedGroup] = useState<Group | null>(null);
@@ -278,6 +346,8 @@ export default function AdminPanel() {
   const [memberSearchQuery, setMemberSearchQuery] = useState("");
   const [addingUser, setAddingUser] = useState(false);
   const [removingUsers, setRemovingUsers] = useState(false);
+  const [resendingInvitationUserId, setResendingInvitationUserId] = useState<string | null>(null);
+  const [resendConfirmMember, setResendConfirmMember] = useState<Member | null>(null);
   const [lastAddUserAudit, setLastAddUserAudit] = useState<AddUserAuditEntry[]>([]);
 
   // Group-admin assignment state (super admin only)
@@ -294,8 +364,9 @@ export default function AdminPanel() {
   const [activityLogs, setActivityLogs] = useState<ActivityLogEntry[]>([]);
   const [activityLogsLoading, setActivityLogsLoading] = useState(false);
   const [activityLogSearchQuery, setActivityLogSearchQuery] = useState("");
-  const [activityLogActionFilter, setActivityLogActionFilter] = useState<"all" | "add_user" | "remove_user" | "create_permission">("all");
+  const [activityLogActionFilter, setActivityLogActionFilter] = useState<"all" | ActivityLogEntry["action"]>("all");
   const [activityLogNextCursor, setActivityLogNextCursor] = useState<string | null>(null);
+  const [auditAgreementType, setAuditAgreementType] = useState<"eval" | "training">("eval");
   const [evalAcceptances, setEvalAcceptances] = useState<EvalAgreementAcceptance[]>([]);
   const [evalAcceptancesLoading, setEvalAcceptancesLoading] = useState(false);
   const [evalAcceptanceTicketIdFilter, setEvalAcceptanceTicketIdFilter] = useState("");
@@ -308,8 +379,10 @@ export default function AdminPanel() {
   const [evalAcceptanceActiveFilters, setEvalAcceptanceActiveFilters] = useState<{
     ticketId: string;
     userEmail: string;
-  }>({ ticketId: "", userEmail: "" });
-  const [panelView, setPanelView] = useState<"group-list" | "workflow" | "agreement" | "eval-agreement-audit">("group-list");
+    agreementType: "eval" | "training";
+  }>({ ticketId: "", userEmail: "", agreementType: "eval" });
+  const latestAuditRequestRef = useRef(0);
+  const [panelView, setPanelView] = useState<"group-list" | "workflow" | "agreement" | "training-nda" | "eval-agreement-audit">("group-list");
   const [workflowMode, setWorkflowMode] = useState<"existing" | "create">("existing");
   const [deletingGroup, setDeletingGroup] = useState(false);
   const [refreshingData, setRefreshingData] = useState(false);
@@ -1073,20 +1146,26 @@ export default function AdminPanel() {
     reset,
     ticketId,
     userEmail,
+    agreementType,
   }: {
     reset: boolean;
     ticketId?: string;
     userEmail?: string;
+    agreementType?: "eval" | "training";
   }) => {
+    const requestId = ++latestAuditRequestRef.current;
     setError("");
     setEvalAcceptancesLoading(true);
 
     // A reset starts a new query from the filter boxes (or explicit overrides,
-    // which the Reset button needs since its setState calls have not applied
+    // which the Reset/toggle buttons need since their setState calls have not applied
     // yet). "Load More" must reuse the filters that produced the current page:
     // the cursor is only valid for the index those filters selected, so pairing
     // it with edited boxes hands e.g. a base-table key to a GSI query, which
     // DynamoDB rejects outright.
+    const activeAgreementType = reset
+      ? (agreementType ?? auditAgreementType)
+      : evalAcceptanceActiveFilters.agreementType;
     const activeTicketId = reset
       ? (ticketId ?? evalAcceptanceTicketIdFilter).trim()
       : evalAcceptanceActiveFilters.ticketId;
@@ -1094,7 +1173,10 @@ export default function AdminPanel() {
       ? (userEmail ?? evalAcceptanceEmailFilter).trim()
       : evalAcceptanceActiveFilters.userEmail;
 
-    const params = new URLSearchParams({ limit: "50" });
+    const params = new URLSearchParams({
+      limit: "50",
+      agreementType: activeAgreementType,
+    });
     if (activeTicketId) params.set("ticketId", activeTicketId);
     if (activeUserEmail) params.set("userEmail", activeUserEmail);
     if (!reset && evalAcceptanceNextCursor) params.set("nextCursor", evalAcceptanceNextCursor);
@@ -1103,28 +1185,47 @@ export default function AdminPanel() {
       const response = await http.get(`${API_ENDPOINTS.ADMIN_AGREEMENT_ACCEPTANCES}?${params.toString()}`);
 
       if (!response.ok) {
-        const errorData = await response.json();
+        const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.detail || "Failed to load audit logs");
       }
 
       const data = await response.json();
+      if (requestId !== latestAuditRequestRef.current) return;
+
       const nextItems: EvalAgreementAcceptance[] = data.acceptances || [];
       setEvalAcceptances((prev) => (reset ? nextItems : [...prev, ...nextItems]));
       // Committed together and only on success, so the cursor and the filters
       // it belongs to always describe the same query - a failed search must not
       // leave new filters paired with the previous query's cursor.
       setEvalAcceptanceNextCursor(data.nextCursor || null);
-      setEvalAcceptanceActiveFilters({ ticketId: activeTicketId, userEmail: activeUserEmail });
+      setEvalAcceptanceActiveFilters({
+        ticketId: activeTicketId,
+        userEmail: activeUserEmail,
+        agreementType: activeAgreementType,
+      });
       // Total is only sent on the first page of a search; carry the existing
       // value forward across "Load More" clicks instead of clearing it.
       if (reset) {
         setEvalAcceptanceTotal(typeof data.total === "number" ? data.total : null);
       }
     } catch (err: any) {
+      if (requestId !== latestAuditRequestRef.current) return;
       setError(err.message || "Failed to load audit logs");
     } finally {
-      setEvalAcceptancesLoading(false);
+      if (requestId === latestAuditRequestRef.current) {
+        setEvalAcceptancesLoading(false);
+      }
     }
+  };
+
+  const handleAuditAgreementTypeChange = (nextType: "eval" | "training") => {
+    if (nextType === auditAgreementType) return;
+    setAuditAgreementType(nextType);
+    setEvalAcceptanceTicketIdFilter("");
+    setEvalAcceptances([]);
+    setEvalAcceptanceNextCursor(null);
+    setEvalAcceptanceTotal(null);
+    fetchEvalAcceptances({ reset: true, agreementType: nextType, ticketId: "" });
   };
 
   const exportEvalAcceptancesToCSV = () => {
@@ -1155,7 +1256,10 @@ export default function AdminPanel() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
-    link.setAttribute("download", `audit_logs_export_${ new Date().toISOString().split("T")[0] }.csv`);
+    link.setAttribute(
+      "download",
+      `audit_logs_${evalAcceptanceActiveFilters.agreementType}_${new Date().toISOString().split("T")[0]}.csv`
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1852,8 +1956,8 @@ export default function AdminPanel() {
 
     try {
       const payload = {
-        firstName: createCustomerForm.firstName,
-        lastName: createCustomerForm.lastName,
+        firstName: createCustomerForm.firstName || undefined,
+        lastName: createCustomerForm.lastName || undefined,
         email: createCustomerForm.email,
         jobTitle: createCustomerForm.jobTitle || undefined,
         streetAddress: createCustomerForm.streetAddress || undefined,
@@ -1871,7 +1975,17 @@ export default function AdminPanel() {
       }
 
       const data = await response.json();
-      setSuccess("Customer created.");
+      if (!data.created) {
+        setSuccess(
+          data.groupResult?.success
+            ? "Customer already exists and was added to the selected group. No invitation was sent."
+            : "Customer already exists. No invitation was sent."
+        );
+      } else if (data.invitation?.sent) {
+        setSuccess(`Customer created. Invitation email sent to ${data.userEmail}.`);
+      } else {
+        setSuccess("Customer created, but the invitation email could not be sent.");
+      }
 
       setCreateCustomerForm({
         firstName: "",
@@ -1984,6 +2098,34 @@ export default function AdminPanel() {
       await fetchGroupMembers(selectedGroup.id);
     } catch (err: any) {
       setError(err.message || "Failed to remove user");
+    }
+  };
+
+  const handleResendInvitation = async (member: Member) => {
+    if (!selectedGroup || !isSuperAdmin) return;
+
+    setError("");
+    setSuccess("");
+    setResendingInvitationUserId(member.id);
+
+    try {
+      const response = await http.post(API_ENDPOINTS.ADMIN_RESEND_CUSTOMER_INVITATION, {
+        groupId: selectedGroup.id,
+        userId: member.id,
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || "Failed to resend invitation");
+      }
+
+      const data = await response.json();
+      setSuccess(data.message || `Invitation email resent to ${member.mail}`);
+    } catch (err: any) {
+      setError(err.message || "Failed to resend invitation");
+    } finally {
+      setResendingInvitationUserId(null);
+      setResendConfirmMember(null);
     }
   };
 
@@ -2151,6 +2293,18 @@ export default function AdminPanel() {
               }`}
           >
             Evaluation Agreement
+          </button>
+          <button
+            onClick={() => {
+              setPanelView("training-nda");
+              fetchTrainingNdaData();
+            }}
+            className={`px-4 py-3 border-b-2 text-sm font-semibold transition-colors ${ panelView === "training-nda"
+              ? "border-brand-primary text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
+              }`}
+          >
+            Online Training NDA
           </button>
           <button
             onClick={() => {
@@ -2742,8 +2896,9 @@ export default function AdminPanel() {
                               <div className="space-y-2 max-h-[520px] overflow-y-auto">
                                 {filteredSelectedGroupMembers.map((member) => {
                                   const isAdmin = selectedGroupAdminEmailSet.has((member.mail || "").toLowerCase());
+                                  const isPendingRegistration = member.registrationStatus === "pending";
                                   return (
-                                    <div key={member.id} className="flex items-center justify-between p-3 border border-border rounded-lg">
+                                    <div key={member.id} className="flex items-center justify-between gap-2 p-3 border border-border rounded-lg">
                                       <label className="flex items-center gap-3 flex-1 cursor-pointer">
                                         <input
                                           type="checkbox"
@@ -2765,14 +2920,34 @@ export default function AdminPanel() {
                                                 Group Admin
                                               </span>
                                             )}
+                                            {isPendingRegistration && (
+                                              <span className="text-[11px] px-2 py-0.5 rounded-full border bg-amber-100 text-amber-800 border-amber-300">
+                                                Pending registration
+                                              </span>
+                                            )}
                                           </div>
                                           <div className="text-xs text-muted-foreground">{member.mail}</div>
                                         </div>
                                       </label>
+                                      {isPendingRegistration && isSuperAdmin && (
+                                        <button
+                                          onClick={() => setResendConfirmMember(member)}
+                                          disabled={resendingInvitationUserId !== null}
+                                          className="p-1.5 text-brand-primary bg-brand-primary/10 hover:bg-brand-primary/20 rounded-full transition-colors disabled:opacity-50"
+                                          title="Resend invitation"
+                                          aria-label={`Resend invitation to ${member.mail}`}
+                                        >
+                                          {resendingInvitationUserId === member.id ? (
+                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                          ) : (
+                                            <Send className="w-4 h-4" />
+                                          )}
+                                        </button>
+                                      )}
                                       <button
                                         onClick={() => handleRemoveUser(member.id, member.displayName)}
                                         disabled={!isDirectGroupManagementAllowed}
-                                        className="p-1.5 text-red-600 hover:bg-red-50 rounded-full transition-colors"
+                                        className="p-1.5 text-red-600 bg-red-500/10 hover:bg-red-500/20 rounded-full transition-colors"
                                         title="Remove user"
                                       >
                                         <UserMinus className="w-4 h-4" />
@@ -2815,25 +2990,23 @@ export default function AdminPanel() {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                               <div>
                                 <label className="block text-sm font-medium text-muted-foreground mb-2">
-                                  First Name <span className="text-red-500">*</span>
+                                  First Name <span className="text-neutral-400 font-normal">(optional)</span>
                                 </label>
                                 <input
                                   type="text"
                                   value={createCustomerForm.firstName}
                                   onChange={(e) => setCreateCustomerForm((prev) => ({ ...prev, firstName: e.target.value }))}
-                                  required
                                   className={panelCompactInputClass}
                                 />
                               </div>
                               <div>
                                 <label className="block text-sm font-medium text-muted-foreground mb-2">
-                                  Last Name <span className="text-red-500">*</span>
+                                  Last Name <span className="text-neutral-400 font-normal">(optional)</span>
                                 </label>
                                 <input
                                   type="text"
                                   value={createCustomerForm.lastName}
                                   onChange={(e) => setCreateCustomerForm((prev) => ({ ...prev, lastName: e.target.value }))}
-                                  required
                                   className={panelCompactInputClass}
                                 />
                               </div>
@@ -3711,13 +3884,14 @@ export default function AdminPanel() {
                       <label className="block text-sm font-medium text-muted-foreground mb-2">Action</label>
                       <select
                         value={activityLogActionFilter}
-                        onChange={(e) => setActivityLogActionFilter(e.target.value as "all" | "add_user" | "remove_user" | "create_permission")}
+                        onChange={(e) => setActivityLogActionFilter(e.target.value as "all" | ActivityLogEntry["action"])}
                         className={panelCompactInputClass}
                       >
                         <option value="all">All actions</option>
                         <option value="add_user">Add user</option>
                         <option value="remove_user">Remove user</option>
                         <option value="create_permission">Artifactory Permission</option>
+                        <option value="resend_invitation">Resend invitation</option>
                       </select>
                     </div>
                     <div className="flex items-end gap-2">
@@ -3770,6 +3944,8 @@ export default function AdminPanel() {
                                 <span
                                   className={`px-2 py-1 rounded-full text-xs font-semibold ${log.action === "add_user"
                                       ? "bg-emerald-100 text-emerald-700"
+                                      : log.action === "resend_invitation"
+                                        ? "bg-amber-100 text-amber-800"
                                       : log.action === "create_permission"
                                         ? log.outcome === "failure"
                                           ? "bg-red-100 text-red-700"
@@ -3779,6 +3955,10 @@ export default function AdminPanel() {
                                 >
                                   {log.action === "add_user"
                                     ? "Add User"
+                                    : log.action === "resend_invitation"
+                                      ? log.metadata?.invitationSent === false
+                                        ? "Resend Invitation failed"
+                                        : "Resend Invitation"
                                     : log.action === "create_permission"
                                       ? log.outcome === "failure"
                                         ? "Provision Artifactory Permission failed"
@@ -3998,8 +4178,162 @@ export default function AdminPanel() {
         </div>
       )}
 
+      {/* Online Training NDA Global View */}
+      {panelView === "training-nda" && isSuperAdmin && (
+        <div className="max-w-4xl mx-auto space-y-6">
+
+          {/* Info alert */}
+          <Alert
+            variant="info"
+            description="Upload a Microsoft Word document (.docx) to update the Online Training Non-Disclosure Agreement and set its version date."
+          />
+
+          {/* Upload card */}
+          <Card>
+            <CardHeader withBorder>
+              <CardTitle level={4} color="slate">Upload NDA Document</CardTitle>
+              <Badge variant="success-light" icon={FileText}>
+                Currently Active: {trainingNdaVersion || "Loading..."}
+              </Badge>
+            </CardHeader>
+
+            <CardContent spacing="loose">
+              <form onSubmit={handleUploadTrainingNda} className="space-y-6">
+                <div className="w-full max-w-xs">
+                  <DatePicker
+                    label="Agreement Version Date"
+                    value={customTrainingNdaVersionDate}
+                    onChange={(date) => setCustomTrainingNdaVersionDate(date)}
+                    required
+                  />
+                </div>
+
+                <div className="flex flex-col items-center justify-center border-2 border-dashed border-border rounded-xl p-8 bg-muted/5 hover:bg-muted/10 transition-colors">
+                  <Upload className="w-10 h-10 text-muted-foreground mb-3" />
+                  <Text as="p" size="sm" weight="semibold" className="mb-1">
+                    Click to select or drag and drop your document
+                  </Text>
+                  <Text as="p" size="xs" variant="muted" className="mb-4">
+                    Microsoft Word files (.docx) only
+                  </Text>
+                  <input
+                    type="file"
+                    accept=".docx"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] || null;
+                      if (file && !file.name.toLowerCase().endsWith(".docx")) {
+                        setError("Only Microsoft Word (.docx) files are supported.");
+                        setSelectedTrainingNdaFile(null);
+                      } else {
+                        setError("");
+                        setSelectedTrainingNdaFile(file);
+                      }
+                    }}
+                    className="hidden"
+                    id="training-nda-docx-upload-input"
+                  />
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    onClick={() => document.getElementById("training-nda-docx-upload-input")?.click()}
+                  >
+                    Browse Files
+                  </Button>
+
+                  {selectedTrainingNdaFile && (
+                    <div className="mt-4 flex items-center gap-2 bg-muted px-3 py-1.5 rounded-lg border border-border">
+                      <FileText className="w-4 h-4 text-brand-primary" />
+                      <Text as="span" size="sm" weight="medium" className="max-w-xs truncate">
+                        {selectedTrainingNdaFile.name}
+                      </Text>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTrainingNdaFile(null)}
+                        className="text-muted-foreground hover:text-foreground p-0.5 rounded-full"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </form>
+            </CardContent>
+
+            <CardFooter withBorder>
+              <div className="flex justify-end w-full">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  icon={isUploadingTrainingNda ? Loader2 : Upload}
+                  isLoading={isUploadingTrainingNda}
+                  disabled={isUploadingTrainingNda || !selectedTrainingNdaFile}
+                  onClick={handleUploadTrainingNda as any}
+                >
+                  Upload & Publish
+                </Button>
+              </div>
+            </CardFooter>
+          </Card>
+
+          {/* Preview card */}
+          <Card>
+            <CardHeader withBorder>
+              <CardTitle level={4} color="slate">Active NDA Preview</CardTitle>
+              {trainingNdaVersion && (
+                <Badge variant="info-light">
+                  v{trainingNdaVersion}
+                </Badge>
+              )}
+            </CardHeader>
+
+            <CardContent>
+              {loadingTrainingNda ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 className="w-8 h-8 text-brand-primary animate-spin" />
+                </div>
+              ) : trainingNdaContent ? (
+                <div
+                  className="prose dark:prose-invert max-w-none text-neutral-800 border border-border rounded-lg p-6 bg-muted/5 max-h-[40vh] overflow-y-auto"
+                  dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(trainingNdaContent) }}
+                />
+              ) : (
+                <Text as="p" variant="muted" size="sm" italic className="text-center py-6">
+                  No active NDA content available.
+                </Text>
+              )}
+            </CardContent>
+          </Card>
+
+        </div>
+      )}
+
       {panelView === "eval-agreement-audit" && isSuperAdmin && (
         <div className="max-w-6xl mx-auto space-y-5">
+          <div className="flex items-center gap-2 border-b border-border pb-3">
+            <button
+              type="button"
+              onClick={() => handleAuditAgreementTypeChange("eval")}
+              className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+                auditAgreementType === "eval"
+                  ? "bg-brand-primary text-white"
+                  : "bg-muted/40 text-muted-foreground hover:text-foreground hover:bg-muted"
+              }`}
+            >
+              Eval Agreement
+            </button>
+            <button
+              type="button"
+              onClick={() => handleAuditAgreementTypeChange("training")}
+              className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+                auditAgreementType === "training"
+                  ? "bg-brand-primary text-white"
+                  : "bg-muted/40 text-muted-foreground hover:text-foreground hover:bg-muted"
+              }`}
+            >
+              Training NDA
+            </button>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <Input
               label="Ticket #"
@@ -4123,6 +4457,18 @@ export default function AdminPanel() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        isOpen={resendConfirmMember !== null}
+        onClose={() => {
+          if (!resendingInvitationUserId) setResendConfirmMember(null);
+        }}
+        onConfirm={() => resendConfirmMember && handleResendInvitation(resendConfirmMember)}
+        title="Resend Invitation"
+        message={`Send a new invitation email to ${resendConfirmMember?.mail ?? ""}? Earlier invitation links will stop working. If the user has already set a password, it will be reset.`}
+        confirmText="Resend"
+        type="warning"
+        isLoading={resendingInvitationUserId !== null}
+      />
     </div>
   );
 }

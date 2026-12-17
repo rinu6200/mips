@@ -13,6 +13,7 @@ import { TicketAttachments } from '@/components/tickets/TicketAttachments';
 import { EvalRequestDetails } from '@/components/tickets/EvalRequestDetails';
 import { EvalApprovalDashboard } from '@/components/tickets/EvalApprovalDashboard';
 import { GFEvalRequestDetails } from '@/components/tickets/GFEvalRequestDetails';
+import { TrainingNDARequestDetails } from '@/components/tickets/TrainingNDARequestDetails';
 import { TicketRequestContext } from '@/components/tickets/TicketRequestContext';
 import { PageContent } from '@/components/layout/PageContent';
 import { Flex, Spin, Empty, Tabs, Grid, Button } from '@/components/ui';
@@ -56,8 +57,15 @@ export default function TicketDetailsPage() {
     const [isAccountLoading, setIsAccountLoading] = useState(true);
     const [evalRequestTypeId, setEvalRequestTypeId] = useState<string>("");
     const [gfEvalRequestTypeId, setGfEvalRequestTypeId] = useState<string>("");
+    const [trainingRequestTypeId, setTrainingRequestTypeId] = useState<string>("");
+    const [canApproveOnlineTraining, setCanApproveOnlineTraining] = useState<boolean>(false);
 
     const isEvalRequest = !!(ticket && (ticket.requestTypeId === evalRequestTypeId || ticket.requestTypeId === gfEvalRequestTypeId));
+    const isTrainingRequest = !!(ticket && (
+        trainingRequestTypeId
+            ? ticket.requestTypeId === trainingRequestTypeId
+            : ticket.requestType?.toLowerCase().includes("training")
+    ));
 
     useEffect(() => {
         if (tabParam === 'activity') {
@@ -86,6 +94,12 @@ export default function TicketDetailsPage() {
             }
             if (config?.gf_eval_request_type_id) {
                 setGfEvalRequestTypeId(config.gf_eval_request_type_id);
+            }
+            if (config?.training_request_type_id) {
+                setTrainingRequestTypeId(config.training_request_type_id);
+            }
+            if (typeof config?.can_approve_online_training === 'boolean') {
+                setCanApproveOnlineTraining(config.can_approve_online_training);
             }
         });
     }, [user?.username, userLoading, fetchAccountType, fetchJiraConfig]);
@@ -117,8 +131,11 @@ export default function TicketDetailsPage() {
 
             setTicket(mappedData);
 
-            // Also refresh activities if we're on that tab or if it's an Eval request
-            if (activeTabRef.current === 'Activity & History' || activeTabRef.current === 'Attachments' || mappedData.requestTypeId === config?.eval_request_type_id) {
+            // Also refresh activities if we're on that tab or if it's an Eval or Training request
+            const isTrainingTicket = config?.training_request_type_id
+                ? mappedData.requestTypeId === config.training_request_type_id
+                : Boolean(mappedData.requestType?.toLowerCase().includes('training'));
+            if (activeTabRef.current === 'Activity & History' || activeTabRef.current === 'Attachments' || mappedData.requestTypeId === config?.eval_request_type_id || isTrainingTicket) {
                 const rawActivities = await fetchActivities(ticketId);
                 setActivities(rawActivities);
             }
@@ -225,6 +242,8 @@ export default function TicketDetailsPage() {
 
     let TABS = isEvalRequest
         ? ['Overview', evalTabLabel, 'Activity & History', 'Attachments', 'Request Context']
+        : isTrainingRequest
+        ? ['Overview', 'Training Details', 'Activity & History', 'Attachments', 'Request Context']
         : BASE_TABS;
 
     if (accountInfo?.accountType === 'customer' && isAccountLoading === false) {
@@ -242,7 +261,13 @@ export default function TicketDetailsPage() {
 
     return (
         <>
-            <TicketHeader ticket={ticket} onUpdate={() => fetchTicketData(true)} daysInStatus={statusDaysCount} />
+            <TicketHeader
+                ticket={ticket}
+                onUpdate={() => fetchTicketData(true)}
+                daysInStatus={statusDaysCount}
+                trainingRequestTypeId={trainingRequestTypeId}
+                canApproveOnlineTraining={canApproveOnlineTraining}
+            />
 
             <PageContent>
                 <Tabs
@@ -303,6 +328,8 @@ export default function TicketDetailsPage() {
                                     <EvalRequestDetails ticket={ticket} onUpdated={() => fetchTicketData(true)} />
                                 </>
                             )
+                        ) : activeTab === 'Training Details' ? (
+                            <TrainingNDARequestDetails ticket={ticket} onUpdated={() => fetchTicketData(true)} />
                         ) : activeTab === 'Attachments' ? (
                             <TicketAttachments
                                 ticket={ticket}

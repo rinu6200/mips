@@ -58,6 +58,7 @@ export const allNavItems: NavItem[] = [
       { name: "Admin Panel", path: "/admin" },
       { name: "Product Master", path: "/admin/product-master" },
       { name: "Customer Master", path: "/admin/customer-master" },
+      { name: "Product Explorer", path: "/product-explorer" },
       { name: "Access Approvals", path: "/admin/access-approvals" },
     ],
   },

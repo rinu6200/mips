@@ -17,22 +17,27 @@ jest.setTimeout(15000);
 jest.mock('@/utils/configurator/projectSelectOptions', () => ({
   loadConfiguratorProjectSelectOptions: jest.fn().mockResolvedValue({
     options: [
-      { value: 'p-1', label: 'Project Alpha' },
-      { value: 'p-2', label: 'Project Beta' },
+      { value: 'p-1', label: 'Project Alpha', logoId: 'logo-1' },
+      { value: 'p-2', label: 'Project Beta', logoId: 'logo-1' },
     ],
     error: null,
   }),
 }));
 
 jest.mock('@/utils/configurator/api', () => ({
+  fetchConfiguratorConfigurations: jest.fn(),
   fetchIpAccess: jest.fn().mockResolvedValue({
-    allowedIpTypes: [
-      { ipId: 'ip-1', displayName: 'MIPS I8500', ipType: 'Core' },
-    ],
+    allowedIpTypesByLogo: {
+      'logo-1': {
+        logoId: 'logo-1',
+        logoName: 'Logo One',
+        allowedIpTypes: [{ ipId: 'ip-1', displayName: 'MIPS I8500' }],
+      },
+    },
+    entraGroupDisplayNames: [],
   }),
   fetchConfiguratorProjectDetail: jest.fn().mockResolvedValue({
-    projectId: 'p-1',
-    name: 'Project Alpha',
+    project: { projectId: 'p-1', name: 'Project Alpha', logoId: 'logo-1' },
     configurations: [
       {
         configurationId: 'cfg-1',
@@ -55,19 +60,23 @@ describe('Configurator Dialog Components', () => {
     jest.clearAllMocks();
     (projOpts.loadConfiguratorProjectSelectOptions as jest.Mock).mockResolvedValue({
       options: [
-        { value: 'p-1', label: 'Project Alpha' },
-        { value: 'p-2', label: 'Project Beta' },
+        { value: 'p-1', label: 'Project Alpha', logoId: 'logo-1' },
+        { value: 'p-2', label: 'Project Beta', logoId: 'logo-1' },
       ],
       error: null,
     });
     (ppaApi.fetchIpAccess as jest.Mock).mockResolvedValue({
-      allowedIpTypes: [
-        { ipId: 'ip-1', displayName: 'MIPS I8500', ipType: 'Core' },
-      ],
+      allowedIpTypesByLogo: {
+        'logo-1': {
+          logoId: 'logo-1',
+          logoName: 'Logo One',
+          allowedIpTypes: [{ ipId: 'ip-1', displayName: 'MIPS I8500' }],
+        },
+      },
+      entraGroupDisplayNames: [],
     });
     (ppaApi.fetchConfiguratorProjectDetail as jest.Mock).mockResolvedValue({
-      projectId: 'p-1',
-      name: 'Project Alpha',
+      project: { projectId: 'p-1', name: 'Project Alpha', logoId: 'logo-1' },
       configurations: [
         {
           configurationId: 'cfg-1',
@@ -80,6 +89,24 @@ describe('Configurator Dialog Components', () => {
         },
       ],
     });
+    (ppaApi.fetchConfiguratorConfigurations as jest.Mock).mockResolvedValue([
+      {
+        configurationId: 'cfg-1',
+        logoId: 'logo-1',
+        projectId: 'p-1',
+        projectNameSnapshot: 'Project Alpha',
+        name: 'Config One',
+        ipId: 'ip-1',
+        ipDisplayName: 'MIPS I8500',
+        authorUserId: 'user-1',
+        authorEmail: 'alice@example.com',
+        authorDisplayName: 'Alice',
+        status: 'DRAFT',
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-02T00:00:00Z',
+        updatedByUserId: 'user-1',
+      },
+    ]);
   });
 
   describe('ConfiguratorFormDialog & ConfiguratorDialogInlineError', () => {
@@ -133,6 +160,9 @@ describe('Configurator Dialog Components', () => {
         <CreateProjectDialog open={true} onClose={handleClose} onCreate={handleCreate} />
       );
 
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /^Create project$/i })).toBeEnabled();
+      });
       const submitBtn = screen.getByRole('button', { name: /^Create project$/i });
       await userEvent.click(submitBtn);
 
@@ -153,6 +183,7 @@ describe('Configurator Dialog Components', () => {
       await userEvent.click(submitBtn);
 
       expect(handleCreate).toHaveBeenCalledWith({
+        logoId: 'logo-1',
         title: 'Rocket Chip Project',
         description: 'A great project description',
         colorTag: 'blue',
@@ -165,6 +196,9 @@ describe('Configurator Dialog Components', () => {
         <CreateProjectDialog open={true} onClose={jest.fn()} onCreate={handleCreate} />
       );
 
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /^Create project$/i })).toBeEnabled();
+      });
       const nameInput = screen.getByPlaceholderText(/Enter project name/i);
       await userEvent.type(nameInput, 'Existing Project');
 
@@ -213,10 +247,17 @@ describe('Configurator Dialog Components', () => {
     it('handles select changes and sorting in CreateNewConfigDialog', async () => {
       const ppaApi = require('@/utils/configurator/api');
       (ppaApi.fetchIpAccess as jest.Mock).mockResolvedValueOnce({
-        allowedIpTypes: [
-          { ipId: 'ip-z', displayName: 'Zebra IP', ipType: 'Core' },
-          { ipId: 'ip-a', displayName: 'Alpha IP', ipType: 'Core' },
-        ],
+        allowedIpTypesByLogo: {
+          'logo-1': {
+            logoId: 'logo-1',
+            logoName: 'Logo One',
+            allowedIpTypes: [
+              { ipId: 'ip-z', displayName: 'Zebra IP' },
+              { ipId: 'ip-a', displayName: 'Alpha IP' },
+            ],
+          },
+        },
+        entraGroupDisplayNames: [],
       });
 
       render(
@@ -439,9 +480,9 @@ describe('Configurator Dialog Components', () => {
 
       (projOpts.loadConfiguratorProjectSelectOptions as jest.Mock).mockResolvedValueOnce({
         options: [
-          { value: 'p-1', label: 'Project Alpha' },
-          { value: 'p-2', label: 'Project Beta' },
-          { value: 'p-3', label: 'Project Gamma' },
+          { value: 'p-1', label: 'Project Alpha', logoId: 'logo-1' },
+          { value: 'p-2', label: 'Project Beta', logoId: 'logo-1' },
+          { value: 'p-3', label: 'Project Gamma', logoId: 'logo-1' },
         ],
         error: null,
       });
@@ -624,69 +665,83 @@ describe('Configurator Dialog Components', () => {
 
   describe('OpenProjectConfigsDialog', () => {
     it('fetches project configurations and displays list', async () => {
-      render(
+      const { unmount } = render(
         <OpenProjectConfigsDialog
           open={true}
           onClose={jest.fn()}
           projectId="p-1"
           projectName="Project Alpha"
-          isNewConfigRoute={false}
           currentConfigId="cfg-1"
-          currentTitle="Config One"
         />
       );
 
       await waitFor(() => {
-        expect(screen.getByText(/Project Alpha/i)).toBeInTheDocument();
+        expect(screen.getAllByText(/Project Alpha/i).length).toBeGreaterThan(0);
         expect(screen.getByText('Config One')).toBeInTheDocument();
       });
+      unmount();
     });
 
     it('handles filter by IP type, different statuses, and error in OpenProjectConfigsDialog', async () => {
       const ppaApi = require('@/utils/configurator/api');
-      (ppaApi.fetchConfiguratorProjectDetail as jest.Mock).mockResolvedValueOnce({
-        projectId: 'p-1',
-        name: 'Project Alpha',
-        configurations: [
+      (ppaApi.fetchConfiguratorConfigurations as jest.Mock).mockResolvedValueOnce([
           {
             configurationId: 'cfg-1',
+            logoId: 'logo-1',
+            projectId: 'p-1',
+            projectNameSnapshot: 'Project Alpha',
             name: 'Config One',
-            ipId: 'ip-1',
+            ipId: 'ip8527',
             ipDisplayName: 'MIPS I8500',
+            authorUserId: 'user-1',
+            authorEmail: 'alice@example.com',
             ownerDisplayName: 'Alice',
-            status: 'requested', // Requested
+            authorDisplayName: 'Alice',
+            status: 'REQUESTED',
+            createdAt: '2026-01-01T00:00:00Z',
             updatedAt: '2026-01-01T00:00:00Z',
+            updatedByUserId: 'user-1',
           },
           {
             configurationId: 'cfg-2',
+            logoId: 'logo-1',
+            projectId: 'p-1',
+            projectNameSnapshot: 'Project Alpha',
             name: 'Config Two',
-            ipId: 'ip-2',
+            ipId: 'ip2401',
             ipDisplayName: 'MIPS P8700',
-            ownerDisplayName: 'Bob',
-            status: 'completed', // Complete
+            authorUserId: 'user-2',
+            authorEmail: 'bob@example.com',
+            authorDisplayName: 'Bob',
+            status: 'COMPLETED',
+            createdAt: '2026-01-01T00:00:00Z',
             updatedAt: '2026-01-02T00:00:00Z',
+            updatedByUserId: 'user-2',
           },
           {
             configurationId: 'cfg-3',
+            logoId: 'logo-1',
+            projectId: 'p-1',
+            projectNameSnapshot: 'Project Alpha',
             name: 'Config Three',
-            ipId: 'ip-3',
+            ipId: 'unknown-ip',
             ipDisplayName: 'RISC-V',
-            ownerDisplayName: 'Charlie',
-            status: 'unknown_status', // N/A
+            authorUserId: 'user-3',
+            authorEmail: 'charlie@example.com',
+            authorDisplayName: 'Charlie',
+            status: 'UNKNOWN_STATUS',
+            createdAt: '2026-01-01T00:00:00Z',
             updatedAt: '2026-01-03T00:00:00Z',
+            updatedByUserId: 'user-3',
           },
-        ],
-      });
+        ]);
 
-      render(
+      const { unmount: unmountFirst } = render(
         <OpenProjectConfigsDialog
           open={true}
           onClose={jest.fn()}
           projectId="p-1"
           projectName="Project Alpha"
-          isNewConfigRoute={true}
-          draftIpDisplay="MIPS I8500"
-          currentTitle="In-Progress Draft"
           currentConfigId={null}
         />
       );
@@ -696,13 +751,14 @@ describe('Configurator Dialog Components', () => {
       });
 
       // Click filter buttons: specific IP then 'all'
-      const filterP8700 = screen.getByRole('button', { name: 'MIPS P8700' });
+      const filterP8700 = screen.getByRole('button', { name: 'M8500' });
       await userEvent.click(filterP8700);
 
       const filterAll = screen.getByRole('button', { name: 'All' });
       await userEvent.click(filterAll);
+      unmountFirst();
 
-      // Also test error branch
+      // A failed logo lookup falls back to showing configurations across customers.
       (ppaApi.fetchConfiguratorProjectDetail as jest.Mock).mockRejectedValueOnce(new Error('Project fetch failed'));
       const { unmount } = render(
         <OpenProjectConfigsDialog
@@ -710,14 +766,15 @@ describe('Configurator Dialog Components', () => {
           onClose={jest.fn()}
           projectId="p-err"
           projectName="Project Err"
-          isNewConfigRoute={false}
           currentConfigId={null}
-          currentTitle=""
         />
       );
       await waitFor(() => {
-        expect(screen.getByText('Project fetch failed')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Project Err' })).toBeInTheDocument();
       });
+      fireEvent.click(screen.getByRole('button', { name: 'All Configs' }));
+      await waitFor(() => expect(screen.getByText('Config One')).toBeInTheDocument());
+      expect(screen.queryByText('Project fetch failed')).not.toBeInTheDocument();
       unmount();
     });
   });
@@ -740,7 +797,7 @@ describe('Configurator Dialog Components', () => {
       );
       await waitFor(() => {
         expect(screen.getByText(/Load proj err/i)).toBeInTheDocument();
-        expect(screen.getByText(/Could not load allowed IP types/i)).toBeInTheDocument();
+        expect(screen.getByText(/Could not load customers/i)).toBeInTheDocument();
       });
       const form1 = document.querySelector('form');
       if (form1) fireEvent.submit(form1);
@@ -766,7 +823,7 @@ describe('Configurator Dialog Components', () => {
       u2();
 
       (projOpts.loadConfiguratorProjectSelectOptions as jest.Mock).mockResolvedValueOnce({
-        options: [{ value: 'p-1', label: 'Current' }],
+        options: [{ value: 'p-1', label: 'Current', logoId: 'logo-1' }],
         error: null,
       });
       const { unmount: u3 } = render(

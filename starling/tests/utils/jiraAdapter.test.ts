@@ -1039,4 +1039,33 @@ describe("jiraAdapter", () => {
       expect(parseCustomLabels({ name: "NamedLabel" })).toEqual(["NamedLabel"]);
     });
   });
+
+  describe("trainingProduct mapping", () => {
+    it("maps top-level trainingProduct and custom field fallback", () => {
+      const mockConfig = { custom_fields: { training_product: "customfield_99999" } } as any;
+      const fromTopLevel = mapJiraTicketToTicketData(
+        {
+          key: "TEST-3001",
+          summary: "Training Request",
+          trainingProduct: "ASIP Designer Training",
+          fields: { summary: "Training Request" },
+        },
+        mockConfig
+      );
+      expect(fromTopLevel.trainingProduct).toBe("ASIP Designer Training");
+
+      const fromCustomField = mapJiraTicketToTicketData(
+        {
+          key: "TEST-3002",
+          summary: "Training Request 2",
+          fields: {
+            summary: "Training Request 2",
+            customfield_99999: { id: "99902", value: "Custom Training Course" },
+          },
+        },
+        mockConfig
+      );
+      expect(fromCustomField.trainingProduct).toBe("Custom Training Course");
+    });
+  });
 });

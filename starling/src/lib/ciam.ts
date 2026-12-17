@@ -16,7 +16,7 @@ export function getCiamConfig() {
   };
 }
 
-export function buildCiamAuthorizeUrl(returnTo: string) {
+export function buildCiamAuthorizeUrl(returnTo: string, loginHint?: string) {
   const ciamConfig = getCiamConfig();
 
   if (!ciamConfig || typeof window === "undefined") {
@@ -35,7 +35,8 @@ export function buildCiamAuthorizeUrl(returnTo: string) {
     "&response_mode=fragment" +
     `&p=${encodeURIComponent(ciamConfig.policy)}` +
     `&state=${encodeURIComponent(returnTo)}` +
-    `&nonce=${Math.random().toString(36)}`
+    `&nonce=${Math.random().toString(36)}` +
+    (loginHint?.trim() ? `&login_hint=${encodeURIComponent(loginHint.trim())}` : "")
   );
 }
 

@@ -61,6 +61,22 @@ describe('Configurator Saved and New Config Page Clients', () => {
     jest.clearAllMocks();
     (fetchConfiguratorProjectDetail as jest.Mock).mockReset();
     (fetchIpAccess as jest.Mock).mockReset();
+    (fetchConfiguratorProjectDetail as jest.Mock).mockResolvedValue({
+      project: { projectId: 'p1', name: 'Project 1', logoId: 'logo-1' },
+    });
+    (fetchIpAccess as jest.Mock).mockResolvedValue({
+      allowedIpTypesByLogo: {
+        'logo-1': {
+          logoId: 'logo-1',
+          logoName: 'Logo One',
+          allowedIpTypes: [
+            { ipId: 'ip8527', displayName: 'I8500' },
+            { ipId: 'ipRavenDrive', displayName: 'Raven Drive' },
+          ],
+        },
+      },
+      entraGroupDisplayNames: [],
+    });
     (useRouter as jest.Mock).mockReturnValue({
       push: jest.fn(),
     });
@@ -395,13 +411,18 @@ describe('Configurator Saved and New Config Page Clients', () => {
   describe('ConfiguratorNewConfigPageClient', () => {
     it('resolves IP access and renders studio workspace for new I8500 draft', async () => {
       (fetchConfiguratorProjectDetail as jest.Mock).mockResolvedValueOnce({
-        project: { projectId: 'p1', name: 'Project 1' },
+        project: { projectId: 'p1', name: 'Project 1', logoId: 'logo-1' },
       });
 
       (fetchIpAccess as jest.Mock).mockResolvedValueOnce({
-        allowedIpTypes: [
-          { ipId: 'ip8527', displayName: 'I8500', access: 'FULL' },
-        ],
+        allowedIpTypesByLogo: {
+          'logo-1': {
+            logoId: 'logo-1',
+            logoName: 'Logo One',
+            allowedIpTypes: [{ ipId: 'ip8527', displayName: 'I8500' }],
+          },
+        },
+        entraGroupDisplayNames: [],
       });
 
       render(
@@ -437,7 +458,14 @@ describe('Configurator Saved and New Config Page Clients', () => {
 
     it('calls notFound when IP resolution fails', async () => {
       (fetchIpAccess as jest.Mock).mockResolvedValueOnce({
-        allowedIpTypes: [],
+        allowedIpTypesByLogo: {
+          'logo-1': {
+            logoId: 'logo-1',
+            logoName: 'Logo One',
+            allowedIpTypes: [],
+          },
+        },
+        entraGroupDisplayNames: [],
       });
 
       render(
@@ -453,10 +481,16 @@ describe('Configurator Saved and New Config Page Clients', () => {
       });
     });
 
-    it('reads project name from session when serverProjectName is null', async () => {
-      (readConfiguratorProjectTitleFromSession as jest.Mock).mockReturnValueOnce('Session Project');
+    it('loads project details when serverProjectName is null and renders a supported visual configurator', async () => {
       (fetchIpAccess as jest.Mock).mockResolvedValueOnce({
-        allowedIpTypes: [{ ipId: 'ipRavenDrive', displayName: 'Raven Drive', access: 'FULL' }],
+        allowedIpTypesByLogo: {
+          'logo-1': {
+            logoId: 'logo-1',
+            logoName: 'Logo One',
+            allowedIpTypes: [{ ipId: 'ipRavenDrive', displayName: 'Raven Drive' }],
+          },
+        },
+        entraGroupDisplayNames: [],
       });
 
       render(
@@ -470,19 +504,29 @@ describe('Configurator Saved and New Config Page Clients', () => {
       await waitFor(() => {
         expect(screen.getByTestId('visual-configurator')).toBeInTheDocument();
       });
-      expect(fetchConfiguratorProjectDetail).not.toHaveBeenCalled();
+      expect(fetchConfiguratorProjectDetail).toHaveBeenCalledWith('p1');
+      expect(rememberConfiguratorProjectInSession).toHaveBeenCalledWith('p1', 'Project 1');
       expect(mockSetHeader).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'Untitled Configuration' })
+        expect.objectContaining({
+          title: 'Untitled Configuration',
+          breadcrumbs: expect.arrayContaining([{ label: 'Project 1', href: '/configurator/project/p1' }]),
+        })
       );
     });
 
-    it('fetches project detail when serverProjectName and session are null', async () => {
-      (readConfiguratorProjectTitleFromSession as jest.Mock).mockReturnValueOnce(null);
+    it('uses fetched project detail when serverProjectName is null', async () => {
       (fetchConfiguratorProjectDetail as jest.Mock).mockResolvedValueOnce({
-        project: { projectId: 'p1', name: 'Fetched Project' },
+        project: { projectId: 'p1', name: 'Fetched Project', logoId: 'logo-1' },
       });
       (fetchIpAccess as jest.Mock).mockResolvedValueOnce({
-        allowedIpTypes: [{ ipId: 'ip8527', displayName: 'I8500', access: 'FULL' }],
+        allowedIpTypesByLogo: {
+          'logo-1': {
+            logoId: 'logo-1',
+            logoName: 'Logo One',
+            allowedIpTypes: [{ ipId: 'ip8527', displayName: 'I8500' }],
+          },
+        },
+        entraGroupDisplayNames: [],
       });
 
       render(
@@ -533,9 +577,8 @@ describe('Configurator Saved and New Config Page Clients', () => {
       });
     });
 
-    it('caches the project but does not request IP access after unmount', async () => {
+    it('does not continue loading the project after unmount', async () => {
       let resolveProject!: (v: any) => void;
-      (readConfiguratorProjectTitleFromSession as jest.Mock).mockReturnValueOnce(null);
       (fetchConfiguratorProjectDetail as jest.Mock).mockReturnValueOnce(
         new Promise((r) => { resolveProject = r; })
       );
@@ -549,16 +592,16 @@ describe('Configurator Saved and New Config Page Clients', () => {
       );
 
       unmount();
-      resolveProject({ project: { projectId: 'p1', name: 'Late Project' } });
-      await waitFor(() => {
-        expect(rememberConfiguratorProjectInSession).toHaveBeenCalledWith('p1', 'Late Project');
+      await act(async () => {
+        resolveProject({ project: { projectId: 'p1', name: 'Late Project', logoId: 'logo-1' } });
+        await Promise.resolve();
       });
+      expect(rememberConfiguratorProjectInSession).not.toHaveBeenCalled();
       expect(fetchIpAccess).not.toHaveBeenCalled();
     });
 
     it('ignores project detail errors after unmount', async () => {
       let rejectProject!: (e: any) => void;
-      (readConfiguratorProjectTitleFromSession as jest.Mock).mockReturnValueOnce(null);
       (fetchConfiguratorProjectDetail as jest.Mock).mockReturnValueOnce(
         new Promise((_, r) => { rejectProject = r; })
       );
@@ -582,6 +625,9 @@ describe('Configurator Saved and New Config Page Clients', () => {
 
     it('ignores IP access errors after unmount', async () => {
       let rejectIp!: (e: any) => void;
+      (fetchConfiguratorProjectDetail as jest.Mock).mockResolvedValueOnce({
+        project: { projectId: 'p1', name: 'Project 1', logoId: 'logo-1' },
+      });
       (fetchIpAccess as jest.Mock).mockReturnValueOnce(
         new Promise((_, r) => { rejectIp = r; })
       );

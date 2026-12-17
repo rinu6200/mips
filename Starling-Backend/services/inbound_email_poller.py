@@ -101,6 +101,8 @@ class InboundEmailPoller:
 
                     body = msg.get("Body", "")
                     receipt_handle = msg.get("ReceiptHandle")
+                    message_id = msg.get("MessageId")
+                    logger.info("[INBOUND][SQS] Message received. message_id=%s", message_id)
 
                     try:
                         handled = await self.inbound_service.process_sqs_message(body)
@@ -113,13 +115,18 @@ class InboundEmailPoller:
                                     ReceiptHandle=rh,
                                 ),
                             )
+                            logger.info("[INBOUND][SQS] Handled message deleted. message_id=%s", message_id)
+                        else:
+                            logger.warning("[INBOUND][SQS] Message retained. message_id=%s handled=%s has_receipt=%s",
+                                           message_id, handled, bool(receipt_handle))
                     except Exception as msg_err:
-                        logger.exception(f"Unhandled exception processing SQS message ID {msg.get('MessageId')}: {msg_err}")
+                        logger.error("[INBOUND][SQS] Message handling failed; retaining for redelivery. message_id=%s error_type=%s",
+                                     message_id, type(msg_err).__name__)
 
             except asyncio.CancelledError:
                 break
             except Exception as ex:
-                logger.error(f"Error in SQS poller loop: {ex}")
+                logger.error("[INBOUND][SQS] Poll failed. error_type=%s", type(ex).__name__)
                 await asyncio.sleep(5)
 
 

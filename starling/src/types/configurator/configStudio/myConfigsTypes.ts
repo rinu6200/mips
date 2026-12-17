@@ -6,6 +6,8 @@ export interface MyConfigRow {
   project: string;
   /** Stable id for routing (must match registry / API) */
   projectId: string;
+  /** Logo name this config belongs to, when the row comes from the configurator API. */
+  logoId?: string;
   /** Opaque API `ipId` when known. */
   ipId?: string | null;
   /** API `ipDisplayName` — user-facing label for the IP/SoC column. */

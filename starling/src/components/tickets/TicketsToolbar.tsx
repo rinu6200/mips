@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Search, X, SlidersHorizontal, Filter, Headset, Mail, ClipboardCheck, LifeBuoy, HelpCircle, ClipboardPlus, List, Save, Origami } from "lucide-react";
+import { Search, X, SlidersHorizontal, Filter, Headset, Mail, ClipboardCheck, LifeBuoy, HelpCircle, ClipboardPlus, List, Save, Origami, GraduationCap } from "lucide-react";
 import { Input, Select, Button, Flex, Badge, Title, Priority, Icon, MultiSelectFilter } from "@/components/ui";//MultiSelectFilter added on Support Requests view page
 import { CustomerStatusInfoIcon, getCustomerStatusExplanation } from "./CustomerStatusInfoIcon";
 
@@ -9,6 +9,9 @@ const REQUEST_TYPE_CONFIG: Record<string, { icon: any; variant: any }> = {
     "Eval License Request": { icon: ClipboardCheck, variant: "success" },
     "GF Eval Request": { icon: Origami, variant: "danger" },
     "Support Request": { icon: LifeBuoy, variant: "info" },
+    "On-Line Training Request": { icon: GraduationCap, variant: "warning" },
+    "Online Training Request": { icon: GraduationCap, variant: "warning" },
+    "Training Request": { icon: GraduationCap, variant: "warning" },
     // "Submit a request or incident": { icon: LifeBuoy, variant: "info" }, // keep as fallback for legacy tickets
 };
 

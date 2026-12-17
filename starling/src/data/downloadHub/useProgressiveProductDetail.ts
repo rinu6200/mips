@@ -11,6 +11,7 @@ interface UseProgressiveProductDetailResult {
   isStreaming: boolean;
   streamingPage: number;
   error: Error | null;
+  isCurrentTarget: boolean;
 }
 
 export function useProgressiveProductDetail(
@@ -23,6 +24,7 @@ export function useProgressiveProductDetail(
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
   const [streamingPage, setStreamingPage] = useState<number>(1);
   const [error, setError] = useState<Error | null>(null);
+  const [resultKey, setResultKey] = useState<string | null>(null);
 
   // Keep track of current target to ignore stale async events
   const currentKeyRef = useRef<string>(`${targetId}__${siteId || ""}`);
@@ -36,6 +38,7 @@ export function useProgressiveProductDetail(
       setIsLoading(false);
       setIsStreaming(false);
       setError(null);
+      setResultKey(null);
       return;
     }
 
@@ -47,6 +50,8 @@ export function useProgressiveProductDetail(
       setData(cachedData);
       setIsLoading(false);
       setIsStreaming(false);
+      setError(null);
+      setResultKey(key);
       return;
     }
 
@@ -65,6 +70,7 @@ export function useProgressiveProductDetail(
       setIsStreaming(!meta.isDone);
       setStreamingPage(meta.page);
       setData(partialDetail);
+      setResultKey(key);
       queryClient.setQueryData(queryKey, partialDetail);
       if (siteId) {
         queryClient.setQueryData(["sitePackageCount", siteId], getPackageCount(partialDetail));
@@ -77,6 +83,7 @@ export function useProgressiveProductDetail(
         setIsLoading(false);
         setIsStreaming(false);
         setData(finalDetail);
+        setResultKey(key);
         queryClient.setQueryData(queryKey, finalDetail);
         if (siteId) {
           queryClient.setQueryData(["sitePackageCount", siteId], getPackageCount(finalDetail));
@@ -87,6 +94,7 @@ export function useProgressiveProductDetail(
         setIsLoading(false);
         setIsStreaming(false);
         setError(err instanceof Error ? err : new Error(String(err)));
+        setResultKey(key);
       });
 
     return () => {
@@ -101,5 +109,6 @@ export function useProgressiveProductDetail(
     isStreaming,
     streamingPage,
     error,
+    isCurrentTarget: resultKey === `${targetId}__${siteId || ""}`,
   };
 }

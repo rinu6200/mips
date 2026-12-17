@@ -36,6 +36,7 @@ describe("utils/configurator/myConfigsMapping", () => {
       id: "cfg-123",
       project: "Project Atlas",
       projectId: "proj-1",
+      logoId: "logo-1",
       ipId: "M8500",
       ipDisplayName: "M8500 Core",
       configName: "Alpha Config",

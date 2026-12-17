@@ -2,14 +2,34 @@
 Authentication endpoints - access checks and user status
 """
 
-from fastapi import APIRouter, Request, HTTPException, status
-from pydantic import BaseModel
-from typing import Optional
+from contextlib import contextmanager
+from fastapi import APIRouter, Cookie, Header, Request, HTTPException, status, Response
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+import json
+from typing import Optional, List, Dict, Any
 from utils.token_verification import verify_id_token, extract_user_info
 from utils.security import rate_limit, get_client_ip
-from utils.graph_client import graph_client
+from utils.graph_client import GraphRequestError, graph_client, external_graph_client
+from utils.invitation_token import InvitationTokenExpired, InvitationTokenInvalid
+from utils.session import create_session_token, validate_user_session
+from routes.session import _set_cookie_on_response
+from services.customer_invitation_service import (
+    InvitationNotPending,
+    InvitationSuperseded,
+    RegistrationPasswordRejected,
+    RegistrationValidationError,
+    UserNotFound,
+    complete_invited_registration,
+    complete_signed_in_registration,
+    get_pending_registration_user,
+    registration_profile,
+    resolve_pending_invitation,
+)
 from utils.logger import logger
 from config.settings import settings
+from config.group_mapping import get_groups_for_email
+from routes.admin_customer_lookup import _search_user_by_contact_or_identity_email
 
 router = APIRouter()
 
@@ -19,6 +39,49 @@ class CheckAccessRequest(BaseModel):
 
 class CheckUserStatusRequest(BaseModel):
     idToken: str
+
+class VerifyInvitationRequest(BaseModel):
+    token: str
+
+class RegistrationDetailsRequest(BaseModel):
+    # Same fields as the CIAM sign-up form; max lengths follow Entra user property limits
+    displayName: str = Field(max_length=256)
+    givenName: str = Field(max_length=64)
+    surname: str = Field(max_length=64)
+    jobTitle: str = Field(max_length=128)
+    companyName: Optional[str] = Field(default=None, max_length=64)
+    streetAddress: str = Field(max_length=1024)
+    city: str = Field(max_length=128)
+    state: str = Field(max_length=128)
+    postalCode: str = Field(max_length=40)
+    country: str = Field(max_length=128)
+
+class CompleteInvitationRequest(RegistrationDetailsRequest):
+    token: str
+    password: str = Field(max_length=256)
+
+
+@contextmanager
+def _invitation_errors(client_ip: str):
+    """Map invitation link failures to HTTP errors shared by verify and complete."""
+    try:
+        yield
+    except InvitationTokenExpired:
+        raise HTTPException(status_code=410, detail="This invitation link has expired")
+    except InvitationSuperseded:
+        raise HTTPException(
+            status_code=410,
+            detail=(
+                "This invitation link has already been used or replaced by a newer invitation. "
+                "If you have registered, please sign in."
+            ),
+        )
+    except InvitationTokenInvalid as e:
+        logger.warning(f"Rejected invitation link from {client_ip}: {e}")
+        raise HTTPException(status_code=400, detail="This invitation link is invalid")
+    except RuntimeError:
+        # Missing INVITATION_TOKEN_SECRET
+        raise HTTPException(status_code=500, detail="Invitation links are not configured")
 
 @router.post("/check-access")
 async def check_access(request: Request, body: CheckAccessRequest):
@@ -125,13 +188,141 @@ async def check_user_status(request: Request, body: CheckUserStatusRequest):
         error_detail = str(e) if settings.ENVIRONMENT != "production" else "Failed to check user status"
         raise HTTPException(status_code=500, detail=error_detail)
 
-from fastapi import Response
-from pydantic import BaseModel
-from typing import List, Dict, Any
-import json
-from utils.graph_client import external_graph_client, graph_client
-from config.group_mapping import get_groups_for_email
-from routes.admin_customer_lookup import _search_user_by_contact_or_identity_email
+
+@router.post("/auth/invitation/verify")
+async def verify_invitation(request: Request, body: VerifyInvitationRequest):
+    """
+    Validate a customer invitation link (public, no session).
+    Returns the invited email and current profile so the registration form can be pre-filled.
+    """
+    client_ip = get_client_ip(request)
+
+    if not rate_limit(f"{client_ip}:auth:invitation-verify", max_requests=20, window_minutes=15):
+        raise HTTPException(status_code=429, detail="Too many requests")
+
+    with _invitation_errors(client_ip):
+        resolved = await resolve_pending_invitation(body.token)
+        profile = registration_profile(resolved["user"])
+
+    claims = resolved["claims"]
+
+    return {
+        "valid": True,
+        "email": claims["email"],
+        "expiresAt": claims["exp"],
+        "profile": profile,
+        # Site ID from Create Customer is read-only; editable only when the admin set none
+        "companyNameEditable": not profile["companyName"],
+    }
+
+
+@router.post("/auth/invitation/complete")
+async def complete_invitation(request: Request, body: CompleteInvitationRequest):
+    """
+    Complete registration from an invitation link (public, no session):
+    sets the user's password and profile, and marks registration completed.
+    """
+    client_ip = get_client_ip(request)
+
+    if not rate_limit(f"{client_ip}:auth:invitation-complete", max_requests=10, window_minutes=15):
+        raise HTTPException(status_code=429, detail="Too many requests")
+
+    profile = body.model_dump(exclude={"token", "password"})
+
+    with _invitation_errors(client_ip):
+        try:
+            result = await complete_invited_registration(body.token, body.password, profile)
+        except (RegistrationValidationError, RegistrationPasswordRejected) as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        except GraphRequestError as e:
+            logger.error(f"Graph rejected invited registration (status {e.status_code}) from {client_ip}")
+            raise HTTPException(
+                status_code=502,
+                detail="Unable to complete registration. Please contact your administrator.",
+            )
+
+    return {"success": True, "email": result["email"]}
+
+
+@contextmanager
+def _signed_in_registration_errors(email: str):
+    """Map registration lookup failures to HTTP errors shared by the signed-in registration endpoints."""
+    try:
+        yield
+    except UserNotFound:
+        raise HTTPException(status_code=404, detail="User not found")
+    except InvitationNotPending:
+        raise HTTPException(status_code=409, detail="Registration is already complete")
+    except RuntimeError:
+        # Missing EXTERNAL_EXTENSION_APP_ID
+        raise HTTPException(status_code=500, detail="Registration is not configured")
+    except GraphRequestError as e:
+        logger.error(f"Graph rejected registration request for {email} (status {e.status_code})")
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to complete registration. Please contact your administrator.",
+        )
+
+
+@router.get("/auth/registration")
+async def get_registration(
+    user_session: Optional[str] = Cookie(None),
+    authorization: Optional[str] = Header(None),
+):
+    """
+    Registration form for a signed-in user whose registration is pending
+    (they set a password via Forgot password instead of the invitation link).
+    """
+    session_data = validate_user_session(user_session, authorization=authorization)
+    email = session_data.get("email") or ""
+
+    with _signed_in_registration_errors(email):
+        user = await get_pending_registration_user(email)
+    profile = registration_profile(user)
+
+    return {
+        "email": email,
+        "profile": profile,
+        # Site ID from Create Customer is read-only; editable only when the admin set none
+        "companyNameEditable": not profile["companyName"],
+    }
+
+
+@router.post("/auth/registration")
+async def complete_registration(
+    request: Request,
+    body: RegistrationDetailsRequest,
+    user_session: Optional[str] = Cookie(None),
+    authorization: Optional[str] = Header(None),
+):
+    """
+    Save the registration details of a signed-in pending user, mark registration completed and
+    re-issue the session without the registration restriction.
+    """
+    session_data = validate_user_session(user_session, authorization=authorization)
+    email = session_data.get("email") or ""
+
+    if not rate_limit(f"auth:registration-complete:{email}", max_requests=10, window_minutes=15):
+        raise HTTPException(status_code=429, detail="Too many requests")
+
+    with _signed_in_registration_errors(email):
+        try:
+            profile = await complete_signed_in_registration(email, body.model_dump())
+        except RegistrationValidationError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+    session_token = create_session_token(
+        email,
+        session_data.get("groups", []),
+        profile["displayName"],
+        profile["companyName"],
+        profile["jobTitle"],
+        session_data.get("accountType"),
+        session_data.get("accountId"),
+    )
+    response = JSONResponse(content={"success": True, "email": email, "sessionToken": session_token})
+    _set_cookie_on_response(response, "user_session", session_token)
+    return response
 
 
 async def resolve_customer_for_impersonation(email: str) -> Dict[str, Any]:
@@ -228,7 +419,6 @@ async def set_impersonation(request: Request, body: ImpersonationRequest):
       - SESSION_END + CONTEXT_SWITCH if the CAE was already impersonating someone
       - SESSION_START for the new impersonation session
     """
-    import asyncio
     import uuid as _uuid
     from utils.session import create_session_token, decode_session_token
     from utils.jira_client import get_jira_client
@@ -373,9 +563,9 @@ async def set_impersonation(request: Request, body: ImpersonationRequest):
     logger.info(f"Impersonation cookies set for {email} (accountType={account_type}, jiraId={jira_account_id}, groups={len(user_details['groups'])})")
 
     # ----------------------------------------------------------------
-    # 4. Fire SESSION_START audit event (fire-and-forget)
+    # 4. Persist the session start before returning customer-view cookies.
     # ----------------------------------------------------------------
-    asyncio.create_task(audit_service.log_event(
+    await audit_service.log_event(
         event_type=EVENT_SESSION_START,
         session_id=session_id,
         cae_email=cae_email,
@@ -390,28 +580,19 @@ async def set_impersonation(request: Request, body: ImpersonationRequest):
             "jiraAccountId": jira_account_id or "",
             "entraGroupCount": len(user_details["groups"]),
         },
-    ))
+    )
 
     return response
 
 
-@router.post("/clear-impersonation")
-async def clear_impersonation(request: Request):
-    """Clear impersonation cookies, restoring admin session.
-
-    Fires a SESSION_END audit event before deleting the cookies so the
-    session duration and exit time are always captured.
-    """
-    import asyncio
+async def record_impersonation_end(request: Request, reason: str) -> None:
+    """Record an explicit exit or logout before its cookies are removed."""
     from utils.session import decode_session_token
     from utils.security import get_client_ip
     from services.impersonation_audit_service import (
         get_impersonation_audit_service,
         EVENT_SESSION_END,
     )
-
-    is_production = settings.ENVIRONMENT == "production"
-    cookie_domain = None if is_production else "localhost"
 
     # ----------------------------------------------------------------
     # Fire SESSION_END audit BEFORE deleting the cookies
@@ -439,7 +620,7 @@ async def clear_impersonation(request: Request):
                     pass
 
             audit_service = get_impersonation_audit_service()
-            asyncio.create_task(audit_service.log_event(
+            await audit_service.log_event(
                 event_type=EVENT_SESSION_END,
                 session_id=session_id,
                 cae_email=cae_email,
@@ -447,12 +628,18 @@ async def clear_impersonation(request: Request):
                 customer_email=customer_email,
                 customer_name=customer_name,
                 ip_address=get_client_ip(request),
-                url_path="/api/clear-impersonation",
-                metadata={"reason": "MANUAL_EXIT"},
-            ))
+                url_path=request.url.path,
+                metadata={"reason": reason},
+            )
         except Exception as exc:
             logger.warning(f"Impersonation: SESSION_END audit log failed: {exc}")
 
+
+@router.post("/clear-impersonation")
+async def clear_impersonation(request: Request):
+    """Clear impersonation cookies after recording the session end."""
+    await record_impersonation_end(request, "MANUAL_EXIT")
+    cookie_domain = None if settings.ENVIRONMENT == "production" else "localhost"
     response = Response(content="Impersonation cleared", status_code=200)
     response.delete_cookie(key="impersonate", path="/", domain=cookie_domain)
     response.delete_cookie(key="impersonation_session", path="/", domain=cookie_domain)

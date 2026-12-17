@@ -4,6 +4,7 @@ Unit tests for utils/token_verification.py
 import pytest
 from unittest.mock import patch, MagicMock, AsyncMock
 import jwt
+from utils import token_verification
 from utils.token_verification import (
     get_jwks_client,
     verify_id_token,
@@ -35,7 +36,7 @@ def test_verify_id_token_missing_issuer():
 def test_verify_id_token_no_tenant_id():
     with patch("jwt.get_unverified_header", return_value={"kid": "k1"}), \
          patch("jwt.decode", return_value={"iss": "https://example.com/no-tenant"}):
-        with pytest.raises(ValueError, match="Could not extract tenant ID"):
+        with pytest.raises(ValueError, match="trusted Entra authority"):
             verify_id_token("fake_token")
 
 
@@ -86,9 +87,15 @@ def test_verify_id_token_expired():
             verify_id_token("fake_token")
 
 
-def test_verify_access_token():
-    token_payload = {"iss": "https://login.microsoftonline.com/12345678-1234-1234-1234-123456789abc/v2.0"}
-    with patch("jwt.decode", side_effect=[token_payload, {"aud": "api://my-api"}]), \
+def test_verify_access_token(monkeypatch: pytest.MonkeyPatch):
+    tenant = "12345678-1234-1234-1234-123456789abc"
+    token_payload = {
+        "iss": f"https://login.microsoftonline.com/{tenant}/v2.0",
+        "tid": tenant,
+    }
+    monkeypatch.setattr("utils.token_verification.settings.EXTERNAL_AZURE_TENANT_ID", tenant)
+    monkeypatch.setattr("utils.token_verification.settings.NEXT_PUBLIC_AZURE_TENANT_ID", None)
+    with patch("jwt.decode", side_effect=[token_payload, {**token_payload, "aud": "api://my-api"}]), \
          patch("utils.token_verification.get_jwks_client") as mock_jwks:
         mock_signing_key = MagicMock()
         mock_signing_key.key = "fake_key"
@@ -125,14 +132,16 @@ async def test_get_user_partner_groups_graph_error():
 
 
 def test_get_jwks_client_normalizes_issuer_and_reuses_cache():
-    issuer = "https://login.microsoftonline.com/tenant/v2.0/"
+    tenant = "12345678-1234-1234-1234-123456789abc"
+    issuer = f"https://login.microsoftonline.com/{tenant}/v2.0/"
+    token_verification.jwks_clients.clear()
     with patch("utils.token_verification.PyJWKClient") as client_class:
         first = get_jwks_client(issuer)
         second = get_jwks_client(issuer.rstrip("/"))
 
     assert first is second
     client_class.assert_called_once_with(
-        "https://login.microsoftonline.com/tenant/discovery/v2.0/keys",
+        f"https://login.microsoftonline.com/{tenant}/discovery/v2.0/keys",
         cache_keys=True,
     )
 

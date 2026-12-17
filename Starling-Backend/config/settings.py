@@ -18,7 +18,9 @@ class Settings(BaseSettings):
     EXTERNAL_AZURE_CLIENT_ID: Optional[str] = None
     EXTERNAL_AZURE_CLIENT_SECRET: Optional[str] = None
     EXTERNAL_LOCAL_ACCOUNT_ISSUER: str = "starlingext.onmicrosoft.com"
-
+    # b2c-extensions-app client ID; custom user attributes are extension_<id without dashes>_<name>
+    EXTERNAL_EXTENSION_APP_ID: Optional[str] = None
+    
     # Google OAuth Configuration
     GOOGLE_CLIENT_ID: Optional[str] = None
     GOOGLE_CLIENT_SECRET: Optional[str] = None
@@ -34,6 +36,7 @@ class Settings(BaseSettings):
     ARTIFACTORY_PERMISSION_REPO_NAME: str = (
         "pr-artifacts-prod,pr-partner-generic-prod-remote"
     )
+    PARTNER_ARTIFACTORY_URL: str = "https://artifactory.mips.com"
     # Frontend Configuration
     FRONTEND_URL: str = "http://localhost:3000"
     NEXT_PUBLIC_REDIRECT_URL: str = "http://localhost:3000"
@@ -118,6 +121,8 @@ class Settings(BaseSettings):
     # Comma-separated GTC (trade compliance) reviewer emails. Backend-only — never expose
     # with a NEXT_PUBLIC_ prefix, this gates server-side access to export-control data.
     TRADE_COMPLIANCE_USERS: Optional[str] = None
+    # Comma-separated Online Training BU approval reviewer emails.
+    JIRA_ONLINE_BU_APPROVAL_USERS: Optional[str] = None
     DYNAMODB_PRODUCT_MASTER: str = "starling-products-master"
     DYNAMODB_PRODUCT_BOM: str = "starling-products-bom"
     DYNAMODB_PRODUCT_BOF: str = "starling-products-bof"
@@ -157,12 +162,9 @@ class Settings(BaseSettings):
 
     S3_EVAL_AGREEMENT_AUDIT_BUCKET: str = "starling-eval-agreement-audit"
     DYNAMODB_EVAL_AGREEMENT_AUDIT_TABLE: str = "starling-eval-agreement-audit"
+    S3_TRAINING_NDA_AUDIT_BUCKET: Optional[str] = None
+    DYNAMODB_TRAINING_NDA_AUDIT_TABLE: Optional[str] = None
     DYNAMODB_EVAL_REQUEST_VERSIONS_TABLE: str = "starling-eval-request-versions"
-    DYNAMODB_EVAL_REQUEST_DRAFTS_TABLE: str = "starling-eval-request-drafts"
-    DYNAMODB_EVAL_REQUEST_INTAKE_TABLE: str = "starling-eval-request-intake"
-    # Object key (in S3_BUCKET_NAME) of the GF Combined EPCI and Attestation Template v4.0
-    # that secondary customers download, complete and return.
-    S3_EVAL_SECONDARY_TEMPLATE_KEY: Optional[str] = None
     DYNAMODB_ACCOUNT_MASTER_TABLE: str = "starling-account-master"
     DYNAMODB_PROD_ACCOUNT_MASTER_TABLE: str = "prod-starling-account-master"
     DYNAMODB_IMPERSONATION_AUDIT_TABLE: str = "starling-impersonation-audit-log"
@@ -188,6 +190,10 @@ class Settings(BaseSettings):
         None  # Form ID for GF evaluation requests (e.g., 4871848538850540)
     )
     JIRA_EVAL_FORM_ID: Optional[str] = None
+    JIRA_TRAINING_REQUEST_TYPE_ID: Optional[str] = None  # Request type ID for training requests
+    JIRA_TRAINING_FORM_ID: Optional[str] = None  # Form ID for training requests
+    JIRA_TRAINING_REQUEST_PRODUCT_CUSTOM_FIELD: Optional[str] = None  # Custom field ID for Training Request Product
+    TRAINING_PRODUCT_NAME: str = "ASIP Designer Training"
     JIRA_ACCESS_REQUEST_TYPE_ID: Optional[str] = (
         None  # Request type ID for access request tickets
     )
@@ -204,6 +210,7 @@ class Settings(BaseSettings):
     READONLY_AGENT_GROUP_ID: str = (
         "268f736c-de3f-4544-9bbc-7dbb965d5068"  # AtlasPortalTicketsReadOnly
     )
+    ACCESS_ONLINE_ASIP_DESIGNER_TRAINING_GROUP_ID: Optional[str] = None
     JIRA_SUPPORT_REQUEST_TYPE_ID: Optional[str] = (
         None  # Request type ID for support tickets
     )
@@ -264,6 +271,10 @@ class Settings(BaseSettings):
     SESSION_SECRET_KEY: Optional[str] = None
     SESSION_ALGORITHM: str = "HS256"
 
+    # Customer invitation links (Admin Panel -> Create Customer)
+    INVITATION_TOKEN_SECRET: Optional[str] = None
+    INVITATION_TOKEN_TTL_HOURS: int = 24
+
     # Internal API & Approval Secrets
     INTERNAL_API_SECRET: Optional[str] = None
     APPROVAL_SECRET: Optional[str] = None
@@ -274,6 +285,14 @@ class Settings(BaseSettings):
     STARLING_API_BASE_URL: Optional[str] = None
 
     DOWNLOAD_HUB_PART_ID_SECRET_KEY: Optional[str] = None
+
+    # System integrations (e.g. Boomi → Product Master) authenticate with Entra ID
+    # client-credentials access tokens. Starling only verifies tokens, so no secret here.
+    # If any of the first three is unset, integration endpoints answer 503.
+    INTEGRATION_TENANT_ID: Optional[str] = None
+    INTEGRATION_API_AUDIENCE: Optional[str] = None  # client ID of the "Starling Integration API" registration
+    INTEGRATION_ALLOWED_CLIENT_IDS: Optional[str] = None  # comma-separated caller client IDs (token `azp`)
+    INTEGRATION_REQUIRED_ROLE: str = "ProductMaster.Write"
 
     class Config:
         # Load environment variables from multiple sources:

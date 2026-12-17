@@ -32,6 +32,7 @@ class RequestFieldValuesModel(BaseModel):
     organizations: Optional[List[int]] = Field(None, alias=settings.JIRA_ORGANIZATIONS_CUSTOM_FIELD)
     internal_priority: Optional[IdItem] = Field(None, alias=settings.JIRA_INTERNAL_PRIORITY_CUSTOM_FIELD)
     eval_product: Optional[IdItem] = Field(None, alias=settings.JIRA_EVAL_PRODUCT_CUSTOM_FIELD)
+    training_product: Optional[Union[IdItem, Dict[str, Any], str]] = Field(None, alias=settings.JIRA_TRAINING_REQUEST_PRODUCT_CUSTOM_FIELD)
     eval_duration: Optional[Union[int, float]] = Field(None, alias=settings.JIRA_EVAL_DURATION_CUSTOM_FIELD)
     internal_cc: Optional[List[AccountIdItem]] = Field(None, alias=settings.JIRA_INTERNAL_CC_CUSTOM_FIELD)
     email_list: Optional[str] = Field(None, alias=settings.JIRA_EMAIL_LIST_CUSTOM_FIELD)
@@ -70,44 +71,14 @@ class UpdateEvalFormRequest(BaseModel):
         return value
 
 
-class EvalIntake(BaseModel):
-    """APINTAKE-49 intake. Content rules live in features/jira/services/evaluation so that
-    customers receive one actionable list of missing items instead of a schema error."""
-    model_config = ConfigDict(extra="ignore")
-
-    path: str = ""
-    customer: Dict[str, Any] = Field(default_factory=dict)
-    license: Dict[str, Any] = Field(default_factory=dict)
-    geolocation: Dict[str, Any] = Field(default_factory=dict)
-    usPersonAnswer: Optional[str] = None
-    questionnaireId: Optional[str] = None
-    answers: Dict[str, Any] = Field(default_factory=dict)
-    secondaryDocument: Optional[Dict[str, Any]] = None
-
-
-class ResubmitEvalIntakeRequest(BaseModel):
-    summary: str = Field(..., max_length=255)
-    evalProductId: str
-    licenseType: str
-    evalDuration: int = Field(..., gt=0)
-    intake: EvalIntake
-
-    @field_validator("summary", "evalProductId", "licenseType")
-    @classmethod
-    def required_text(cls, value: str) -> str:
-        if not value or not value.strip():
-            raise ValueError("This field is required")
-        return value
-
-
-class SaveEvalDraftRequest(BaseModel):
-    draft: Dict[str, Any]
-
-
-class RouteEvalQuestionnaireRequest(BaseModel):
-    organizationCountry: Optional[str] = None
-    ipCountry: Optional[str] = None
-    usPersonAnswer: Optional[str] = None
+class CreateTrainingRequest(BaseModel):
+    serviceDeskId: str
+    requestTypeId: str
+    requestFieldValues: RequestFieldValuesModel
+    form: Optional[EvalForm] = None
+    raiseOnBehalfOf: Optional[str] = None
+    isAdfRequest: Optional[bool] = None
+    agreementVersion: Optional[str] = None
 
 
 class CreateEvalRequest(BaseModel):
@@ -119,7 +90,6 @@ class CreateEvalRequest(BaseModel):
     raiseOnBehalfOf: Optional[str] = None
     isAdfRequest: Optional[bool] = None
     agreementVersion: Optional[str] = None
-    intake: Optional[EvalIntake] = None
 
 
 class CreateGFEvalTicketRequest(BaseModel):
@@ -143,6 +113,12 @@ class EvalLicenseApprovedRequest(BaseModel):
     """Payload sent by JIRA Automation 'Send web request' action."""
     issue_key: str = Field(..., description="JIRA issue key, e.g. ATLPORTAL-12686")
     reporter_email: str = Field(..., description="Email address of the ticket reporter")
+
+
+class OnlineTrainingApprovedRequest(BaseModel):
+    """Payload sent by JIRA Automation when an Online Training Request is approved."""
+    issue_key: str = Field(..., description="JIRA issue key, e.g. UN-7006")
+    reporter_email: Optional[str] = Field(None, description="Email address of the ticket reporter")
 
 
 class SetArtifactoryPermissionsRequest(BaseModel):
@@ -205,6 +181,40 @@ class UpdateTicketLabelsRequest(BaseModel):
         return _normalize_and_validate_custom_labels(value)
 
     
+class ParticipantManagement(BaseModel):
+    add: Optional[List[str]] = None
+    remove: Optional[List[str]] = None
+
+
+class UpdateTicketRequest(BaseModel):
+    fields: Optional[Dict[str, Any]] = None
+    participants: Optional[ParticipantManagement] = None
+    watchers: Optional[ParticipantManagement] = None  
+
+
+class IssueTransitionRequest(BaseModel):
+    transition_id: str
+
+
+class CreateLinkedRequest(BaseModel):
+    projectId: str
+    issueTypeId: str
+    priorityId: Optional[str] = None
+    summary: str
+    description: str
+    occurredAt: Optional[str] = None
+    projectName: Optional[str] = None
+    projectKey: Optional[str] = None
+    productL1: Optional[str] = None
+    productL2: Optional[str] = None
+
+
+class LinkExistingIssuesRequest(BaseModel):
+    issueKeys: List[str]
+    linkType: Optional[str] = "Relates"
+    organization: Optional[str] = None
+
+
 class TicketSearchRequest(BaseModel):
     status: Optional[Union[str, List[str]]] = None
     priority: Optional[Union[str, List[str]]] = None

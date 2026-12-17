@@ -293,7 +293,6 @@ async def _prepare_comment_adf_for_jira(
     except ValueError as e:
         logger.warning(f"[adf_helper] [_prepare_comment_adf_for_jira] Validation failed: {str(e)}")
         raise HTTPException(status_code=400, detail=str(e))
-    logger.info(f"[adf_helper] [_prepare_comment_adf_for_jira] ADF comment after resolution and cleaning: {adf_body}")
     return adf_body
 
 def _adf_serialized_length(adf_body: dict) -> int:
@@ -674,6 +673,19 @@ async def _merge_existing_media_attrs(
 
     await walk(new_adf)
 
+def _validate_comment_file(filename: str, size_bytes: int = 0) -> None:
+    if os.path.splitext(filename)[1].lower() in BLOCKED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File '{filename}' is not allowed for security reasons.",
+        )
+    if size_bytes > MAX_COMMENT_FILE_SIZE_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File '{filename}' exceeds the 1 GB size limit and cannot be uploaded.",
+        )
+
+
 async def _spool_comment_upload_files(files: List[UploadFile]) -> tuple[List[dict], List[str]]:
     files_meta: List[dict] = []
     temp_paths: List[str] = []
@@ -686,11 +698,7 @@ async def _spool_comment_upload_files(files: List[UploadFile]) -> tuple[List[dic
         content_type = upload.content_type or "application/octet-stream"
         ext = os.path.splitext(original_name)[1]
 
-        if ext.lower() in BLOCKED_EXTENSIONS:
-            raise HTTPException(
-                status_code=400,
-                detail=f"File '{original_name}' is not allowed for security reasons.",
-            )
+        _validate_comment_file(original_name)
 
         tmp_fd, tmp_path = tempfile.mkstemp(suffix=ext)
         temp_paths.append(tmp_path)
@@ -703,11 +711,7 @@ async def _spool_comment_upload_files(files: List[UploadFile]) -> tuple[List[dic
                     if not chunk:
                         break
                     total_bytes += len(chunk)
-                    if total_bytes > MAX_COMMENT_FILE_SIZE_BYTES:
-                        raise HTTPException(
-                            status_code=413,
-                            detail=f"File '{original_name}' exceeds the 1 GB size limit and cannot be uploaded.",
-                        )
+                    _validate_comment_file(original_name, total_bytes)
                     tmp_file.write(chunk)
         except HTTPException:
             raise
@@ -728,12 +732,24 @@ async def _upload_comment_attachment_map(
     jira_client,
     ticket_key: str,
     files_meta: List[dict],
+    *,
+    retry_transient: bool = True,
+    log_prefix: Optional[str] = None,
 ) -> Dict[str, str]:
     attachment_map: Dict[str, str] = {}
     if not files_meta:
         return attachment_map
 
-    upload_res = await jira_client.upload_attachments_streamed(ticket_key, files_meta)
+    upload_kwargs = {}
+    if not retry_transient:
+        upload_kwargs["retry_transient"] = False
+    if log_prefix:
+        upload_kwargs["log_prefix"] = log_prefix
+    upload_res = await jira_client.upload_attachments_streamed(
+        ticket_key,
+        files_meta,
+        **upload_kwargs,
+    )
     if not upload_res.get("success"):
         raise HTTPException(
             status_code=upload_res.get("status_code", 500),
@@ -753,6 +769,15 @@ async def _upload_comment_attachment_map(
         if filename:
             attachment_map[filename] = uuid
             attachment_map[filename.lower()] = uuid
+        if log_prefix:
+            logger.info(
+                "%s Jira attachment mapped. ticket=%s filename=%s attachment_id=%s media_id=%s",
+                log_prefix,
+                ticket_key,
+                filename,
+                att_id,
+                uuid,
+            )
 
     return attachment_map
 
@@ -765,6 +790,7 @@ def _append_unreferenced_attachment_media_group(
     attachment_map: Dict[str, str],
     *,
     require_uuid: bool = True,
+    log_prefix: Optional[str] = None,
 ) -> dict:
     """
     Append standard (non-inline) file attachments to Jira's mediaGroup block.
@@ -805,7 +831,14 @@ def _append_unreferenced_attachment_media_group(
             "type": "mediaGroup",
             "content": media_nodes,
         })
-        logger.info(f"[adf_helper] [_append_unreferenced_attachment_media_group] Appended mediaGroup for standard attachments: {media_nodes}")
+        if log_prefix:
+            logger.info(
+                "%s ADF mediaGroup appended. media_count=%s",
+                log_prefix,
+                len(media_nodes),
+            )
+        else:
+            logger.info(f"[adf_helper] [_append_unreferenced_attachment_media_group] Appended mediaGroup for standard attachments: {media_nodes}")
 
     return adf_body
 
@@ -976,6 +1009,8 @@ async def _build_add_comment_adf(
     jira_client,
     attachment_map: Dict[str, str],
     this_comment_attachment_map: Dict[str, str],
+    inline_image_attachments: Optional[Dict[str, str]] = None,
+    log_prefix: Optional[str] = None,
     user_name: str,
     user_email: Optional[str],
     ticket_key: str,
@@ -983,8 +1018,31 @@ async def _build_add_comment_adf(
     """Parse/prepare ADF for a new comment, append unreferenced files, prepend author header."""
     adf_body, is_adf = _parse_comment_to_adf_with_meta(comment or "", has_file_uploads=has_file_uploads)
 
-    logger.info(f"[adf_helper] [_build_add_comment_adf][{ticket_key}] attachmentMap: {attachment_map}")
-    logger.info(f"[adf_helper] [_build_add_comment_adf][{ticket_key}] ADF comment before resolution: {adf_body}")
+    for filename, media_id in (inline_image_attachments or {}).items():
+        if not media_id:
+            continue
+        adf_body.setdefault("content", []).append({
+            "type": "mediaSingle",
+            "attrs": {"layout": "center"},
+            "content": [{
+                "type": "media",
+                "attrs": {
+                    "id": media_id,
+                    "type": "file",
+                    "collection": "",
+                    "alt": filename,
+                },
+            }],
+        })
+
+    if log_prefix:
+        logger.info(
+            "%s ADF preparation started. ticket=%s attachment_count=%s inline_image_count=%s",
+            log_prefix,
+            ticket_key,
+            len(this_comment_attachment_map),
+            len(inline_image_attachments or {}),
+        )
 
     if is_adf or attachment_map:
         adf_body = await _prepare_comment_adf_for_jira(adf_body, jira_client, attachment_map)
@@ -1002,6 +1060,7 @@ async def _build_add_comment_adf(
         adf_body,
         this_comment_attachment_map,
         require_uuid=False,
+        log_prefix=log_prefix,
     )
 
     author_paragraph = build_starling_comment_author_paragraph(user_name, user_email)

@@ -10,9 +10,9 @@ const mockedFetchDetail = fetchProductOrSiteDetail as jest.MockedFunction<typeof
 const mockedGetPackageCount = getPackageCount as jest.MockedFunction<typeof getPackageCount>;
 
 function createWrapper(queryClient = new QueryClient()) {
-  return ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  );
+  return function QueryClientWrapper({ children }: { children: React.ReactNode }) {
+    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  };
 }
 
 describe("useProgressiveProductDetail", () => {
@@ -71,6 +71,36 @@ describe("useProgressiveProductDetail", () => {
     expect(result.current.data?.id).toBe("cached-prod");
     expect(result.current.isLoading).toBe(false);
     expect(mockedFetchDetail).not.toHaveBeenCalled();
+  });
+
+  it("does not mark a previous site's data as current while the next site loads", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["productOrSite", "SITE-1", "SITE-1"], {
+      name: "Site 1", productId: "SITE-1", components: [{ componentName: "A", folders: [] }],
+    });
+    let reportProgress: NonNullable<Parameters<typeof fetchProductOrSiteDetail>[2]> | undefined;
+    mockedFetchDetail.mockImplementation((_targetId, _siteId, onProgress) => {
+      reportProgress = onProgress;
+      return new Promise(() => {});
+    });
+
+    const { result, rerender } = renderHook(
+      ({ site }) => useProgressiveProductDetail(site, site),
+      { initialProps: { site: "SITE-1" }, wrapper: createWrapper(queryClient) },
+    );
+    expect(result.current.isCurrentTarget).toBe(true);
+
+    rerender({ site: "SITE-2" });
+    expect(result.current.isCurrentTarget).toBe(false);
+
+    act(() => {
+      reportProgress?.(
+        { name: "Site 2", productId: "SITE-2", components: [] },
+        { page: 1, isDone: true },
+      );
+    });
+    expect(result.current.isCurrentTarget).toBe(true);
+    expect(result.current.data?.productId).toBe("SITE-2");
   });
 
   it("handles progressive streaming callbacks and final resolved detail without siteId", async () => {

@@ -35,6 +35,16 @@ class IpNamesSnapshot:
     def get_by_id(self, ip_id: str) -> Optional[IpNameRecord]:
         return self.by_id.get(normalize_ip_id(ip_id or ""))
 
+    def find_by_display_name(self, display_name: str) -> list[IpNameRecord]:
+        """Case-insensitive display name lookup; returns every match, ordered by ipId."""
+        wanted = (display_name or "").strip().lower()
+        if not wanted:
+            return []
+        return sorted(
+            (r for r in self.by_id.values() if r.display_name.lower() == wanted),
+            key=lambda r: r.ip_id,
+        )
+
     def all_ids(self) -> FrozenSet[str]:
         return frozenset(self.by_id)
 

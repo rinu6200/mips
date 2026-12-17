@@ -16,6 +16,7 @@ import json
 from typing import Any, Dict, Optional
 from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from starlette.concurrency import run_in_threadpool
 from utils.session import decode_session_token, validate_user_session
 from utils.security import get_client_ip
 from utils.logger import logger
@@ -138,6 +139,7 @@ async def list_impersonation_audit(
     cae_email: Optional[str] = Query(None, description="Filter by CAE/Admin email"),
     customer_email: Optional[str] = Query(None, description="Filter by impersonated customer email"),
     partial_match: bool = Query(False, description="Match email substrings, case-insensitively"),
+    sessions_only: bool = Query(False, description="Page newest sessions with complete summaries, not individual events"),
     session_id: Optional[str] = Query(None, description="Fetch the full timeline of a specific session"),
     event_type: Optional[str] = Query(None, description="Filter by event type (SESSION_START, PAGE_VIEW, WRITE_BLOCKED, ...)"),
     from_date: Optional[str] = Query(None, description="ISO 8601 start date (inclusive)"),
@@ -184,7 +186,9 @@ async def list_impersonation_audit(
                 if session_cae and session_cae != (_session.get("mail") or "").lower():
                     raise HTTPException(status_code=403, detail="Access denied: You can only view your own impersonation sessions")
         else:
-            items, last_key = service.list_sessions(
+            list_records = service.list_session_summaries if sessions_only else service.list_sessions
+            items, last_key = await run_in_threadpool(
+                list_records,
                 cae_email=effective_cae_email if not (is_super_admin and partial_match) else None,
                 customer_email=customer_email if not partial_match else None,
                 cae_email_search=cae_email if is_super_admin and partial_match else None,

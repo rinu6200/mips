@@ -28,7 +28,7 @@ from features.jira.helpers.helper import (
     _is_jira_comment_author,
     _resolve_account_info,
 )
-from services.activity_logger import ActivityLogger
+from services.activity_logger import ActivityLogger, log_comment_activity
 from utils.jira_client import (
     extract_description_text,
     fetch_mention_user_ids,
@@ -273,7 +273,6 @@ async def add_ticket_comment(
         session_data = get_user_session_data(user_session, authorization)
         if not session_data:
             raise HTTPException(status_code=401, detail="Invalid or expired session")
-        displayName = session_data.get("displayName")
         user_email = session_data.get("email")
 
         if not is_jira_enabled():
@@ -356,24 +355,16 @@ async def add_ticket_comment(
             user_email=user_email,
         )
 
-        plain_comment = extract_description_text(adf_body)
-        activity_summary = (
-            f"{plain_comment} with file {activity_file_name}" if activity_file_name else plain_comment
-        )
         mention_user_ids = fetch_mention_user_ids(comment)
 
-        await activity_logger.log(
+        await log_comment_activity(
+            activity_logger,
             ticket_id=ticket_key,
             session_data=session_data,
-            action="COMMENT_TICKET",
-            metadata=[{
-                "field": "comment",
-                "from": displayName,
-                "comment": adf_body,
-                "public": public,
-                "summary": activity_summary,
-                "mentions": mention_user_ids,
-            }],
+            adf_body=adf_body,
+            public=public,
+            mentions=mention_user_ids,
+            filenames=activity_file_name,
         )
         return {
             "success": True,

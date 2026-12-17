@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import uuid
 from typing import List
 from services.ses_service import send_email_async
 from services.email_template_service import load_template, render_template
@@ -12,6 +13,23 @@ from services.email_thread_service import EmailThreadService
 thread_service = EmailThreadService()
 email_logs_repo = EmailLogsRepo()
 aws_region = os.getenv("AWS_REGION")
+
+
+def _generate_thread_headers(ticket_key: str):
+    """
+    Generate message ID and topic headers for email conversation grouping.
+    
+    Returns:
+        tuple: (message_id, thread_topic)
+    """
+    # Message-ID: unique identifier for this email
+    message_id = f"<{ticket_key}-{uuid.uuid4()}@{aws_region}.amazonses.com>"
+    
+    # Thread-Topic: groups all emails about the same ticket in Outlook
+    thread_topic = ticket_key
+    
+    logger.debug(f"[THREAD_HEADERS] Generated for ticket={ticket_key} msg_id={message_id} thread_topic={thread_topic}")
+    return message_id, thread_topic
 
 async def notify_activity_change_async(
     recipients: List[str],
@@ -78,6 +96,9 @@ async def notify_activity_change_async(
     logger.info(f"*******************************************************************************************************")
     logger.info(f"SES_SEND_ACTIVITY_EMAIL {ses_send_activity_email} ")
 
+    # Generate threading headers once for all recipients (same ticket)
+    message_id, thread_topic = _generate_thread_headers(ticket_key)
+
     # Dispatch only if enabled in configuration
     if ses_send_activity_email in ("1", "true", "True"):
         logger.info(f"[EMAIL] Ticket={ticket_key} | TO={recipients} | CC={cc_recipients} | BCC={bcc_recipients}")
@@ -86,6 +107,10 @@ async def notify_activity_change_async(
                      ticket_key,
                      email,
             )
+            # Format with angle brackets ONLY for SES sending (RFC 2822 format)
+            # but log the raw version for debugging
+            previous_message_id_for_ses = f"<{previous_message_id}>" if previous_message_id else None
+            logger.info(f"[THREADING] Ticket={ticket_key} | Recipient={email} | PreviousMessageId={previous_message_id} | NewMessageId={message_id}")
             tasks.append(
                send_email_async(
                      [email],
@@ -94,8 +119,10 @@ async def notify_activity_change_async(
                      cc_recipients,
                      bcc_recipients,
                      inline_images=inline_images,
-                     references=previous_message_id,
-                     in_reply_to=previous_message_id,
+                     references=previous_message_id_for_ses,
+                     in_reply_to=previous_message_id_for_ses,
+                     thread_topic=thread_topic,
+                     message_id=message_id,
                 )
             )
             
@@ -131,11 +158,14 @@ async def notify_activity_change_async(
                     if isinstance(r, dict) and r.get("MessageId")
                 ]
                 if message_ids:
+                    formatted_msg_id = f"<{message_ids[-1]}@{aws_region}.amazonses.com>"
+                    logger.debug(f"[THREAD_SAVE] Saving thread record (list case). ticket={ticket_key} email={email} msg_id={formatted_msg_id}")
                     thread_service.save_last_message_id(
-                    ticket_key,
-                    email,
-                    f"<{message_ids[-1]}@{aws_region}.amazonses.com>"
-                )
+                        ticket_key,
+                        email,
+                        formatted_msg_id
+                    )
+                    logger.debug(f"[THREAD_SAVE] Thread record saved successfully. ticket={ticket_key} email={email}")
                 all_message_ids.extend(message_ids)
                 logger.info(f"[EMAIL] SENT to {email} | MessageIds={message_ids}")
                 recipient_delivery_details[email] = {
@@ -151,11 +181,14 @@ async def notify_activity_change_async(
             else:
                 message_id = result.get("MessageId")
                 if message_id:
+                    formatted_msg_id = f"<{message_id}@{aws_region}.amazonses.com>"
+                    logger.debug(f"[THREAD_SAVE] Saving thread record (single case). ticket={ticket_key} email={email} msg_id={formatted_msg_id}")
                     thread_service.save_last_message_id(
-                    ticket_key,
-                    email,
-                    f"<{message_id}@{aws_region}.amazonses.com>",
-                )
+                        ticket_key,
+                        email,
+                        formatted_msg_id,
+                    )
+                    logger.debug(f"[THREAD_SAVE] Thread record saved successfully. ticket={ticket_key} email={email}")
                     
                 msg_id = result.get("MessageId") if isinstance(result, dict) else None
                 if msg_id:
@@ -254,6 +287,9 @@ async def notify_comment_mention_async(
     logger.info(f"*******************************************************************************************************")
     logger.info(f"SES_SEND_ACTIVITY_EMAIL {ses_send_activity_email} ")
     
+    # Generate threading headers once for all recipients (same issue)
+    message_id, thread_topic = _generate_thread_headers(issue_key)
+    
     final_result = []
     if ses_send_activity_email in ("1", "true", "True"):
         for email in recipients:
@@ -261,13 +297,19 @@ async def notify_comment_mention_async(
               issue_key,
               email,
             )
+            # Format with angle brackets ONLY for SES sending (RFC 2822 format)
+            # but log the raw version for debugging
+            previous_message_id_for_ses = f"<{previous_message_id}>" if previous_message_id else None
+            logger.info(f"[THREADING] Issue={issue_key} | Recipient={email} | PreviousMessageId={previous_message_id} | NewMessageId={message_id}")
             tasks.append(send_email_async(
                   [email],
                   subject,
                   html_body,
                   inline_images=inline_images,
-                  references=previous_message_id,
-                  in_reply_to=previous_message_id,
+                  references=previous_message_id_for_ses,
+                  in_reply_to=previous_message_id_for_ses,
+                  thread_topic=thread_topic,
+                  message_id=message_id,
             )
            )
 
@@ -291,21 +333,24 @@ async def notify_comment_mention_async(
                     "error": err_str
                 })
             else:
-                 message_id = result.get("MessageId")
-                 if message_id:
+                message_id = result.get("MessageId")
+                if message_id:
+                    formatted_msg_id = f"<{message_id}@{aws_region}.amazonses.com>"
+                    logger.debug(f"[THREAD_SAVE] Saving thread record (issue case). issue={issue_key} email={email} msg_id={formatted_msg_id}")
                     thread_service.save_last_message_id(
-                       issue_key,
-                       email,
-                       f"<{message_id}@{aws_region}.amazonses.com>",
+                        issue_key,
+                        email,
+                        formatted_msg_id,
                     )
-                 msg_id = result.get("MessageId") if isinstance(result, dict) else None
-                 if msg_id:
+                    logger.debug(f"[THREAD_SAVE] Thread record saved successfully. issue={issue_key} email={email}")
+                msg_id = result.get("MessageId") if isinstance(result, dict) else None
+                if msg_id:
                     all_message_ids.append(msg_id)
-                 recipient_delivery_details[email] = {
+                recipient_delivery_details[email] = {
                     "status": "sent",
                     "message_id": msg_id
                 }
-                 final_result.append({
+                final_result.append({
                     "email": email,
                     "status": "sent",
                     "message_id": msg_id

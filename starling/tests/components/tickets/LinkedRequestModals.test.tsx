@@ -31,6 +31,7 @@ describe("Linked Request Modals", () => {
   const mockFetchIssueTypes = jest.fn();
   const mockFetchPriorities = jest.fn();
   const mockFetchOccurredAtOptions = jest.fn();
+  const mockFetchProjectProductHierarchy = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -44,9 +45,11 @@ describe("Linked Request Modals", () => {
       fetchIssueTypes: mockFetchIssueTypes,
       fetchPriorities: mockFetchPriorities,
       fetchOccurredAtOptions: mockFetchOccurredAtOptions,
+      fetchProjectProductHierarchy: mockFetchProjectProductHierarchy,
     });
 
     mockFetchProjects.mockResolvedValue([{ value: "PROJ-1", label: "Project Alpha" }]);
+    mockFetchProjectProductHierarchy.mockResolvedValue({ hasProductHierarchy: false, l2Options: [] });
     mockFetchIssueTypes.mockResolvedValue([
       { value: "issue-1", label: "Bug" },
       { value: "subtask-1", label: "Subtask" },
@@ -56,6 +59,10 @@ describe("Linked Request Modals", () => {
       { value: "Regression Testing", label: "Regression Testing" },
       { value: "Release", label: "Release" },
     ]);
+    mockFetchProjectProductHierarchy.mockResolvedValue({
+      hasProductHierarchy: false,
+      l2Options: [],
+    });
   });
 
   describe("CreateLinkedRequestModal", () => {
@@ -114,7 +121,7 @@ describe("Linked Request Modals", () => {
       // 1. Network error (catch block lines 141-142)
       (http.post as jest.Mock).mockRejectedValueOnce(new Error("Network disconnect"));
 
-      const { rerender } = render(
+      render(
         <CreateLinkedRequestModal
           isOpen={true}
           onClose={jest.fn()}
@@ -123,7 +130,14 @@ describe("Linked Request Modals", () => {
       );
 
       await waitFor(() => {
-        expect(mockFetchProjects).toHaveBeenCalled();
+        expect(screen.getByDisplayValue("Bug")).toHaveValue("issue-1");
+        expect(screen.getByDisplayValue("High")).toHaveValue("prio-1");
+        expect(screen.getByDisplayValue("Regression Testing")).toHaveValue("Regression Testing");
+        expect(screen.getByRole("button", { name: "Create" })).toBeEnabled();
+      });
+
+      fireEvent.change(screen.getByPlaceholderText("Brief summary of the request"), {
+        target: { value: "Linked request error handling" },
       });
 
       const submitBtn = screen.getByRole("button", { name: "Create" });

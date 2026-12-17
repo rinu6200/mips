@@ -31,6 +31,23 @@ STAGE_GROUP_ENV_VARS: Dict[str, str] = {
     "C": "ACCESS_APPROVER_JSM_AGENT_GROUP_ID",
 }
 
+# Fixed (not looked up from Entra) point-of-contact(s) per approver stage, shown to
+# requesters and to Access Approvals viewers so they know exactly who a pending
+# request is waiting on, without a live group-membership lookup.
+STAGE_APPROVER_CONTACTS: Dict[str, List[Dict[str, str]]] = {
+    "A": [{"displayName": "Raza Malik", "email": "raza.malik@globalfoundries.com"}],
+    "B": [{"displayName": "Drew Barbier", "email": "drew.barbier@globalfoundries.com"}],
+    "C": [
+        {"displayName": "Vivek Singh", "email": "vivek.singh@globalfoundries.com"},
+        {"displayName": "Sidharrth Gandhi", "email": "sidharrth.gandhi@globalfoundries.com"},
+    ],
+}
+
+# Entra group(s) (comma-separated) whose members can VIEW the Access Approvals page
+# (pending requests, who they're pending on, and approval history) without being able
+# to approve/decline/retry anything. Read on each call, same as the approver groups.
+VIEWER_GROUP_ENV_VAR = "ACCESS_APPROVALS_VIEWER_GROUP_IDS"
+
 REQUESTER_EMAIL_DOMAINS = ("@mips.com", "@globalfoundries.com")
 
 # Permission statuses
@@ -173,8 +190,18 @@ def configured_approver_group_ids() -> List[str]:
     return list(stage_groups().values())
 
 
+def configured_viewer_group_ids() -> List[str]:
+    raw = os.environ.get(VIEWER_GROUP_ENV_VAR, "")
+    return [group_id.strip() for group_id in raw.split(",") if group_id.strip()]
+
+
 def stage_label(stage: Optional[str]) -> Optional[str]:
     return STAGE_LABELS.get(stage or "", stage)
+
+
+def approvers_for_stage(stage: Optional[str]) -> List[Dict[str, str]]:
+    """Fixed point-of-contact(s) for a stage, or [] if there's none pending (stage is None)."""
+    return STAGE_APPROVER_CONTACTS.get(stage or "", [])
 
 
 def stage_label_for_group(group_id: Optional[str]) -> Optional[str]:

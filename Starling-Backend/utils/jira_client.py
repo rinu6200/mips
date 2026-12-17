@@ -12,6 +12,7 @@ from config.constants import (
     ORGANIZATIONS_CUSTOM_FIELD,
     SUPPORT_REQUEST_TYPE_CUSTOM_FIELD,
     EVAL_PRODUCT_CUSTOM_FIELD,
+    TRAINING_REQUEST_PRODUCT_CUSTOM_FIELD,
     EVAL_DURATION_CUSTOM_FIELD,
     REQUEST_PARTICIPANTS_CUSTOM_FIELD,
     REQUEST_TYPE_CUSTOM_FIELD,
@@ -287,10 +288,22 @@ def is_portal_or_un_ticket(key: Optional[str]) -> bool:
     return prefix in (primary_project, "UN", "ATLPORTAL")
 
 
+def _extract_training_product(fields: Optional[Dict[str, Any]]) -> str:
+    """Extract Training Request Product from a Jira fields dict (handles dict or plain str)."""
+    if not TRAINING_REQUEST_PRODUCT_CUSTOM_FIELD or not isinstance(fields, dict):
+        return ""
+    raw = fields.get(TRAINING_REQUEST_PRODUCT_CUSTOM_FIELD)
+    if isinstance(raw, dict):
+        return str(raw.get("value") or raw.get("name") or "")
+    if isinstance(raw, str):
+        return raw.strip()
+    return ""
+
+
 def is_portal_support_request(fields: Optional[Dict[str, Any]]) -> bool:
     """
     Check if a portal ticket's request type is a Support Request.
-    Rejects Eval, Access, GF Eval, License, and any other non-support request types.
+    Rejects Eval, Access, GF Eval, Training, License, and any other non-support request types.
     """
     if not isinstance(fields, dict) or not fields:
         return False
@@ -329,6 +342,7 @@ def is_portal_support_request(fields: Optional[Dict[str, Any]]) -> bool:
     eval_id = str(getattr(settings, "JIRA_EVAL_REQUEST_TYPE_ID", None) or "")
     gf_eval_id = str(getattr(settings, "JIRA_GF_EVAL_REQUEST_TYPE_ID", None) or "")
     access_id = str(getattr(settings, "JIRA_ACCESS_REQUEST_TYPE_ID", None) or "")
+    training_id = str(getattr(settings, "JIRA_TRAINING_REQUEST_TYPE_ID", None) or "")
     support_id = str(getattr(settings, "JIRA_SUPPORT_REQUEST_TYPE_ID", None) or "")
 
     if rt_id:
@@ -338,15 +352,19 @@ def is_portal_support_request(fields: Optional[Dict[str, Any]]) -> bool:
             return False
         if access_id and rt_id == access_id:
             return False
+        if training_id and rt_id == training_id:
+            return False
         if support_id and rt_id == support_id:
             return True
 
-    # Check for presence of eval/gf-eval product fields if type name was ambiguous
+    # Check for presence of eval/gf-eval/training product fields if type name was ambiguous
     if EVAL_PRODUCT_CUSTOM_FIELD and fields.get(EVAL_PRODUCT_CUSTOM_FIELD):
         return False
     if GF_EVAL_PRODUCT_CUSTOM_FIELD and fields.get(GF_EVAL_PRODUCT_CUSTOM_FIELD):
         return False
-    if fields.get("evalProduct") or fields.get("evalLicenseProduct") or fields.get("gfEvalProduct"):
+    if TRAINING_REQUEST_PRODUCT_CUSTOM_FIELD and fields.get(TRAINING_REQUEST_PRODUCT_CUSTOM_FIELD):
+        return False
+    if fields.get("evalProduct") or fields.get("evalLicenseProduct") or fields.get("gfEvalProduct") or fields.get("trainingProduct"):
         return False
 
     # 4. Explicit Support Request recognition (never block authentic support requests)
@@ -355,9 +373,9 @@ def is_portal_support_request(fields: Optional[Dict[str, Any]]) -> bool:
     if rt_lower in ("support request", "submit a request or incident") or itype_lower in ("support request", "submit a request or incident"):
         return True
 
-    # 5. Check names against forbidden types: Eval, Access, GF Eval, License
+    # 5. Check names against forbidden types: Eval, Access, GF Eval, Training, License
     combined = f"{rt_name} {itype_name}".lower().strip()
-    forbidden_keywords = ["eval", "access", "license"]
+    forbidden_keywords = ["eval", "access", "license", "training"]
     if any(kw in combined for kw in forbidden_keywords):
         return False
 
@@ -520,7 +538,8 @@ class JiraClient:
                     is_expected_404 = (response.status_code == 404 and "/properties/" in url)
                     if not is_expected_404:
                         logger.error(f" API error: {response.status_code}")
-                        logger.error(f"Raw response body: {error_text}")
+                        if "/comment" not in endpoint:
+                            logger.error(f"Raw response body: {error_text}")
                     
                     # Log authentication-related response headers
                     if "WWW-Authenticate" in response.headers:
@@ -643,20 +662,92 @@ class JiraClient:
             logger.error(f"Error fetching issue types for project {project_id}: {str(e)}")
             return {"success": False, "error": str(e)}
 
-    async def get_priorities(self, project_id: str) -> Dict[str, Any]:
+    async def _fetch_issue_type_createmeta_fields(
+        self,
+        project_id: str,
+        issue_type_id: str,
+        max_results: int = 200,
+    ) -> Optional[List[Dict[str, Any]]]:
         """
-        Get all priorities for a specific project based on createmeta.
-        Uses: /rest/api/3/issue/createmeta?projectIds={project_id}&expand=projects.issuetypes.fields
+        Fetch all create-screen fields for a (project_id, issue_type_id) via Jira v3
+        createmeta endpoint with URL-encoded path segments and full pagination.
+        Returns None if the endpoint returns an error or non-dict response.
+        """
+        encoded_project = url_quote(str(project_id), safe="")
+        encoded_issue_type = url_quote(str(issue_type_id), safe="")
+        endpoint = f"/rest/api/3/issue/createmeta/{encoded_project}/issuetypes/{encoded_issue_type}"
+
+        all_fields: List[Dict[str, Any]] = []
+        start_at = 0
+
+        while True:
+            meta_resp = await self._make_request(
+                "GET",
+                endpoint,
+                params={"startAt": start_at, "maxResults": max_results},
+            )
+            if not isinstance(meta_resp, dict) or "error" in meta_resp:
+                return None
+
+            page_fields = meta_resp.get("fields")
+            if page_fields is None:
+                page_fields = meta_resp.get("values", [])
+
+            if not isinstance(page_fields, list):
+                return None
+
+            all_fields.extend(page_fields)
+
+            if meta_resp.get("isLast") is True or not page_fields:
+                break
+
+            total = meta_resp.get("total")
+            if isinstance(total, int):
+                if start_at + len(page_fields) >= total:
+                    break
+                start_at += len(page_fields)
+            else:
+                break
+
+        return all_fields
+
+    async def get_priorities(self, project_id: str, issue_type_id: Optional[str] = None) -> Dict[str, Any]:
+        """
+        Get allowed priorities for a specific project (and optionally a specific issue type) based on createmeta.
         """
         try:
-            logger.info(f"Fetching priorities for project {project_id} via createmeta")
+            if issue_type_id:
+                logger.info(
+                    f"Fetching priorities for project {project_id}, issue_type {issue_type_id} via issue-type createmeta"
+                )
+                fields = await self._fetch_issue_type_createmeta_fields(project_id, issue_type_id)
+                if fields is not None:
+                    unique_priorities = {}
+                    for f in fields:
+                        f_id = str(f.get("fieldId", "")).lower()
+                        f_key = str(f.get("key", "")).lower()
+                        if f_id == "priority" or f_key == "priority":
+                            for p in f.get("allowedValues", []):
+                                p_id = str(p.get("id"))
+                                if p_id not in unique_priorities:
+                                    unique_priorities[p_id] = p
+                    return {
+                        "success": True,
+                        "data": list(unique_priorities.values())
+                    }
+
+            logger.info(f"Fetching priorities for project {project_id} (issue_type={issue_type_id}) via createmeta")
+            params = {
+                "projectIds": project_id,
+                "expand": "projects.issuetypes.fields"
+            }
+            if issue_type_id:
+                params["issuetypeIds"] = issue_type_id
+
             response = await self._make_request(
                 "GET",
                 "/rest/api/3/issue/createmeta",
-                params={
-                    "projectIds": project_id,
-                    "expand": "projects.issuetypes.fields"
-                }
+                params=params
             )
 
             if isinstance(response, dict) and "error" in response:
@@ -668,15 +759,17 @@ class JiraClient:
 
             project = projects[0]
             issue_types = project.get("issuetypes", [])
-            
+
             # Use a dict to keep unique priorities by ID
             unique_priorities = {}
-            
+
             for it in issue_types:
+                if issue_type_id and str(it.get("id", "")) != str(issue_type_id):
+                    continue
                 fields = it.get("fields", {})
                 priority_field = fields.get("priority", {})
                 allowed_values = priority_field.get("allowedValues", [])
-                
+
                 for p in allowed_values:
                     p_id = str(p.get("id"))
                     if p_id not in unique_priorities:
@@ -735,37 +828,48 @@ class JiraClient:
         try:
             logger.info(f"Fetching options for custom field: {field_id} (project={project_id}, issue_type={issue_type_id})")
 
-            # 1. Try createmeta if project is provided (works with standard read:jira-work scope)
+            # 1. When project_id is provided, issue-type createmeta is authoritative;
+            # never fall back to unscoped global field/context endpoints.
             if project_id:
                 try:
                     target_issue_type = issue_type_id
                     if not target_issue_type:
-                        proj_info = await self._make_request("GET", f"/rest/api/3/project/{project_id}")
+                        encoded_project = url_quote(str(project_id), safe="")
+                        proj_info = await self._make_request("GET", f"/rest/api/3/project/{encoded_project}")
                         if isinstance(proj_info, dict) and proj_info.get("issueTypes"):
                             target_issue_type = proj_info["issueTypes"][0].get("id")
 
-                    if target_issue_type:
-                        meta_resp = await self._make_request(
-                            "GET",
-                            f"/rest/api/3/issue/createmeta/{project_id}/issuetypes/{target_issue_type}"
+                    if not target_issue_type:
+                        logger.warning(f"Could not resolve issue type for project={project_id}")
+                        return {"success": False, "error": f"Could not resolve issue type for project {project_id}"}
+
+                    fields = await self._fetch_issue_type_createmeta_fields(project_id, target_issue_type)
+                    if fields is None:
+                        logger.warning(
+                            f"Failed to fetch createmeta for project={project_id}, issue_type={target_issue_type}"
                         )
-                        if isinstance(meta_resp, dict) and "error" not in meta_resp:
-                            fields = meta_resp.get("fields", [])
-                            clean_target = field_id.lower().replace("customfield_", "")
-                            for f in fields:
-                                f_id = str(f.get("fieldId", "")).lower()
-                                f_key = str(f.get("key", "")).lower()
-                                if field_id.lower() in [f_id, f_key] or clean_target in f_id:
-                                    opts = [
-                                        {"value": opt.get("value"), "label": opt.get("value")}
-                                        for opt in f.get("allowedValues", [])
-                                        if opt.get("value")
-                                    ]
-                                    if opts:
-                                        logger.info(f"Fetched {len(opts)} options for {field_id} via createmeta")
-                                        return {"success": True, "options": opts}
+                        return {"success": False, "error": "Failed to fetch createmeta for project and issue type"}
+
+                    clean_target = field_id.lower().replace("customfield_", "")
+                    for f in fields:
+                        f_id = str(f.get("fieldId", "")).lower()
+                        f_key = str(f.get("key", "")).lower()
+                        if field_id.lower() in [f_id, f_key] or clean_target in f_id:
+                            opts = [
+                                {"value": opt.get("value"), "label": opt.get("value")}
+                                for opt in f.get("allowedValues", [])
+                                if opt.get("value")
+                            ]
+                            logger.info(f"Fetched {len(opts)} options for {field_id} via createmeta")
+                            return {"success": True, "options": opts}
+
+                    logger.info(
+                        f"Field {field_id} not present in createmeta for project={project_id}, issue_type={target_issue_type}"
+                    )
+                    return {"success": True, "options": []}
                 except Exception as meta_ex:
                     logger.warning(f"Failed to fetch createmeta for {project_id}: {meta_ex}")
+                    return {"success": False, "error": str(meta_ex)}
 
             # 2. Try the field option endpoint (Jira REST API v3)
             response = await self._make_request(
@@ -1007,6 +1111,8 @@ class JiraClient:
                 EVAL_PRODUCT_CUSTOM_FIELD,
                 CASE_NUMBER_CUSTOM_FIELD,
             ]
+            if TRAINING_REQUEST_PRODUCT_CUSTOM_FIELD:
+                FIELDS.append(TRAINING_REQUEST_PRODUCT_CUSTOM_FIELD)
             if SITEID_CUSTOM_FIELD:
                 FIELDS.append(SITEID_CUSTOM_FIELD)
             if CUSTOM_LABELS_CUSTOM_FIELD:
@@ -1324,6 +1430,7 @@ class JiraClient:
                     "productL1": (fields.get(PRODUCT_L1_CUSTOM_FIELD) or {}).get("value", "") if isinstance(fields.get(PRODUCT_L1_CUSTOM_FIELD), dict) else "",
                     "productL2": (fields.get(PRODUCT_L1_CUSTOM_FIELD) or {}).get("child", {}).get("value", "") if isinstance(fields.get(PRODUCT_L1_CUSTOM_FIELD), dict) else "",
                     "evalLicenseProduct": (fields.get(EVAL_PRODUCT_CUSTOM_FIELD) or {}).get("value", "") if isinstance(fields.get(EVAL_PRODUCT_CUSTOM_FIELD), dict) else "",
+                    "trainingProduct": _extract_training_product(fields),
                     "internalPriority": (
                         fields.get(INTERNAL_PRIORITY_CUSTOM_FIELD, {}).get("value", "")
                         if isinstance(fields.get(INTERNAL_PRIORITY_CUSTOM_FIELD), dict)
@@ -1449,6 +1556,8 @@ class JiraClient:
             ]
             if SITEID_CUSTOM_FIELD:
                 fields_list.append(SITEID_CUSTOM_FIELD)
+            if TRAINING_REQUEST_PRODUCT_CUSTOM_FIELD:
+                fields_list.append(TRAINING_REQUEST_PRODUCT_CUSTOM_FIELD)
 
             response = await self._make_request(
                 "GET",
@@ -1513,6 +1622,7 @@ class JiraClient:
                 "productL2": (fields.get(PRODUCT_L1_CUSTOM_FIELD) or {}).get("child", {}).get("value", "") if isinstance(fields.get(PRODUCT_L1_CUSTOM_FIELD), dict) else "",
                 "internalPriority": (fields.get(INTERNAL_PRIORITY_CUSTOM_FIELD).get("value", "") if isinstance(fields.get(INTERNAL_PRIORITY_CUSTOM_FIELD), dict) else str(fields.get(INTERNAL_PRIORITY_CUSTOM_FIELD) or "")),
                 "evalLicenseProduct": (fields.get(EVAL_PRODUCT_CUSTOM_FIELD) or {}).get("value", "") if isinstance(fields.get(EVAL_PRODUCT_CUSTOM_FIELD), dict) else "",
+                "trainingProduct": _extract_training_product(fields),
                 "supportRequestType": (fields.get(SUPPORT_REQUEST_TYPE_CUSTOM_FIELD) or {}).get("value", "") if isinstance(fields.get(SUPPORT_REQUEST_TYPE_CUSTOM_FIELD), dict) else "",
                 "requestType": (fields.get(REQUEST_TYPE_CUSTOM_FIELD) or {}).get("requestType", {}).get("name", "") if isinstance(fields.get(REQUEST_TYPE_CUSTOM_FIELD), dict) else "",
                 "requestTypeId": (fields.get(REQUEST_TYPE_CUSTOM_FIELD) or {}).get("requestType", {}).get("id", "") if isinstance(fields.get(REQUEST_TYPE_CUSTOM_FIELD), dict) else "",
@@ -1625,6 +1735,8 @@ class JiraClient:
             ]
             if SITEID_CUSTOM_FIELD:
                 fields_list.append(SITEID_CUSTOM_FIELD)
+            if TRAINING_REQUEST_PRODUCT_CUSTOM_FIELD:
+                fields_list.append(TRAINING_REQUEST_PRODUCT_CUSTOM_FIELD)
             if CUSTOM_LABELS_CUSTOM_FIELD:
                 fields_list.append(CUSTOM_LABELS_CUSTOM_FIELD)
             if CASE_CLOSED_DATE_CUSTOM_FIELD:
@@ -1692,9 +1804,11 @@ class JiraClient:
             request_type_id = str((fields.get(REQUEST_TYPE_CUSTOM_FIELD) or {}).get("requestType", {}).get("id", ""))
             is_eval = request_type_id == str(settings.JIRA_EVAL_REQUEST_TYPE_ID)
             is_gf_eval = request_type_id == str(settings.JIRA_GF_EVAL_REQUEST_TYPE_ID)
+            training_req_id = getattr(settings, "JIRA_TRAINING_REQUEST_TYPE_ID", None)
+            is_training = bool(training_req_id and request_type_id == str(training_req_id))
 
             forms_data = None
-            if is_eval or is_gf_eval:
+            if is_eval or is_gf_eval or is_training:
                 forms_data = await self.get_jsm_forms_data(issue_key)
 
             # Log properties for debugging
@@ -1914,6 +2028,7 @@ class JiraClient:
                 "productL1Id": product_l1_id,
                 "productL2Id": product_l2_id,
                 "evalLicenseProduct": eval_license_product,
+                "trainingProduct": _extract_training_product(fields),
                 "internalPriority": internal_priority,
                 "internalPriorityId": internal_priority_id,
                 "timeToFirstResponse": (
@@ -2978,7 +3093,9 @@ class JiraClient:
         self,
         issue_key: str,
         files: List[Dict[str, Any]],
-        force_basic: bool = True
+        force_basic: bool = True,
+        retry_transient: bool = True,
+        log_prefix: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Stream one or more files to Jira without loading them into memory.
@@ -3031,7 +3148,7 @@ class JiraClient:
                     logger.info(f"Streaming '{meta['filename']}' ({meta['size_bytes']:,} bytes) to {issue_key}")
                     
                     response = None
-                    delays = [0, 2, 4]
+                    delays = [0, 2, 4] if retry_transient else []
                     for attempt in range(len(delays) + 1):
                         if attempt > 0:
                             delay = delays[attempt - 1]
@@ -3055,13 +3172,15 @@ class JiraClient:
                                 )
                                 continue
                             
-                            if response.status_code >= 500 and attempt < len(delays):
+                            if retry_transient and response.status_code >= 500 and attempt < len(delays):
                                 logger.warning(f"Attempt {attempt + 1} failed with status {response.status_code}. Retrying...")
                                 await asyncio.sleep(1)
                                 continue
                             
                             break
                         except (httpx.RequestError, asyncio.TimeoutError) as e:
+                            if not retry_transient:
+                                raise
                             if attempt >= len(delays):
                                 raise
                             logger.warning(f"Attempt {attempt + 1} failed with exception {str(e)}. Retrying...")
@@ -3079,10 +3198,19 @@ class JiraClient:
 
                     if response.status_code >= 400:
                         resp_text = response.text
-                        logger.error(f"Upload fail for {issue_key}: {resp_text}")
+                        if log_prefix:
+                            logger.error(
+                                "%s Jira upload failed. ticket=%s filename=%s status=%s",
+                                log_prefix,
+                                issue_key,
+                                meta["filename"],
+                                response.status_code,
+                            )
+                        else:
+                            logger.error(f"Upload fail for {issue_key}: {resp_text}")
                         
                         # Fallback to API v2 if v3 returns 403
-                        if response.status_code == 403 and "/rest/api/3/" in url:
+                        if retry_transient and response.status_code == 403 and "/rest/api/3/" in url:
                             v2_url = url.replace("/rest/api/3/", "/rest/api/2/")
                             logger.info(f"Retrying via API v2: {v2_url}")
                             fh.seek(0)
@@ -3109,7 +3237,18 @@ class JiraClient:
                     else: all_data.append(resp_json)
 
                 except Exception as e:
-                    logger.error(f"Error uploading '{meta['filename']}': {e}")
+                    if log_prefix:
+                        logger.error(
+                            "%s Jira upload exception. ticket=%s filename=%s content_type=%s size=%s error_type=%s",
+                            log_prefix,
+                            issue_key,
+                            meta.get("filename"),
+                            meta.get("content_type"),
+                            meta.get("size_bytes"),
+                            type(e).__name__,
+                        )
+                    else:
+                        logger.error(f"Error uploading '{meta['filename']}': {e}")
                     return {"success": False, "error": str(e)}
                 finally:
                     if fh: fh.close()
@@ -3358,6 +3497,8 @@ class JiraClient:
             if "error" in response:
                 return {"success": False, "error": response["error"], "status_code": response.get("status_code", 500)}
             return {"success": True, "data": response}
+        except HTTPException as e:
+            return {"success": False, "error": str(e.detail), "status_code": e.status_code}
         except Exception as e:
             logger.error(f"Error in add_platform_comment: {str(e)}")
             return {"success": False, "error": str(e), "status_code": 500}
@@ -3875,6 +4016,44 @@ class JiraClient:
             return match.group(1)
         return None
 
+    def _select_fallback_project_forms(
+        self,
+        all_project_forms: List[Dict[str, Any]],
+        request_type_id: str,
+    ) -> List[Dict[str, Any]]:
+        """Select candidate project forms by request type or configured form ID."""
+        if not all_project_forms:
+            return []
+
+        req_id = str(request_type_id or "")
+        gf_req_id = getattr(settings, "JIRA_GF_EVAL_REQUEST_TYPE_ID", None)
+        training_req_id = getattr(settings, "JIRA_TRAINING_REQUEST_TYPE_ID", None)
+
+        if gf_req_id and req_id == str(gf_req_id):
+            gf_form_id = getattr(settings, "JIRA_GF_EVAL_FORM_ID", None)
+            forms = [
+                f for f in all_project_forms
+                if "gf" in f.get("name", "").lower()
+                or (gf_form_id and str(f.get("id") or f.get("formId") or "") == str(gf_form_id))
+            ]
+        elif training_req_id and req_id == str(training_req_id):
+            training_form_id = getattr(settings, "JIRA_TRAINING_FORM_ID", None)
+            forms = [
+                f for f in all_project_forms
+                if "training" in f.get("name", "").lower()
+                or (training_form_id and str(f.get("id") or f.get("formId") or "") == str(training_form_id))
+            ]
+            if not forms:
+                logger.warning(
+                    f"No matching training form found in project forms for request type {request_type_id}; "
+                    "skipping unrelated fallback form."
+                )
+            return forms
+        else:
+            forms = [f for f in all_project_forms if "eval" in f.get("name", "").lower()]
+
+        return forms if forms else [all_project_forms[0]]
+
     async def get_jsm_request_type_form_design(self, request_type_id: str, form_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
         """
         Fetch the design of the form associated with a request type or specific form ID.
@@ -3896,8 +4075,11 @@ class JiraClient:
             target_form_id = form_id
             if not target_form_id:
                 gf_req_id = settings.JIRA_GF_EVAL_REQUEST_TYPE_ID
+                training_req_id = getattr(settings, "JIRA_TRAINING_REQUEST_TYPE_ID", None)
                 if gf_req_id and request_type_id == gf_req_id:
                     target_form_id = getattr(settings, "JIRA_GF_EVAL_FORM_ID", None)
+                elif training_req_id and request_type_id == str(training_req_id):
+                    target_form_id = getattr(settings, "JIRA_TRAINING_FORM_ID", None)
 
 
             async with httpx.AsyncClient(timeout=30.0) as client:
@@ -3962,16 +4144,7 @@ class JiraClient:
                         )
 
                     if project_response.status_code == 200:
-                        all_project_forms = project_response.json()
-                        gf_form_id = getattr(settings, "JIRA_GF_EVAL_FORM_ID", None)
-                        if settings.JIRA_GF_EVAL_REQUEST_TYPE_ID and request_type_id == settings.JIRA_GF_EVAL_REQUEST_TYPE_ID:
-                            forms = [f for f in all_project_forms if "gf" in f.get("name", "").lower() or (gf_form_id and str(f.get("id")) == str(gf_form_id))]
-                        else:
-                            forms = [f for f in all_project_forms if "eval" in f.get("name", "").lower()]
-
-
-                        if not forms and all_project_forms:
-                            forms = [all_project_forms[0]]
+                        forms = self._select_fallback_project_forms(project_response.json(), request_type_id)
                     else:
                         logger.error(f"Project-based form discovery failed: {project_response.status_code}")
 
@@ -3980,7 +4153,10 @@ class JiraClient:
                     return None
 
                 # 3. Get the design of the selected form
-                selected_form_id = forms[0].get("id")
+                selected_form_id = forms[0].get("id") or forms[0].get("formId")
+                if not selected_form_id:
+                    logger.warning(f"Selected form for request type {request_type_id} is missing an id.")
+                    return None
 
                 # Note: JSM Forms API returns the design nested in the form metadata if fetched directly
                 design_url = f"{forms_api_url}/project/{settings.JIRA_PROJECT_KEY or 'UN'}/form/{selected_form_id}"
@@ -4180,15 +4356,7 @@ class JiraClient:
                     project_url = f"{forms_api_url}/project/{project_key}/form"
                     project_response = await self._execute_with_retry(client=client, method="GET", url=project_url, headers=headers)
                     if project_response.status_code == 200:
-                        all_project_forms = project_response.json()
-                        gf_req_id = getattr(settings, "JIRA_GF_EVAL_REQUEST_TYPE_ID", None)
-                        if gf_req_id and str(request_type_id) == str(gf_req_id):
-                            forms = [f for f in all_project_forms if "gf" in f.get("name", "").lower()]
-                        else:
-                            forms = [f for f in all_project_forms if "eval" in f.get("name", "").lower()]
-                        # Last resort: take first form
-                        if not forms and all_project_forms:
-                            forms = [all_project_forms[0]]
+                        forms = self._select_fallback_project_forms(project_response.json(), request_type_id)
 
                 if forms and isinstance(forms, list) and len(forms) > 0:
                     form_id_found = str(forms[0].get("id") or forms[0].get("formId") or "")
@@ -4234,7 +4402,11 @@ class JiraClient:
                     target_form_id = forms[0].get("id")
                 else:
                     # Form is not yet attached to issue; dynamically resolve template_id
-                    template_id = form_template_id or getattr(settings, "JIRA_GF_EVAL_FORM_ID", None)
+                    template_id = form_template_id
+                    if not template_id:
+                        gf_req_id = getattr(settings, "JIRA_GF_EVAL_REQUEST_TYPE_ID", None)
+                        if not request_type_id or (gf_req_id and str(request_type_id) == str(gf_req_id)):
+                            template_id = getattr(settings, "JIRA_GF_EVAL_FORM_ID", None)
                     if not template_id and request_type_id:
                         template_id = await self.get_jsm_request_type_form_id(request_type_id)
 

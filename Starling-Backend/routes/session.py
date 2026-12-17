@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Response, Cookie, Header, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any, Tuple
+import asyncio
 import os
 import traceback
 import re
@@ -22,6 +23,11 @@ from utils.graph_client import (
 )
 from config.settings import settings
 from services.app_users_repo import get_app_users_repo
+from services.customer_invitation_service import (
+    InvitationNotPending,
+    get_pending_registration_user,
+    is_registration_pending,
+)
 from services.saved_columnfilters_repo import get_saved_filters_repo
 from utils.jira_client import get_jira_client
 from config.jira_mapping import is_jira_enabled
@@ -80,33 +86,44 @@ async def _determine_user_account_info(
 ) -> Tuple[Optional[str], Optional[str]]:
     """
     Determine user's account_type and jira_account_id by checking Azure AD groups
-    and querying Jira.
+    and querying Jira concurrently.
     """
-    account_type = None
-    jira_account_id = None
-    try:
-        if is_jira_enabled():
-            jira_client = get_jira_client()
-            if jira_client:
-                jira_result = await jira_client.get_user_account_type(user_email)
-                if jira_result and "error" not in jira_result:
-                    account_type = jira_result.get("accountType")
-                    jira_account_id = jira_result.get("accountId")
-                    logger.info(f"✅ Fetched Jira user info: type={account_type}, id={jira_account_id}")
-    except Exception as e:
-        logger.error(f"⚠️ Failed to determine Jira user info for {user_email}: {e}")
+    async def _fetch_jira_info() -> Tuple[Optional[str], Optional[str]]:
+        try:
+            if is_jira_enabled():
+                jira_client = get_jira_client()
+                if jira_client:
+                    jira_result = await jira_client.get_user_account_type(user_email)
+                    if jira_result and "error" not in jira_result:
+                        acc_type = jira_result.get("accountType")
+                        jid = jira_result.get("accountId")
+                        logger.info(f"✅ Fetched Jira user info: type={acc_type}, id={jid}")
+                        return acc_type, jid
+        except Exception as e:
+            logger.error(f"⚠️ Failed to determine Jira user info for {user_email}: {e}")
+        return None, None
 
-    is_readonly_agent = False
-    try:
-        g_client = client or external_graph_client or graph_client
-        if user_groups and g_client:
-            for gid in user_groups:
-                gname = await g_client.get_group_display_name(gid)
-                if gname == "AtlasPortalTicketsReadOnly":
-                    is_readonly_agent = True
-                    break
-    except Exception as e:
-        logger.error(f"Error checking group name for readonly agent: {e}")
+    async def _check_readonly_agent() -> bool:
+        try:
+            g_client = client or external_graph_client or graph_client
+            if user_groups and g_client:
+                results = await asyncio.gather(
+                    *(g_client.get_group_display_name(gid) for gid in user_groups),
+                    return_exceptions=True,
+                )
+                for res in results:
+                    if isinstance(res, Exception):
+                        logger.error(f"Error checking group name for readonly agent: {res}")
+                    elif res == "AtlasPortalTicketsReadOnly":
+                        return True
+        except Exception as e:
+            logger.error(f"Error checking group name for readonly agent: {e}")
+        return False
+
+    (account_type, jira_account_id), is_readonly_agent = await asyncio.gather(
+        _fetch_jira_info(),
+        _check_readonly_agent(),
+    )
 
     if is_readonly_agent:
         account_type = "readonlyagent"
@@ -521,7 +538,18 @@ async def create_session(request: SessionCreateRequest, response: Response):
             # Don't fail session creation if Graph API fails
             user_groups = []
             user_obj = None
-        
+
+        # Invited users who skipped the registration form (e.g. via Forgot password) get a
+        # restricted session until they complete it. Fails open so a Graph outage doesn't block sign-in.
+        registration_pending = False
+        if user_obj and user_obj.get("id"):
+            try:
+                registration_pending = await is_registration_pending(user_obj["id"])
+            except Exception as status_error:
+                logger.error(f"❌ RegistrationStatus lookup failed for {user_email}; not restricting session: {status_error}")
+        if registration_pending:
+            logger.info(f"🔒 {user_email} has a pending registration; session restricted to the registration form")
+
         # Create session token with display name
         display_name = user_info.get('displayName')
         logger.info(f"DisplayName from user_info: '{display_name}' (type: {type(display_name)})")
@@ -580,7 +608,7 @@ async def create_session(request: SessionCreateRequest, response: Response):
         # Ensure we have an app-generated stable user ID for this email
         app_user_id: Optional[str] = None
         try:
-            app_user = get_app_users_repo().get_or_create_user(user_email)
+            app_user = await asyncio.to_thread(get_app_users_repo().get_or_create_user, user_email)
             app_user_id = app_user.get("userId")
             logger.info(f"App user ID resolved for {user_email}: {app_user_id}")
         except Exception as app_user_error:
@@ -598,7 +626,7 @@ async def create_session(request: SessionCreateRequest, response: Response):
         logger.info(f"  Jira Account ID: {jira_account_id}")
         
         try:
-            session_token = create_session_token(user_email, user_groups, display_name, user_info.get("companyName"), user_info.get("jobTitle"), account_type, jira_account_id)
+            session_token = create_session_token(user_email, user_groups, display_name, user_info.get("companyName"), user_info.get("jobTitle"), account_type, jira_account_id, registration_pending=registration_pending)
             logger.info(f"✅ Session token created successfully")
         except Exception as token_error:
             logger.error(f"❌ Failed to create session token")
@@ -612,6 +640,7 @@ async def create_session(request: SessionCreateRequest, response: Response):
             "success": True,
             "message": welcome_message,
             "isNewUser": is_new_user,
+            "registrationPending": registration_pending,
             "sessionToken": session_token,
             "user": {
                 "appUserId": app_user_id,
@@ -653,10 +682,14 @@ async def create_session(request: SessionCreateRequest, response: Response):
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
 @router.delete("/auth/session")
-async def destroy_session(response: Response):
+async def destroy_session(request: Request, response: Response):
     """
     Destroy session (logout)
     """
+    from routes.auth import record_impersonation_end
+
+    await record_impersonation_end(request, "LOGOUT")
+
     json_response = JSONResponse(content={"success": True})
     
     cookie_domain = None if settings.ENVIRONMENT == "production" else "localhost"
@@ -698,6 +731,9 @@ async def check_session(
         
         account_type = session_data.get("accountType")
         jira_account_id = session_data.get("accountId")
+        registration_pending = bool(session_data.get("registrationPending"))
+        refresh_token = False
+
         is_impersonating = session_data.get("isImpersonating", False)
         impersonation_token = getattr(request.state, "impersonation_token", None) or request.cookies.get("impersonation_session")
         session_token = impersonation_token if (is_impersonating and impersonation_token) else user_session
@@ -705,24 +741,37 @@ async def check_session(
         if not account_type or not jira_account_id:
             user_groups = session_data.get("groups", [])
             account_type, jira_account_id = await _determine_user_account_info(email, user_groups)
+            refresh_token = bool(account_type or jira_account_id)
 
-            if account_type or jira_account_id:
-                try:
-                    # Generate updated session token
-                    new_token = create_session_token(
-                        email, session_data.get("groups", []), display_name,
-                        session_data.get("companyName"), session_data.get("jobTitle"),
-                        account_type, jira_account_id,
-                        is_impersonating=is_impersonating,
-                        impersonation_session_id=session_data.get("impersonationSessionId"),
-                    )
-                    
-                    # Set the updated session cookie
-                    cookie_name = "impersonation_session" if is_impersonating else "user_session"
-                    _set_cookie_on_response(response, cookie_name, new_token)
-                    session_token = new_token
-                except Exception as e:
-                    logger.error(f"⚠️ Failed to update session cookie in fallback: {e}")
+        if registration_pending:
+            # Lift the restriction if registration was completed elsewhere (e.g. the invitation link in another tab)
+            try:
+                await get_pending_registration_user(email)
+            except InvitationNotPending:
+                logger.info(f"Registration completed for {email}; lifting session restriction")
+                registration_pending = False
+                refresh_token = True
+            except Exception as e:
+                logger.warning(f"Could not re-check registration status for {email}; keeping restriction: {e}")
+
+        if refresh_token:
+            try:
+                # Generate updated session token
+                new_token = create_session_token(
+                    email, session_data.get("groups", []), display_name,
+                    session_data.get("companyName"), session_data.get("jobTitle"),
+                    account_type, jira_account_id,
+                    registration_pending=registration_pending,
+                    is_impersonating=is_impersonating,
+                    impersonation_session_id=session_data.get("impersonationSessionId"),
+                )
+
+                # Set the updated session cookie; while impersonating, never touch the admin's user_session
+                cookie_name = "impersonation_session" if is_impersonating else "user_session"
+                _set_cookie_on_response(response, cookie_name, new_token)
+                session_token = new_token
+            except Exception as e:
+                logger.error(f"⚠️ Failed to update session cookie in fallback: {e}")
 
         return {
             "authenticated": True,
@@ -733,6 +782,7 @@ async def check_session(
             "jobTitle": session_data.get("jobTitle"),
             "accountType": account_type,
             "accountId": jira_account_id,
+            "registrationPending": registration_pending,
             "sessionToken": session_token,
             "isImpersonating": session_data.get("isImpersonating", False),
             "impersonatedUserId": email if session_data.get("isImpersonating", False) else None

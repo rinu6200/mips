@@ -4,11 +4,23 @@ import ConfiguratorClient from '@/app/configurator/ConfiguratorClient';
 import {
   fetchConfiguratorConfigurations,
   fetchConfiguratorProjects,
+  fetchIpAccess,
 } from '@/utils/configurator/api';
+
+const mockRouterReplace = jest.fn();
+const mockPathname = '/configurator';
+const mockSearchParams = new URLSearchParams();
+
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: mockRouterReplace }),
+  usePathname: () => mockPathname,
+  useSearchParams: () => mockSearchParams,
+}));
 
 jest.mock('@/utils/configurator/api', () => ({
   fetchConfiguratorConfigurations: jest.fn(),
   fetchConfiguratorProjects: jest.fn(),
+  fetchIpAccess: jest.fn(),
 }));
 
 const mockSetHeader = jest.fn();
@@ -85,9 +97,14 @@ describe('ConfiguratorClient Component', () => {
   const mockedFetchConfigurations = fetchConfiguratorConfigurations as jest.MockedFunction<
     typeof fetchConfiguratorConfigurations
   >;
+  const mockedFetchIpAccess = fetchIpAccess as jest.MockedFunction<typeof fetchIpAccess>;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockedFetchIpAccess.mockResolvedValue({
+      allowedIpTypesByLogo: {},
+      entraGroupDisplayNames: [],
+    });
   });
 
   it('renders landing sections and loads projects and configurations', async () => {

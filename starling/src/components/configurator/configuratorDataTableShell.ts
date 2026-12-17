@@ -16,14 +16,15 @@ export const CONFIGURATOR_DATA_TABLE_SHELL_BASE = [
 ] as const;
 
 const MY_CONFIGS_DATA_TABLE_SHELL_EXTRA = [
-  'max-md:[&_table]:min-w-[980px]',
-  '[&_th:nth-child(1)]:w-[26%] [&_td:nth-child(1)]:max-w-[26%] [&_td:nth-child(1)]:min-w-[10rem]',
-  '[&_th:nth-child(2)]:w-[12%] [&_td:nth-child(2)]:max-w-[12%]',
-  '[&_th:nth-child(3)]:w-[26%] [&_td:nth-child(3)]:max-w-[26%] [&_td:nth-child(3)]:min-w-[12rem]',
-  '[&_th:nth-child(4)]:w-[16%] [&_td:nth-child(4)]:max-w-[16%]',
-  '[&_th:nth-child(5)]:w-[12%] [&_td:nth-child(5)]:max-w-[12%]',
-  '[&_th:nth-child(6)]:w-[8%] [&_td:nth-child(6)]:max-w-[8%]',
-  '[&_th:nth-child(7)]:w-12 [&_td:nth-child(7)]:w-12 [&_td:nth-child(7)]:max-w-[4rem]',
+  'max-md:[&_table]:min-w-[1100px]',
+  '[&_th:nth-child(1)]:w-[12%] [&_td:nth-child(1)]:max-w-[12%]',
+  '[&_th:nth-child(2)]:w-[20%] [&_td:nth-child(2)]:max-w-[20%] [&_td:nth-child(2)]:min-w-[10rem]',
+  '[&_th:nth-child(3)]:w-[12%] [&_td:nth-child(3)]:max-w-[12%]',
+  '[&_th:nth-child(4)]:w-[22%] [&_td:nth-child(4)]:max-w-[22%] [&_td:nth-child(4)]:min-w-[12rem]',
+  '[&_th:nth-child(5)]:w-[14%] [&_td:nth-child(5)]:max-w-[14%]',
+  '[&_th:nth-child(6)]:w-[12%] [&_td:nth-child(6)]:max-w-[12%]',
+  '[&_th:nth-child(7)]:w-[8%] [&_td:nth-child(7)]:max-w-[8%]',
+  '[&_th:nth-child(8)]:w-12 [&_td:nth-child(8)]:w-12 [&_td:nth-child(8)]:max-w-[4rem]',
 ] as const;
 
 /** Project hub Saved Configs table (no Project column). */

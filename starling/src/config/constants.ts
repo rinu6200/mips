@@ -86,10 +86,14 @@ export const RUM_ACTION_EVENTS = {
     ACCESS_TICKET_STATE: "access_ticket_state",
     GF_EVAL_TICKET_STATE: "gf_eval_ticket_state",
     GF_EVAL_TICKET_CREATED: "gf_eval_ticket_created",
+    TRAINING_TICKET_CREATED: "training_ticket_created",
+    TRAINING_TICKET_STATE: "training_ticket_state",
     ATTACHMENT_EXTERNAL_UPLOAD_CONFIRMED: "attachment_external_upload_confirmed",
     ATTACHMENT_EXTERNAL_UPLOAD_CANCELLED: "attachment_external_upload_cancelled",
     DOWNLOAD_HUB_SITE_VISITED: "download_hub_site_visited",
+    DOWNLOAD_HUB_SITE_LOAD: "download_hub_site_load",
 }
+
 // ---------------------------------------------------------------------------
 
 // Shown to agents before an attachment is uploaded somewhere external parties can see it:

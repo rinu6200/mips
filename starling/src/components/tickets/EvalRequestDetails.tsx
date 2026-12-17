@@ -15,7 +15,6 @@ import { isGtcUser } from "@/utils/gtcAuth";
 import { PhoneNumberInput } from "./PhoneNumberInput";
 import { RichTextEditor, type Attachment } from "../ui/RichTextEditor/RichTextEditor";
 import { CommentInput } from "./CommentInput";
-import { EvalIntakePanel } from "./evaluation/EvalIntakePanel";
 import {
     COMPANY_ADDRESS_LABELS,
     getCharacterLimitForQuestion,
@@ -249,8 +248,6 @@ export function EvalRequestDetails({ ticket, onUpdated }: EvalRequestDetailsProp
     const [submissionsStatus, setSubmissionsStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
     const [selectedSubmission, setSelectedSubmission] = useState("current");
     const [submissionReload, setSubmissionReload] = useState(0);
-    // APINTAKE-49 requests carry their customer/questionnaire data in the intake instead of ProForma.
-    const [hasIntake, setHasIntake] = useState(false);
 
     const isReworkStatus = (ticket.status || "").trim().toLowerCase() === SENT_BACK_FOR_REWORK;
     const requestorEmail = (ticket.requesterEmail || (ticket.requester?.includes("@") ? ticket.requester : "")).toLowerCase();
@@ -826,7 +823,7 @@ export function EvalRequestDetails({ ticket, onUpdated }: EvalRequestDetailsProp
                                 </Button>
                             </Tooltip>
                         )}
-                        {canRework && !isReworkEditing && !hasIntake && (
+                        {canRework && !isReworkEditing && (
                             <Tooltip content="Edit the submitted answers and resubmit them for review" position="bottom">
                                 <Button type="button" size="sm" variant="primary" onClick={openRework}>
                                     Rework Requested
@@ -1229,7 +1226,7 @@ export function EvalRequestDetails({ ticket, onUpdated }: EvalRequestDetailsProp
                         </Section>
                     )}
 
-                    {sortedKeys.length === 0 && !hasIntake && (
+                    {sortedKeys.length === 0 && (
                         <Text color="neutral-400" className="italic text-center py-8">
                             No additional form data available for this request.
                         </Text>
@@ -1250,10 +1247,6 @@ export function EvalRequestDetails({ ticket, onUpdated }: EvalRequestDetailsProp
 
                 </CardContent>
             </Card>
-
-            <div className={hasIntake ? "mt-6" : undefined}>
-                <EvalIntakePanel ticketKey={ticket.id} canAmend={canRework} onAvailability={setHasIntake} />
-            </div>
 
             {/* Software Evaluation Agreement Modal */}
             <EvaluationAgreementModal

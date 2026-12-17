@@ -652,6 +652,14 @@ describe('TicketLifecycleTracker - UI Component Rendering of Durations & Layout'
     const T0 = new Date('2026-10-20T08:00:00.000Z').getTime();
     const day = 24 * 60 * 60 * 1000;
 
+    beforeEach(() => {
+        jest.spyOn(Date, 'now').mockReturnValue(T0 + 44 * day);
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
     test('renders compact two-line layout and removes redundant descriptions', () => {
         // Eval Request with transitions through Initial Review, BU Approval, Trade Compliance Approval
         const transitions: StatusTransition[] = [

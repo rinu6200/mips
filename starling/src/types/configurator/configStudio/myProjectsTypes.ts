@@ -3,6 +3,8 @@ export type ConfiguratorProjectColorTag = (typeof CONFIGURATOR_PROJECT_COLORS)[n
 
 export interface ConfiguratorProject {
   id: string;
+  /** Logo name this project belongs to. */
+  logoId: string;
   title: string;
   description?: string;
   /** Accent for project initials; omit or use `orange` for default brand orange */

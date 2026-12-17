@@ -97,15 +97,18 @@ export function getTicketStatusVariant(status?: string | null): string {
     switch ((status || "").toLowerCase()) {
         case "new": return "neutral";
         case "open": return "primary-light";
-        case "in progress": return "success-light";
+        case "in progress":
+        case "online-training approved": return "success-light";
         case "waiting on customer":
         case "waiting for customer":
+        case "waiting for info":
         case "gtc awaiting information": return "info-light";
         case "waiting on customer ack":
         case "waiting for customer ack": return "blue-light";
         case "waiting on engineering": return "violet-light";
         case "pending 3p approval":
         case "pending bu approval":
+        case "pending online-training approval":
         case "pending trade compliance approval":
         case "resubmitted for review": return "amber-light";
         case "sent back to requestor for rework": return "warning-light";

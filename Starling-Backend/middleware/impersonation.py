@@ -118,7 +118,7 @@ class ImpersonationMiddleware(BaseHTTPMiddleware):
             if request.method in ("POST", "PUT", "PATCH", "DELETE"):
                 path = request.url.path.rstrip("/")
                 # Allowed read-only POST queries and impersonation management endpoints
-                is_allowed_post = (
+                is_allowed_post = request.method == "POST" and (
                     path in (
                         "/api/jira/tickets",
                         "/api/jira/tickets/search",
@@ -127,10 +127,9 @@ class ImpersonationMiddleware(BaseHTTPMiddleware):
                         "/api/clear-impersonation",
                         "/api/set-impersonation",
                         "/api/admin/context",
+                        "/api/admin/partner-groups/site-names",
+                        "/api/admin/impersonation-audit/page-view",
                     )
-                    or "impersonat" in path
-                    or path.startswith("/api/auth")
-                    or path.startswith("/api/session")
                     or path.startswith("/api/fno/atlas/entitlement-orders")
                     or path.startswith("/api/features")
                     or path.startswith("/api/feature-flags")
@@ -164,7 +163,7 @@ class ImpersonationMiddleware(BaseHTTPMiddleware):
 
             # 5. Log genuine ACCESS_DENIED (403) from backend services if any resource is forbidden
             # (Normal 200 page views are logged cleanly by the frontend route tracker, not here)
-            if response.status_code == 403:
+            if response.status_code == 403 and request.url.path.rstrip("/") != "/api/admin/context":
                 _fire_access_denied_audit(
                     session_id=impersonation_session_id,
                     cae_email=cae_email,

@@ -804,6 +804,38 @@ describe("downloadHub fetchers", () => {
       expect(detail.components.length).toBeGreaterThan(0);
     });
 
+    it("rejects when the first site entitlement page is unsuccessful", async () => {
+      mockFetch.mockResolvedValueOnce(makeResponse(true, { success: false, products: {} }));
+
+      await expect(fetchSiteEntitlementProductDetail("SITE-UNSUCCESSFUL"))
+        .rejects.toThrow("Failed to load site entitlement products");
+    });
+
+    it("keeps already loaded packages when a later entitlement page is unsuccessful", async () => {
+      sessionStorage.setItem("starling_backend_user", JSON.stringify({ groups: ["GF_MIPS_ENGINEERING"] }));
+      const page1 = {
+        success: true,
+        hasMore: true,
+        pageNumber: 1,
+        products: {
+          "prod-ok": { productId: "P-OK", productName: "License Part -1", partId: "PART-1", productLine: "Tools", productFamily: "Core" },
+        },
+      };
+      const productDetail = {
+        productId: "P-OK",
+        name: "Resolved Product",
+        components: [{ componentName: "Core Package", folders: [{ version: "1", files: [{ name: "core.tar", url: "https://example.com/core.tar" }] }] }],
+      };
+      mockFetch
+        .mockResolvedValueOnce(makeResponse(true, page1))
+        .mockResolvedValueOnce(makeResponse(true, productDetail))
+        .mockResolvedValueOnce(makeResponse(true, { success: false, products: {} }));
+
+      const detail = await fetchSiteEntitlementProductDetail("SITE-PAGE2-FAIL");
+
+      expect(getPackageCount(detail)).toBeGreaterThan(0);
+    });
+
     it("streams Pyrenees non-MIPS site entitlements, merges duplicate components/folders, and handles extra license PIDs", async () => {
       sessionStorage.setItem("starling_backend_user", JSON.stringify({ groups: ["pyrenees-partner"] }));
 

@@ -46,6 +46,9 @@ from features.jira.schemas import (
     SetArtifactoryPermissionsRequest,
     UpdateEvalFormRequest,
 )
+from services.eval_license_automation import (_find_entra_group_by_site_id,set_artifactory_permissions,run)
+from services.evaluation_agreement_repo import get_evaluation_agreement_repo
+from services.agreement_acceptance_audit_service import (get_agreement_acceptance_audit_service,jira_timestamp_to_utc_iso)
 from services.activity_logger import ActivityLogger
 from services.dynamodb_crud_template import get_table_repo
 from utils.jira_client import compute_days_in_status, get_jira_client
@@ -336,7 +339,6 @@ async def fetch_evaluation_agreement(version: Optional[str] = None):
     Get Software Evaluation Agreement content (latest or specific version)
     """
     try:
-        from services.evaluation_agreement_repo import get_evaluation_agreement_repo
         repo = get_evaluation_agreement_repo()
         
         if version:
@@ -373,8 +375,6 @@ async def create_eval_license_request(
         body.pop("licenseType", None)
         # Not a Jira field - captured for our own audit record only, strip before sending to Jira.
         agreement_version = body.pop("agreementVersion", None)
-        # APINTAKE-49 intake is stored by Atlas, not sent to Jira as-is.
-        body.pop("intake", None)
 
         logger.info(f"[eval_service] [create_eval_license_request] payload serviceDeskId={body.get('serviceDeskId')} requestTypeId={body.get('requestTypeId')} raiseOnBehalfOf={body.get('raiseOnBehalfOf')} requestFieldValues={body.get('requestFieldValues')}")
 
@@ -398,20 +398,6 @@ async def create_eval_license_request(
                     "details": eligibility,
                 },
             )
-
-        intake_payload = None
-        intake_description = None
-        if request.intake is not None:
-            from features.jira.services.evaluation.intake_service import description_for, prepare_intake
-
-            intake_payload, intake_template, intake_error = prepare_intake(request.intake, session_data)
-            if intake_error:
-                return intake_error
-            # The intake replaces the legacy ProForma questionnaire. The summary description is
-            # written after creation because the Eval request type may not expose Description
-            # on its portal request form, and Jira rejects the whole create in that case.
-            body.pop("form", None)
-            intake_description = description_for(intake_payload, intake_template)
 
         # Resolve numeric media IDs in description ADF to UUIDs if it is ADF
         if isinstance(body, dict) and "requestFieldValues" in body:
@@ -481,28 +467,12 @@ async def create_eval_license_request(
                     )
             
             # Submit JSM Form answers if provided
-            if issue_key and intake_payload is None and request.form and request.form.answers:
+            if issue_key and request.form and request.form.answers:
                 logger.info(f"[eval_service] [create_eval_license_request][{issue_key}] submitting form answers")
                 # Convert answers to dict for the client
                 answers_dict = {k: v.model_dump(exclude_none=True) for k, v in request.form.answers.items()}
                 await jira_client.submit_jsm_form(issue_key, answers_dict)
                 await ensure_original_submission(jira_client, issue_key)
-
-            if issue_key and intake_payload is not None:
-                from features.jira.services.evaluation.intake_service import finalize_created_intake
-
-                try:
-                    desc_res = await jira_client._make_request(
-                        "PUT",
-                        f"/rest/api/3/issue/{issue_key}",
-                        json_data={"fields": {"description": intake_description}},
-                        force_basic=False,
-                    )
-                    if isinstance(desc_res, dict) and desc_res.get("error"):
-                        logger.warning(f"[eval_service] [create_eval_license_request][{issue_key}] description not set: {desc_res.get('error')}")
-                except Exception as exc:
-                    logger.warning(f"[eval_service] [create_eval_license_request][{issue_key}] description not set: {exc}")
-                await finalize_created_intake(jira_client, issue_key, intake_payload, session_data)
 
         if not created_request or "error" in created_request:
             logger.info(f"[eval_service] [create_eval_license_request] ✗ create failed user={user_display_name} email={user_email} response={created_request}")
@@ -511,7 +481,6 @@ async def create_eval_license_request(
             
             details = raw_error
             try:
-                import json
                 parsed_err = json.loads(raw_error)
                 if "errorMessage" in parsed_err:
                     details = parsed_err["errorMessage"]
@@ -550,10 +519,6 @@ async def create_eval_license_request(
                 if not ticket_created_raw:
                     logger.warning(f"[eval_service] [create_eval_license_request][{issue_key}] created date missing; audit uses current time")
 
-                from services.agreement_acceptance_audit_service import (
-                    get_agreement_acceptance_audit_service,
-                    jira_timestamp_to_utc_iso,
-                )
                 accepted_at = jira_timestamp_to_utc_iso(ticket_created_raw) if ticket_created_raw else None
                 get_agreement_acceptance_audit_service().record_acceptance(
                     ticket_id=issue_key,
@@ -587,11 +552,9 @@ async def create_eval_license_request(
 
 async def run_trade_compliance_approved(payload: EvalLicenseApprovedRequest):
     """Run Eval License trade-compliance provisioning for the given ticket."""
-    from services import eval_license_automation
-
     try:
         jira_client = get_jira_client()
-        result = await eval_license_automation.run(
+        result = await run(
             issue_key=payload.issue_key,
             reporter_email=payload.reporter_email,
             jira_client=jira_client,
@@ -612,8 +575,6 @@ async def run_trade_compliance_approved(payload: EvalLicenseApprovedRequest):
 
 async def set_eval_artifactory_permissions(payload: SetArtifactoryPermissionsRequest):
     """Set Artifactory material code permissions for an eval license group."""
-    from services.eval_license_automation import set_artifactory_permissions, _find_entra_group_by_site_id
-
     try:
         jira_client = get_jira_client()
 
@@ -721,9 +682,14 @@ def assert_customer_eval_ticket_access(
     account_id: Optional[str],
     user_email: Optional[str],
 ) -> None:
-    """Customers may only open eval tickets they reported. Raises HTTPException(404) otherwise."""
+    """Customers may only open eval or training tickets they reported. Raises HTTPException(404) otherwise."""
     ticket_request_type_id = str(ticket.get("requestTypeId", ""))
-    if ticket_request_type_id != settings.JIRA_EVAL_REQUEST_TYPE_ID:
+    restricted_type_ids = {
+        str(rt_id)
+        for rt_id in (settings.JIRA_EVAL_REQUEST_TYPE_ID, getattr(settings, "JIRA_TRAINING_REQUEST_TYPE_ID", None))
+        if rt_id
+    }
+    if ticket_request_type_id not in restricted_type_ids:
         return
     reporter_account_id = ticket.get("reporterAccountId")
     if account_id != reporter_account_id:

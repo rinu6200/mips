@@ -6,6 +6,7 @@ import { useTicketService } from '@/hooks/useTicketService';
 import { useUserSession } from '@/hooks/useUserSession';
 import { useToast } from '@/components/ui/Toast/Toast';
 import type { TicketData } from '@/components/tickets/types';
+import type { TicketUpdateData } from '@/types/ticket';
 
 jest.setTimeout(25000);
 
@@ -275,6 +276,108 @@ describe('TicketDetailsSidebar Component', () => {
       expect(mockUpdateTicket).toHaveBeenCalled();
     });
     expect(mockShowToast).toHaveBeenCalledWith('Ticket updated successfully!', 'success');
+  });
+
+  it.each([
+    { trackingNumber: 'TRK-NEW', emails: ['updated@mips.com'] },
+    { trackingNumber: '', emails: [] },
+  ])('saves tracking number "$trackingNumber" and Email List through Update and reload', async ({ trackingNumber, emails }) => {
+    let persistedTicket = { ...mockTicketData };
+    mockUpdateTicket.mockImplementation(async (_id: string, data: TicketUpdateData) => {
+      persistedTicket = {
+        ...persistedTicket,
+        trackingNumber: data.fields?.tracking_number,
+        emailList: data.fields?.email_list ? data.fields.email_list.split(',').map((email: string) => email.trim()) : [],
+      };
+      return true;
+    });
+    mockFetchTicket.mockImplementation(async () => persistedTicket);
+
+    const { unmount } = render(
+      <TicketDetailsSidebar ticket={mockTicketData} onUpdateTicket={mockOnUpdateTicket} />
+    );
+    await screen.findByText('TRK-998877');
+    fireEvent.click(screen.getByText('Request Details').closest('div')!.querySelector('button')!);
+
+    fireEvent.change(screen.getByPlaceholderText('Enter tracking number'), {
+      target: { value: trackingNumber ? ` ${trackingNumber} ` : '' },
+    });
+    for (const email of mockTicketData.emailList || []) {
+      fireEvent.click(screen.getByText(email).parentElement!.querySelector('[data-testid="icon-x"]')!);
+    }
+    for (const email of emails) {
+      const input = screen.getByPlaceholderText('Type email and press Enter...');
+      fireEvent.change(input, { target: { value: email } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+    }
+    fireEvent.click(screen.getByRole('button', { name: /^Update$/i }));
+
+    await waitFor(() => {
+      expect(mockUpdateTicket).toHaveBeenCalledWith(mockTicketData.id, expect.objectContaining({
+        fields: expect.objectContaining({
+          tracking_number: trackingNumber || null,
+          email_list: emails.length ? emails.join(', ') : null,
+        }),
+      }));
+      expect(mockShowToast).toHaveBeenCalledWith('Ticket updated successfully!', 'success');
+    });
+    expect(mockOnUpdateTicket).toHaveBeenCalledWith(expect.objectContaining({
+      trackingNumber: trackingNumber || null,
+      emailList: emails,
+    }));
+    expect(screen.queryByPlaceholderText('Enter tracking number')).not.toBeInTheDocument();
+
+    const reloadedTicket = await mockFetchTicket(mockTicketData.id);
+    unmount();
+    render(<TicketDetailsSidebar ticket={reloadedTicket} onUpdateTicket={mockOnUpdateTicket} />);
+    await screen.findByText('Tracking Number');
+    if (trackingNumber) expect(screen.getByText(trackingNumber)).toBeInTheDocument();
+    for (const email of emails) expect(screen.getByText(email)).toBeInTheDocument();
+    expect(screen.queryByText('TRK-998877')).not.toBeInTheDocument();
+    expect(screen.queryByText('extra1@globalfoundries.com')).not.toBeInTheDocument();
+  });
+
+  it.each(['tracking number', 'Email List'])('blocks Update for an invalid %s', async (field) => {
+    const ticket = field === 'Email List'
+      ? { ...mockTicketData, emailList: ['invalid-email'] }
+      : mockTicketData;
+    render(<TicketDetailsSidebar ticket={ticket} onUpdateTicket={mockOnUpdateTicket} />);
+    await screen.findByText('TRK-998877');
+    fireEvent.click(screen.getByText('Request Details').closest('div')!.querySelector('button')!);
+    if (field === 'tracking number') {
+      fireEvent.change(screen.getByPlaceholderText('Enter tracking number'), {
+        target: { value: 'T'.repeat(256) },
+      });
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: /^Update$/i }));
+
+    expect(mockUpdateTicket).not.toHaveBeenCalled();
+    expect(mockOnUpdateTicket).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith(expect.any(String), 'error');
+    expect(screen.getByRole('button', { name: /^Update$/i })).toBeInTheDocument();
+  });
+
+  it('keeps unsaved field drafts in edit mode when Update fails', async () => {
+    mockUpdateTicket.mockResolvedValue(false);
+    render(<TicketDetailsSidebar ticket={mockTicketData} onUpdateTicket={mockOnUpdateTicket} />);
+    await screen.findByText('TRK-998877');
+    fireEvent.click(screen.getByText('Request Details').closest('div')!.querySelector('button')!);
+    fireEvent.change(screen.getByPlaceholderText('Enter tracking number'), {
+      target: { value: 'UNSAVED-TRACKING' },
+    });
+    const emailInput = screen.getByPlaceholderText('Add another email...');
+    fireEvent.change(emailInput, { target: { value: 'unsaved@mips.com' } });
+    fireEvent.keyDown(emailInput, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: /^Update$/i }));
+
+    await waitFor(() => {
+      expect(mockShowToast).toHaveBeenCalledWith(expect.any(String), 'error');
+    });
+    expect(mockOnUpdateTicket).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue('UNSAVED-TRACKING')).toBeInTheDocument();
+    expect(screen.getByText('unsaved@mips.com')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Update$/i })).toBeInTheDocument();
   });
 
   it('handles inline editing, canceling and saving for Assignee', async () => {
@@ -1383,6 +1486,121 @@ describe('TicketDetailsSidebar Component', () => {
         'warning'
       );
       expect(mockFetchTicket).toHaveBeenCalledWith('STAR-101');
+    });
+  });
+
+  it('shows only Requester fields for Training Request in Customer view and adds Assignee & Organization in Agent view', async () => {
+    (useTicketOptions as unknown as jest.Mock).mockReturnValue({
+      fetchJiraConfig: jest.fn().mockResolvedValue({
+        service_desk_id: '900',
+        support_request_type_id: '101',
+        eval_request_type_id: '202',
+        training_request_type_id: '999',
+      }),
+      fetchPriorityOptions: jest.fn().mockResolvedValue([]),
+      fetchInternalPriorityOptions: jest.fn().mockResolvedValue([]),
+      fetchSupportRequestTypeOptions: jest.fn().mockResolvedValue([]),
+      fetchEvalProductOptions: jest.fn().mockResolvedValue([]),
+      fetchAllOrganizations: jest.fn().mockResolvedValue([]),
+      fetchAccountType: jest.fn().mockResolvedValue({ accountId: 'cust-alice', accountType: 'customer' }),
+      fetchAssignableUsers: jest.fn().mockResolvedValue([]),
+      fetchWatchers: jest.fn().mockResolvedValue([]),
+      fetchInternalUsers: jest.fn().mockResolvedValue([]),
+      fetchProductHierarchyOptions: jest.fn().mockResolvedValue([]),
+    });
+
+    const trainingTicket: TicketData = {
+      ...mockTicketData,
+      requestType: 'Training Request',
+      requestTypeId: '999',
+    };
+
+    // Customer view
+    (useUserSession as unknown as jest.Mock).mockReturnValue({
+      user: { username: 'alice@customer.com', email: 'alice@customer.com', accountType: 'customer' },
+      loading: false,
+    });
+
+    const { unmount } = render(
+      <TicketDetailsSidebar
+        ticket={trainingTicket}
+        onUpdateTicket={mockOnUpdateTicket}
+        accountInfo={{ accountType: 'customer', userCategory: 'customer' }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('alice@customer.com')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Tracking Number')).not.toBeInTheDocument();
+    expect(screen.queryByText('Internal CC')).not.toBeInTheDocument();
+    expect(screen.queryByText('Organization')).not.toBeInTheDocument();
+
+    unmount();
+
+    // Agent view
+    (useUserSession as unknown as jest.Mock).mockReturnValue({
+      user: { username: 'smith@mips.com', email: 'smith@mips.com', accountType: 'atlassian' },
+      loading: false,
+    });
+
+    render(
+      <TicketDetailsSidebar
+        ticket={trainingTicket}
+        onUpdateTicket={mockOnUpdateTicket}
+        accountInfo={{ accountType: 'atlassian', userCategory: 'agent' }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Agent Smith')).toBeInTheDocument();
+      expect(screen.getByText('Acme Corp')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Tracking Number')).not.toBeInTheDocument();
+    expect(screen.queryByText('Internal CC')).not.toBeInTheDocument();
+  });
+
+  it('does not misclassify a Support ticket with "training" in its name once trainingRequestTypeId is loaded', async () => {
+    (useTicketOptions as unknown as jest.Mock).mockReturnValue({
+      fetchJiraConfig: jest.fn().mockResolvedValue({
+        service_desk_id: '900',
+        support_request_type_id: '101',
+        eval_request_type_id: '202',
+        training_request_type_id: '999',
+      }),
+      fetchPriorityOptions: jest.fn().mockResolvedValue([]),
+      fetchInternalPriorityOptions: jest.fn().mockResolvedValue([]),
+      fetchSupportRequestTypeOptions: jest.fn().mockResolvedValue([]),
+      fetchEvalProductOptions: jest.fn().mockResolvedValue([]),
+      fetchAllOrganizations: jest.fn().mockResolvedValue([]),
+      fetchAccountType: jest.fn().mockResolvedValue({ accountId: 'user-agent-1', accountType: 'atlassian' }),
+      fetchAssignableUsers: jest.fn().mockResolvedValue([]),
+      fetchWatchers: jest.fn().mockResolvedValue([]),
+      fetchInternalUsers: jest.fn().mockResolvedValue([]),
+      fetchProductHierarchyOptions: jest.fn().mockResolvedValue([]),
+    });
+
+    (useUserSession as unknown as jest.Mock).mockReturnValue({
+      user: { username: 'smith@mips.com', email: 'smith@mips.com', accountType: 'atlassian' },
+      loading: false,
+    });
+
+    const supportTrainingNamedTicket: TicketData = {
+      ...mockTicketData,
+      requestType: 'Support Training Question',
+      requestTypeId: '101',
+    };
+
+    render(
+      <TicketDetailsSidebar
+        ticket={supportTrainingNamedTicket}
+        onUpdateTicket={mockOnUpdateTicket}
+        accountInfo={{ accountType: 'atlassian', userCategory: 'agent' }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Internal CC')).toBeInTheDocument();
     });
   });
 });

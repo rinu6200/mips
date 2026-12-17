@@ -5,19 +5,28 @@ import { fetchProductOrSiteDetail, getPackageCount } from "@/data/downloadHub/fe
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Globe, Download } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import { trackDatadogAction } from "@/lib/datadog";
 import { RUM_ACTION_EVENTS } from "@/config/constants";
+import { cancelSiteLoad, startSiteLoad } from "@/data/downloadHub/siteLoadMonitoring";
 import { Badge } from "../ui/Badge/Badge";
 import { Select } from "../ui/Select/Select";
 
 export default function DownloadHubHeader() {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const siteId = searchParams?.get("siteId") ?? undefined;
   const queryClient = useQueryClient();
 
   const { data: siteIds, isLoading: siteIdsLoading } = useSiteIds();
+
+useEffect(() => {
+  return () => {
+    cancelSiteLoad();
+  };
+}, []);
 
   const { data: packageCount = 0 } = useQuery<number>({
     queryKey: ["sitePackageCount", siteId || ""],
@@ -43,6 +52,11 @@ export default function DownloadHubHeader() {
 
   const handleSiteChange = (selectedSiteId: string) => {
     if (selectedSiteId) {
+      if (selectedSiteId !== siteId || pathname !== "/download-hub") {
+        startSiteLoad(selectedSiteId);
+      } else {
+        cancelSiteLoad();
+      }
       const siteName = Array.isArray(siteIds)
         ? siteIds.find((s) => s.id === selectedSiteId)?.name
         : undefined;
@@ -50,6 +64,8 @@ export default function DownloadHubHeader() {
         site_id: selectedSiteId,
         site_name: siteName ?? selectedSiteId,
       });
+    } else {
+      cancelSiteLoad();
     }
     const paramsObject = new URLSearchParams();
     if (selectedSiteId) {

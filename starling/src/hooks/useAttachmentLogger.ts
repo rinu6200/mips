@@ -1,5 +1,6 @@
 import { http } from "@/lib/http";
-import { AttachmentEvent } from "@/config/constants";
+import { AttachmentEvent, ATTACHMENT_EVENT } from "@/config/constants";
+import { trackDatadogAction } from "@/lib/datadog";
 
 function ssKey(ticketId: string, attachmentId: string, event: string) {
     return `att_log:${ticketId}:${attachmentId}:${event}`;
@@ -8,8 +9,32 @@ function ssKey(ticketId: string, attachmentId: string, event: string) {
 export function useAttachmentLogger(ticketId: string) {
     const logAttachmentEvent = async (
         attachment: { id: string; name: string; isGtc?: boolean },
-        event: AttachmentEvent
+        event: AttachmentEvent,
+        individualAttachments?: { id: string; name: string; isGtc?: boolean }[]
     ) => {
+        // RUM fires on every user action — de-dup is for the backend log only
+        if (event !== ATTACHMENT_EVENT.VIEWED) {
+            if (event === ATTACHMENT_EVENT.DOWNLOADED_ALL && individualAttachments?.length) {
+                individualAttachments.forEach((file) => {
+                    trackDatadogAction('attachment_downloaded', {
+                        ticket_id: ticketId,
+                        attachment_id: file.id,
+                        filename: file.name,
+                        is_gtc: !!file.isGtc,
+                        event_type: event,
+                    });
+                });
+            } else {
+                trackDatadogAction('attachment_downloaded', {
+                    ticket_id: ticketId,
+                    attachment_id: attachment.id,
+                    filename: attachment.name,
+                    is_gtc: !!attachment.isGtc,
+                    event_type: event,
+                });
+            }
+        }
+
         const key = ssKey(ticketId, attachment.id, event);
         let existing: { activityId: string; timestamp: string } | null = null;
         try { existing = JSON.parse(sessionStorage.getItem(key) || "null"); } catch { }

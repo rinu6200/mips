@@ -11,14 +11,13 @@ import {
   hasFormConfiguratorModule,
   isSupportedConfigurator,
 } from '@/utils/configurator/ipSocLookup';
-import {
-  readConfiguratorProjectTitleFromSession,
-  rememberConfiguratorProjectInSession,
-} from '@/utils/configurator/projectSession';
+import { rememberConfiguratorProjectInSession } from '@/utils/configurator/projectSession';
+import { ipsForLogo } from '@/utils/configurator/logoAccess';
 import {
   UNTITLED_CONFIG_NAME,
   useConfiguratorHeader,
 } from '@/components/configurator/header/ConfiguratorHeaderContext';
+import { configuratorStudioCrumbs } from '@/components/configurator/header/configuratorHeaderDefaults';
 import { configuratorProjectPath } from '@/utils/configurator/urls';
 import { ConfiguratorStudioWorkspace } from '@/components/configurator/ConfiguratorStudioWorkspace';
 import { ConfiguratorStudioSkeleton } from '@/components/configurator/ConfiguratorSkeleton';
@@ -26,9 +25,9 @@ import { fetchConfiguratorProjectDetail, fetchIpAccess } from '@/utils/configura
 
 type NewConfigPageState =
   | { status: 'loading' }
-  | { status: 'missing-ip'; projectName: string }
+  | { status: 'missing-ip'; projectName: string; logoId: string }
   | { status: 'not-found' }
-  | { status: 'ready'; projectName: string; formId: string; ipId: string };
+  | { status: 'ready'; projectName: string; logoId: string; formId: string; ipId: string };
 
 export function ConfiguratorNewConfigPageClient({
   projectId,
@@ -52,21 +51,24 @@ export function ConfiguratorNewConfigPageClient({
       setPageState({ status: 'loading' });
 
       try {
-        const projectName = await getProjectName(projectId, serverProjectName);
+        const detail = await fetchConfiguratorProjectDetail(projectId);
         if (cancelled) return;
+        const projectName = serverProjectName ?? detail.project.name;
+        const logoId = detail.project.logoId;
+        rememberConfiguratorProjectInSession(detail.project.projectId, detail.project.name);
 
         const opaqueIpId = routeIpId?.trim() ?? '';
         if (!opaqueIpId) {
-          setPageState({ status: 'missing-ip', projectName });
+          setPageState({ status: 'missing-ip', projectName, logoId });
           return;
         }
 
-        const formId = await getAllowedFormId(opaqueIpId);
+        const formId = await getAllowedFormId(opaqueIpId, logoId);
         if (cancelled) return;
 
         setPageState(
           formId
-            ? { status: 'ready', projectName, formId, ipId: opaqueIpId }
+            ? { status: 'ready', projectName, logoId, formId, ipId: opaqueIpId }
             : { status: 'not-found' }
         );
       } catch {
@@ -84,15 +86,19 @@ export function ConfiguratorNewConfigPageClient({
     const projectName =
       pageState.status === 'missing-ip' || pageState.status === 'ready'
         ? pageState.projectName : null;
+    const logoId =
+      pageState.status === 'missing-ip' || pageState.status === 'ready'
+        ? pageState.logoId : '';
     if (!projectName) return;
 
     const title = initialConfigName?.trim() || UNTITLED_CONFIG_NAME;
 
     setHeader({
       title,
+      subtitle: null,
+      logoId: logoId || null,
       breadcrumbs: [
-        { label: 'Dev Tools', href: '/customerportal' },
-        { label: 'Config Studio', href: '/configurator' },
+        ...configuratorStudioCrumbs(logoId),
         { label: projectName, href: configuratorProjectPath(projectId) },
         { label: title },
       ],
@@ -158,27 +164,11 @@ export function ConfiguratorNewConfigPageClient({
   );
 }
 
-// TODO: does this function exist elsewhere? Could be useful elsewhere.
-async function getProjectName(
-  projectId: string,
-  serverProjectName: string | null
-): Promise<string> {
-  if (serverProjectName !== null) return serverProjectName;
-
-  const fromSession = readConfiguratorProjectTitleFromSession(projectId);
-  if (fromSession) return fromSession;
-
-  const data = await fetchConfiguratorProjectDetail(projectId);
-  rememberConfiguratorProjectInSession(data.project.projectId, data.project.name);
-  return data.project.name;
-}
-
-//TODO: Could be useful elsewhere.
-async function getAllowedFormId(ipId: string): Promise<string | null> {
+async function getAllowedFormId(ipId: string, logoId: string): Promise<string | null> {
   const formId = getFormIdFromIpId(ipId);
   if (!formId || !isSupportedConfigurator(formId)) return null;
 
   const access = await fetchIpAccess();
-  const hasAccess = access.allowedIpTypes.some((entry) => entry.ipId === ipId);
+  const hasAccess = ipsForLogo(access, logoId).some((entry) => entry.ipId === ipId);
   return hasAccess ? formId : null;
 }

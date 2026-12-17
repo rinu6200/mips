@@ -154,12 +154,82 @@ describe("ImpersonationAuditTab", () => {
     await screen.findByText("5m 0s");
 
     expect(fetchLogs).toHaveBeenLastCalledWith(expect.objectContaining({
-      next_key: "page-2", limit: 100, partial_match: true,
+      next_key: "page-2", limit: 20, partial_match: true, sessions_only: true,
     }));
     expect(screen.getAllByRole("button", { name: "View Timeline" })).toHaveLength(1);
     expect(screen.getByText("1 page")).toBeInTheDocument();
     expect(screen.getByText("1 Blocked")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+  });
+
+  it("uses complete summaries immediately and refreshes the newest session without reloading the page", async () => {
+    const fetchLogs = jest.mocked(api.fetchImpersonationAuditLogs);
+    const completed = {
+      ...sampleEvents[0],
+      summary: { endedAt: "2026-02-01T10:05:00Z", pageCount: 123, blockedCount: 2 },
+    };
+    const newest = {
+      ...sampleEvents[0], eventId: "latest-start", sessionId: "latest-session",
+      timestamp: "2026-02-02T10:00:00Z", caeName: "Newest CAE",
+      summary: { endedAt: "2026-02-02T10:02:00Z", pageCount: 3, blockedCount: 0 },
+    };
+    fetchLogs
+      .mockResolvedValueOnce({ items: [completed], nextKey: "older-sessions", isSuperAdmin: true })
+      .mockResolvedValueOnce({ items: [newest, completed], nextKey: null, isSuperAdmin: true });
+
+    render(<ImpersonationAuditTab />);
+    await screen.findByText("5m 0s");
+    expect(screen.getByText("123 pages")).toBeInTheDocument();
+    expect(screen.queryByText("In progress")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await screen.findByText("Newest CAE");
+    expect(fetchLogs).toHaveBeenLastCalledWith(expect.objectContaining({
+      sessions_only: true, limit: 20, next_key: undefined,
+    }));
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Newest CAE");
+    expect(screen.getByText("2m 0s")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+  });
+
+  it("does not claim a session is still active when no exit was recorded", async () => {
+    jest.mocked(api.fetchImpersonationAuditLogs).mockResolvedValueOnce({
+      items: [{
+        ...sampleEvents[0],
+        summary: { endedAt: null, pageCount: 1, blockedCount: 0 },
+      }],
+      nextKey: null, isSuperAdmin: true,
+    });
+    render(<ImpersonationAuditTab />);
+    await screen.findByText("No exit recorded");
+    expect(screen.queryByText("In progress")).not.toBeInTheDocument();
+    expect(screen.queryByText("0s")).not.toBeInTheDocument();
+  });
+
+  it("hides historical permission probes and explains real denials without raw API names", async () => {
+    jest.mocked(api.fetchImpersonationAuditLogs).mockResolvedValueOnce({
+      items: [sampleEvents[0]], isSuperAdmin: true,
+    });
+    const timeline = jest.mocked(api.fetchImpersonationSessionTimeline);
+    timeline
+      .mockResolvedValueOnce({
+        items: [
+          sampleEvents[0],
+          { ...sampleEvents[2], eventId: "probe", eventType: "ACCESS_DENIED", urlPath: "/api/admin/context" },
+          { ...sampleEvents[2], eventId: "real-denial", eventType: "ACCESS_DENIED", urlPath: "/api/admin/private" },
+        ], nextKey: "timeline-page-2",
+      })
+      .mockResolvedValueOnce({ items: [sampleEvents[2]], nextKey: null });
+    render(<ImpersonationAuditTab />);
+    fireEvent.click(await screen.findByRole("button", { name: "View Timeline" }));
+
+    await screen.findByText("Change prevented");
+    expect(screen.getByText("Access denied")).toBeInTheDocument();
+    expect(screen.getByText("The customer does not have permission to access this resource.")).toBeInTheDocument();
+    expect(screen.getByText("This change was prevented because Customer View is read-only.")).toBeInTheDocument();
+    expect(screen.getAllByText("ACCESS_DENIED")).toHaveLength(1);
+    expect(screen.queryByText(/\/api\//)).not.toBeInTheDocument();
+    expect(timeline).toHaveBeenLastCalledWith("sess-100", "timeline-page-2");
   });
 
   it("allows continuing a partial search after an empty filtered page", async () => {

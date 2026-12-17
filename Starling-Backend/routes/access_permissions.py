@@ -4,10 +4,13 @@ Internal (MIPS staff) access-permission requests and approvals.
 Endpoints (all require a valid session):
   GET  /api/access-permissions/me                 - requester: own requests + status
   POST /api/access-permissions/requests           - requester: create a request (batch)
-  GET  /api/access-permissions/approvals          - approver (TicketsApproval / DownloadApproval / JSMAgentApproval groups): pending + failed items
-  POST /api/access-permissions/approvals/decision - approver: approve / decline one permission
-    GET  /api/access-permissions/approvals/history  - approver: own recorded approvals (paginated)
-  POST /api/access-permissions/approvals/retry    - approver: retry failed Entra execution
+  GET  /api/access-permissions/approvals          - approver (TicketsApproval / DownloadApproval / JSMAgentApproval groups)
+                                                       or read-only viewer (ACCESS_APPROVALS_VIEWER_GROUP_IDS): pending + failed items.
+                                                       Viewers see every pending item (not just their own stage) but the response's
+                                                       "canAct" field is false for them, and they get no approver-only group IDs.
+  POST /api/access-permissions/approvals/decision - approver only: approve / decline one permission
+    GET  /api/access-permissions/approvals/history  - approver or read-only viewer: all recorded approve/decline decisions, by any approver (paginated)
+  POST /api/access-permissions/approvals/retry    - approver only: retry failed Entra execution
 """
 
 import uuid
@@ -32,8 +35,10 @@ from services.access_permissions import (
     STATUS_PENDING,
     DecisionError,
     apply_decision,
+    approvers_for_stage,
     build_permission_item,
     configured_approver_group_ids,
+    configured_viewer_group_ids,
     find_permission_conflict,
     requestable_permission_keys,
     is_requester_eligible,
@@ -101,6 +106,9 @@ def _serialize_permission(item: Dict[str, Any], *, include_details: bool = False
         "currentApproverGroupId": item.get("currentApproverGroupId"),
         "currentApproverGroupLabel": stage_label_for_group(item.get("currentApproverGroupId")),
         "currentStageLabel": stage_label(item.get("currentStage")) if item.get("currentStage") else None,
+        # Fixed point-of-contact(s) for whoever the request is currently pending on
+        # (not a live Entra group-membership lookup). Empty once nothing is pending.
+        "pendingApproverUsers": approvers_for_stage(item.get("currentStage")),
         "approvals": [
             {
                 "stage": a.get("stage"),
@@ -153,10 +161,18 @@ def _build_me_response(email: str, session_groups: List[str]) -> Dict[str, Any]:
     items = get_access_permission_approvals_repo().list_by_requester(email)
     requests = _group_requests(items)
     available = requestable_permission_keys(items) if is_requester_eligible(email) else []
+    groups = session_groups or []
+    # "isApprover" gates nav visibility for the Access Approvals page; read-only viewers
+    # also need the link to show, even though they can't act (enforced server-side on
+    # /approvals, /approvals/decision, and /approvals/retry).
+    can_see_approvals = (
+        any(g in configured_approver_group_ids() for g in groups)
+        or any(g in configured_viewer_group_ids() for g in groups)
+    )
     return {
         "canRequest": bool(available),
         "requestablePermissions": available,
-        "isApprover": any(g in configured_approver_group_ids() for g in session_groups or []),
+        "isApprover": can_see_approvals,
         "conflicts": [list(pair) for pair in CONFLICTING_PERMISSIONS],
         "requests": requests,
     }
@@ -166,7 +182,10 @@ def _build_me_response(email: str, session_groups: List[str]) -> Dict[str, Any]:
 async def get_my_access_permissions(request: Request):
     session = _get_session(request)
     email = normalize_email(session.get("email", ""))
-    return _build_me_response(email, session.get("groups", []))
+    # Fresh groups (not the session's cached list from login time), same as /approvals,
+    # so newly added approver/viewer group membership shows up without re-login.
+    group_ids = await _get_fresh_group_ids(email, session.get("groups", []))
+    return _build_me_response(email, group_ids)
 
 
 @router.post("/access-permissions/requests")
@@ -253,14 +272,36 @@ async def _require_approver(request: Request):
     return email, group_ids, approver_groups
 
 
+async def _require_approver_or_viewer(request: Request):
+    """
+    Allow either a real approver (can act) or a read-only viewer (cannot act) onto
+    the Access Approvals page. Returns (email, group_ids, approver_groups, can_act).
+    """
+    session = _get_session(request)
+    email = normalize_email(session.get("email", ""))
+    group_ids = await _get_fresh_group_ids(email, session.get("groups", []))
+    approver_groups = [g for g in group_ids if g in configured_approver_group_ids()]
+    if approver_groups:
+        return email, group_ids, approver_groups, True
+    if any(g in configured_viewer_group_ids() for g in group_ids):
+        return email, group_ids, [], False
+    raise HTTPException(status_code=403, detail="Access Denied: you are not an access approver or viewer")
+
+
 @router.get("/access-permissions/approvals")
 async def list_access_permission_approvals(request: Request):
-    email, _group_ids, approver_groups = await _require_approver(request)
+    email, _group_ids, approver_groups, can_act = await _require_approver_or_viewer(request)
     repo = get_access_permission_approvals_repo()
 
-    pending: List[Dict[str, Any]] = []
-    for group_id in approver_groups:
-        pending.extend(repo.list_pending_for_group(group_id))
+    if can_act:
+        pending: List[Dict[str, Any]] = []
+        for group_id in approver_groups:
+            pending.extend(repo.list_pending_for_group(group_id))
+    else:
+        # Read-only viewers see every pending item, regardless of which stage/group it's on.
+        pending = [
+            i for i in repo.list_by_status(STATUS_PENDING) if str(i.get("sk", "")).startswith("PERMISSION#")
+        ]
     pending = [i for i in pending if normalize_email(i.get("requesterEmail", "")) != email]
     failed = [
         i for i in repo.list_by_status(STATUS_EXECUTION_FAILED) if str(i.get("sk", "")).startswith("PERMISSION#")
@@ -269,9 +310,12 @@ async def list_access_permission_approvals(request: Request):
     def by_created(item: Dict[str, Any]) -> str:
         return item.get("createdAt") or ""
 
+    serialized_pending = [_serialize_permission(i) for i in sorted(pending, key=by_created)]
+
     return {
         "approverGroupIds": approver_groups,
-        "pending": [_serialize_permission(i) for i in sorted(pending, key=by_created)],
+        "canAct": can_act,
+        "pending": serialized_pending,
         "failed": [_serialize_permission(i, include_details=True) for i in sorted(failed, key=by_created)],
     }
 
@@ -280,7 +324,7 @@ async def list_access_permission_approvals(request: Request):
 async def list_access_permission_history(
     request: Request, cursor: Optional[str] = Query(default=None, max_length=2048)
 ):
-    email, _group_ids, _approver_groups = await _require_approver(request)
+    _email, _group_ids, _approver_groups, _can_act = await _require_approver_or_viewer(request)
     last_key = None
     if cursor:
         try:
@@ -294,17 +338,17 @@ async def list_access_permission_history(
         except (ValueError, TypeError, UnicodeError):
             raise HTTPException(status_code=400, detail="Invalid history cursor")
 
-    items, next_key = get_access_permission_approvals_repo().list_approved_by_page(email, last_key)
+    items, next_key = get_access_permission_approvals_repo().list_all_decided_by_page(last_key)
     history = []
     for item in items:
         serialized = _serialize_permission(item, include_details=True)
-        my_approvals = [
+        decisions = [
             a for a in serialized["approvals"]
-            if a["decision"] == "approved" and normalize_email(a["approverEmail"] or "") == email
+            if a["decision"] in ("approved", "declined")
         ]
-        if my_approvals:
-            history.append({**serialized, "myApprovals": my_approvals})
-    history.sort(key=lambda i: max(a["decidedAt"] or "" for a in i["myApprovals"]), reverse=True)
+        if decisions:
+            history.append({**serialized, "decisions": decisions})
+    history.sort(key=lambda i: max(a["decidedAt"] or "" for a in i["decisions"]), reverse=True)
     return {
         "history": history,
         "nextCursor": base64.urlsafe_b64encode(json.dumps(next_key).encode()).decode() if next_key else None,

@@ -1,7 +1,7 @@
 import { readConfiguratorProjectTitleFromSession } from '@/utils/configurator/projectSession';
 import { getIpSocDisplayNameFromIpId } from '@/utils/configurator/ipSocLookup';
 import { parseConfiguratorRoute } from '@/utils/configurator/route';
-import { configuratorProjectPath } from '@/utils/configurator/urls';
+import { configuratorHubPath, configuratorProjectPath } from '@/utils/configurator/urls';
 import type { ConfiguratorBreadcrumb, ConfiguratorHeaderConfig } from '@/types/configurator/configStudio/configuratorHeaderTypes';
 
 export const UNTITLED_CONFIG_NAME = 'Untitled Config';
@@ -60,6 +60,17 @@ function studioHeaderConfig(
   };
 }
 
+/** Atlas Portal / Config Studio, plus the logo when the page belongs to one. */
+export function configuratorStudioCrumbs(logoId?: string | null): ConfiguratorBreadcrumb[] {
+  const crumbs: ConfiguratorBreadcrumb[] = [
+    { label: 'Atlas Portal', href: '/dashboard' },
+    { label: 'Config Studio', href: '/configurator' },
+  ];
+  const logo = logoId?.trim();
+  if (logo) crumbs.push({ label: logo, href: configuratorHubPath(logo) });
+  return crumbs;
+}
+
 /** Route-based header defaults before any `setHeader` override from pages. */
 export function defaultsForPath(
   pathname: string,
@@ -67,10 +78,7 @@ export function defaultsForPath(
 ): ConfiguratorHeaderConfig {
   const route = parseConfiguratorRoute(pathname);
 
-  const baseCrumbs: ConfiguratorBreadcrumb[] = [
-    { label: 'Dev Tools', href: '/customerportal' },
-    { label: 'Config Studio', href: '/configurator' },
-  ];
+  const baseCrumbs = configuratorStudioCrumbs();
 
   const withAction = (
     title: string,

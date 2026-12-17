@@ -7,8 +7,9 @@ Data model:
 - ttl (Number, Unix epoch timestamp in seconds for 30-day auto-deletion)
 - ticket_key (String, Optional)
 - sender_email (String)
-- status (String: "PROCESSING" | "ACCEPTED" | "ACCEPTED_PARSER_WARN" | "REJECTED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NO_MATCH" | "COMMENT_AMBIGUOUS")
+- status (String: "PROCESSING" | "RETRYABLE" | "ACCEPTED" | "ACCEPTED_PARSER_WARN" | "REJECTED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NO_MATCH" | "COMMENT_AMBIGUOUS")
 - reason (String, Optional error or rejection explanation)
+- attachment_progress (Map, Optional per-attachment upload checkpoints)
 - subject (String, Optional)
 - s3_bucket (String, Optional)
 - s3_key (String, Optional)
@@ -22,7 +23,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 import boto3
-from boto3.dynamodb.conditions import Attr
+from botocore.exceptions import ClientError
 from utils.logger import logger
 
 
@@ -69,14 +70,18 @@ class InboundEmailLogsRepo:
             return False
 
         try:
-            response = self.table.scan(
-                FilterExpression=Attr("inbound_message_id").eq(clean_id) & Attr("status").eq("ACCEPTED"),
-                Limit=1,
+            response = self.table.get_item(
+                Key={"inbound_message_id": clean_id},
+                ConsistentRead=True,
             )
-            return len(response.get("Items", [])) > 0
+            return (response.get("Item") or {}).get("status") in {
+                "ACCEPTED", "ACCEPTED_PARSER_WARN", "REJECTED", "UNAUTHENTICATED",
+                "FORBIDDEN", "NO_MATCH", "COMMENT_AMBIGUOUS",
+            }
         except Exception as ex:
-            logger.error(f"Failed to check deduplication log for message_id '{clean_id}': {ex}")
-            return False
+            logger.error("Inbound deduplication read failed. table=%s msg_id=%s error_type=%s",
+                         self.table_name, clean_id, type(ex).__name__)
+            raise
 
     def claim_processing(
         self,
@@ -94,8 +99,8 @@ class InboundEmailLogsRepo:
         Returns False if another worker already claimed it (duplicate — skip).
 
         Uses attribute_not_exists(inbound_message_id) so only one concurrent worker wins.
-        The record is written with status=PROCESSING and updated to a terminal status
-        (ACCEPTED / REJECTED / COMMENT_AMBIGUOUS) once the outcome is known.
+        RETRYABLE claims can be atomically reacquired for a safe retry. Other existing
+        claims are treated as duplicates.
         """
         clean_id = (inbound_message_id or "").strip("<> ").strip()
         if not clean_id:
@@ -114,6 +119,7 @@ class InboundEmailLogsRepo:
             "subject": subject or "",
             "s3_bucket": s3_bucket or "",
             "s3_key": s3_key or "",
+            "attachment_progress": {},
         }
 
         try:
@@ -123,10 +129,91 @@ class InboundEmailLogsRepo:
             )
             return True
         except self.table.meta.client.exceptions.ConditionalCheckFailedException:
-            logger.info(f"claim_processing: inbound_message_id '{clean_id}' already claimed — duplicate.")
-            return False
+            try:
+                self.table.update_item(
+                    Key={"inbound_message_id": clean_id},
+                    UpdateExpression="SET #s = :processing, sender_email = :sender, "
+                    "ticket_key = :tk, subject = :subject, s3_bucket = :bucket, s3_key = :key",
+                    ConditionExpression="#s = :retryable",
+                    ExpressionAttributeNames={"#s": "status"},
+                    ExpressionAttributeValues={
+                        ":processing": "PROCESSING",
+                        ":retryable": "RETRYABLE",
+                        ":sender": item["sender_email"],
+                        ":tk": item["ticket_key"],
+                        ":subject": item["subject"],
+                        ":bucket": item["s3_bucket"],
+                        ":key": item["s3_key"],
+                    },
+                )
+                return True
+            except self.table.meta.client.exceptions.ConditionalCheckFailedException:
+                return False
+            except Exception as ex:
+                logger.error("Inbound retry claim failed. table=%s msg_id=%s error_type=%s",
+                             self.table_name, clean_id, type(ex).__name__)
+                raise
         except Exception as ex:
-            logger.error(f"claim_processing: DynamoDB write failed for '{clean_id}': {ex}")
+            logger.error("Inbound processing claim failed. table=%s msg_id=%s error_type=%s",
+                         self.table_name, clean_id, type(ex).__name__)
+            raise
+
+    def get_attachment_progress(self, inbound_message_id: str) -> Dict[str, Any]:
+        clean_id = (inbound_message_id or "").strip("<> ").strip()
+        if not clean_id:
+            return {}
+        try:
+            response = self.table.get_item(
+                Key={"inbound_message_id": clean_id},
+                ConsistentRead=True,
+            )
+        except ClientError as ex:
+            error = ex.response.get("Error", {})
+            logger.exception(
+                "Inbound attachment progress failed. operation=GetItem table=%s msg_id=%s error_code=%s error_message=%s",
+                self.table_name, clean_id, error.get("Code"), error.get("Message"),
+            )
+            raise
+        item = response.get("Item") or {}
+        progress = item.get("attachment_progress")
+        return progress if isinstance(progress, dict) else {}
+
+    def mark_retryable(self, inbound_message_id: str) -> None:
+        """Release only pre-comment PROCESSING claims; never reopen a comment submission."""
+        clean_id = inbound_message_id.strip("<> ").strip()
+        try:
+            self.table.update_item(
+                Key={"inbound_message_id": clean_id},
+                UpdateExpression="SET #s = :retryable",
+                ConditionExpression="#s = :processing",
+                ExpressionAttributeNames={"#s": "status"},
+                ExpressionAttributeValues={":retryable": "RETRYABLE", ":processing": "PROCESSING"},
+            )
+        except self.table.meta.client.exceptions.ConditionalCheckFailedException:
+            return
+
+    def update_attachment_progress(
+        self,
+        inbound_message_id: str,
+        attachment_key: str,
+        checkpoint: Dict[str, Any],
+    ) -> None:
+        clean_id = (inbound_message_id or "").strip("<> ").strip()
+        if not clean_id:
+            raise ValueError("Inbound message ID is required for attachment checkpoint")
+        try:
+            self.table.update_item(
+                Key={"inbound_message_id": clean_id},
+                UpdateExpression="SET attachment_progress.#attachment = :checkpoint",
+                ExpressionAttributeNames={"#attachment": attachment_key},
+                ExpressionAttributeValues={":checkpoint": checkpoint},
+            )
+        except ClientError as ex:
+            error = ex.response.get("Error", {})
+            logger.exception(
+                "Inbound attachment progress failed. operation=UpdateItem table=%s msg_id=%s error_code=%s error_message=%s",
+                self.table_name, clean_id, error.get("Code"), error.get("Message"),
+            )
             raise
 
     def update_claim_status(
@@ -136,11 +223,13 @@ class InboundEmailLogsRepo:
         status: str,
         reason: Optional[str] = None,
         ticket_key: Optional[str] = None,
+        raise_on_error: bool = False,
     ) -> None:
         """
         Update the status of an existing PROCESSING claim to its terminal state.
         Silently logs on failure — the claim record already exists so deduplication
-        is still effective even if this update does not land.
+        is still effective even if this update does not land, unless raise_on_error
+        is requested by a caller that must not treat a failed update as successful.
         """
         clean_id = (inbound_message_id or "").strip("<> ").strip()
         if not clean_id:
@@ -157,7 +246,10 @@ class InboundEmailLogsRepo:
                 },
             )
         except Exception as ex:
-            logger.error(f"update_claim_status: failed to update '{clean_id}' to '{status}': {ex}")
+            logger.error("Inbound status update failed. msg_id=%s status=%s error_type=%s",
+                         clean_id, status, type(ex).__name__)
+            if raise_on_error:
+                raise
 
     def create_log(
         self,
@@ -200,6 +292,8 @@ class InboundEmailLogsRepo:
                 f"status={status} msg_id={clean_msg_id}"
             )
         except Exception as ex:
-            logger.error(f"Failed to write inbound email log to DynamoDB table '{self.table_name}': {ex}")
+            logger.error("Inbound audit write failed. table=%s msg_id=%s status=%s error_type=%s",
+                         self.table_name, clean_msg_id, status, type(ex).__name__)
+            raise
 
         return item

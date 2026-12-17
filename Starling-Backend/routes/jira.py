@@ -8,27 +8,17 @@ Provides endpoints for:
 """
 
 from config.constants import (
-    EMAIL_LIST_CUSTOM_FIELD,
     INTERNAL_PRIORITY_CUSTOM_FIELD,
     PRODUCT_L1_CUSTOM_FIELD,
-    ORGANIZATIONS_CUSTOM_FIELD,
     SUPPORT_REQUEST_TYPE_CUSTOM_FIELD,
     EVAL_PRODUCT_CUSTOM_FIELD,
-    EVAL_DURATION_CUSTOM_FIELD,
     EVAL_LICENSE_TYPE_CUSTOM_FIELD,
-    REQUEST_PARTICIPANTS_CUSTOM_FIELD,
-    INTERNAL_CC_CUSTOM_FIELD,
     RESTRICTED_ORG_AGENT_GROUP,
     RESTRICTED_LABEL,
-    SITEID_CUSTOM_FIELD,
-    TRACKING_NUMBER_CUSTOM_FIELD,
     BLOCKED_EXTENSIONS,
     EVAL_LICENSE_PARENT_ACCOUNT_ID,
-    CUSTOMER_LOGO_CUSTOM_FIELD,
-    SUPPORT_CASE_CUSTOM_FIELD,
     OCCURRED_AT_CUSTOM_FIELD,
     LINKED_ISSUE_PRODUCT_HIERARCHY_CUSTOM_FIELD,
-    RESUBMITTED_FOR_REVIEW,
 )
 from fastapi import APIRouter, HTTPException, Cookie, Request, Form, File, UploadFile, Body, Response, Header, Query
 from fastapi.responses import JSONResponse
@@ -54,6 +44,11 @@ from collections import OrderedDict
 
 from services.dynamo_db_service import DynamoDbService
 from features.jira.helpers.helper import (
+    _filter_linked_issues_for_customer,
+    _parse_field_values,
+    _populate_linked_issue_custom_fields,
+    reconcile_linked_issue_custom_fields,
+    _sync_linked_issue_custom_fields_on_unlink,
     _enrich_ticket_reporter_emails,
     _ensure_requester_account_id,
     _get_site_ids_and_user_existence_from_entra,
@@ -61,27 +56,25 @@ from features.jira.helpers.helper import (
     _get_user_account_type_with_retry,
     _provision_readonly_agent_for_email_list,
     _comment_is_internal_from_jira,
-    _is_agent_user,
     _is_gtc_user,
     _is_jira_comment_author,
-    _normalize_and_validate_email_list,
-    _normalize_workflow_status,
+    _normalize_and_validate_email_list,  # noqa: F401  re-export for tests
     _product_service,
     _resolve_account_info,
     _resolve_eval_labels_matching_eccn_search,
     _resolve_legacy_comment_emails,
     _ticket_candidate_records,
 )
-from features.jira.schemas import TicketSearchRequest
+from features.jira.schemas import (
+    CreateLinkedRequest,  # noqa: F401  re-export for existing route tests
+    LinkExistingIssuesRequest,  # noqa: F401  re-export for existing route tests
+    TicketSearchRequest,
+)
 from utils.logger import logger
 from utils.session import get_user_session_data, validate_user_session
 from utils.jira_client import (
-    get_field_changes,
     get_jira_client,
-    get_jira_priorty_options,
-    is_relates_link,
-    is_portal_or_un_ticket,
-    is_portal_support_request,
+    get_jira_priorty_options,  # noqa: F401  re-export for existing route tests
 )
 from config.jira_mapping import get_jira_orgs_for_groups, get_jira_org_for_groups, is_jira_enabled
 from config.settings import settings
@@ -89,8 +82,6 @@ from features.jira.routes import get_tickets
 from features.jira.services.eval_service import (
     _enrich_eval_status_duration,
     assert_customer_eval_ticket_access,
-    trade_compliance_transition_block_reason,
-    try_update_eval_duration_only,
 )
 from typing import Union, Optional, List, Dict, Any
 import asyncio
@@ -101,13 +92,8 @@ router = APIRouter()
 
 
 
-def _normalize_tracking_number(value: Any) -> Optional[str]:
-    """Normalize Tracking Number to a plain string. Empty clears the field."""
-    if value is None:
-        return None
-    text = str(value).strip()
-    return text or None
-
+# Re-export tracking-number helper for backward-compatible imports (tests).
+from features.jira.helpers.helper import _normalize_tracking_number  # noqa: F401
 
 # Re-export ADF/comment helpers for backward-compatible imports (tests + attachments).
 from features.jira.helpers.adf_helper import (  # noqa: F401
@@ -183,11 +169,25 @@ async def get_user_site_ids(
 async def get_jira_config(user_session: Optional[str] = Cookie(None)):
     """Get JIRA configuration for the frontend (requires authorization)"""
     session_data = validate_user_session(user_session)
+    from features.jira.services.training_service import get_online_bu_approval_users
+    user_email = (session_data.get("email") or "").strip().lower()
+    account_type = str(session_data.get("accountType") or "").strip().lower()
+    bu_approvers = get_online_bu_approval_users()
+    if user_email and user_email in bu_approvers and not account_type and is_jira_enabled():
+        jira_client = get_jira_client()
+        if jira_client:
+            account_type, _ = await _resolve_account_info(session_data, jira_client, user_email)
+    can_approve_online_training = bool(
+        account_type == "atlassian" and user_email and user_email in bu_approvers
+    )
     return {
         "service_desk_id": settings.JIRA_SERVICE_DESK_ID,
         "support_request_type_id": settings.JIRA_SUPPORT_REQUEST_TYPE_ID,
         "access_request_type_id": settings.JIRA_ACCESS_REQUEST_TYPE_ID,
         "eval_request_type_id": settings.JIRA_EVAL_REQUEST_TYPE_ID,
+        "training_request_type_id": settings.JIRA_TRAINING_REQUEST_TYPE_ID,
+        "training_product_name": settings.TRAINING_PRODUCT_NAME,
+        "can_approve_online_training": can_approve_online_training,
         "gf_eval_request_type_id": settings.JIRA_GF_EVAL_REQUEST_TYPE_ID,
         "eval_license_requester_group_id": settings.EVAL_LICENSE_REQUESTER_GROUP_ID,
 
@@ -198,6 +198,7 @@ async def get_jira_config(user_session: Optional[str] = Cookie(None)):
             "internal_priority": settings.JIRA_INTERNAL_PRIORITY_CUSTOM_FIELD,
             "support_request_type": settings.JIRA_SUPPORT_REQUEST_TYPE_CUSTOM_FIELD,
             "eval_product": settings.JIRA_EVAL_PRODUCT_CUSTOM_FIELD,
+            "training_product": settings.JIRA_TRAINING_REQUEST_PRODUCT_CUSTOM_FIELD,
             "eval_duration": settings.JIRA_EVAL_DURATION_CUSTOM_FIELD,
             "license_type": settings.JIRA_EVAL_LICENSE_TYPE_CUSTOM_FIELD or settings.JIRA_GF_EVAL_LICENSE_TYPE_CUSTOM_FIELD,
             "gf_eval_product": settings.JIRA_GF_EVAL_PRODUCT_CUSTOM_FIELD,
@@ -232,38 +233,8 @@ async def get_jira_metadata(user_session: Optional[str] = Cookie(None)):
 
 activityLogger = ActivityLogger()  # create instance once
 
-class ParticipantManagement(BaseModel):
-    add: Optional[List[str]] = None
-    remove: Optional[List[str]] = None
-
-class UpdateTicketRequest(BaseModel):
-    fields: Optional[Dict[str, Any]] = None
-    participants: Optional[ParticipantManagement] = None
-    watchers: Optional[ParticipantManagement] = None # Legacy alias for backward compatibility
-
 class UpdateCommentRequest(BaseModel):
     comment: str
-
-class IssueTransitionRequest(BaseModel):
-    transition_id: str
-
-
-class CreateLinkedRequest(BaseModel):
-    projectId: str
-    issueTypeId: str
-    priorityId: str
-    summary: str
-    description: str
-    occurredAt: Optional[str] = None
-    projectName: Optional[str] = None
-    projectKey: Optional[str] = None
-    productL1: Optional[str] = None
-    productL2: Optional[str] = None
-
-class LinkExistingIssuesRequest(BaseModel):
-    issueKeys: List[str]
-    linkType: Optional[str] = "Relates"
-    organization: Optional[str] = None
 
 
 @router.get("/jira/organization")
@@ -359,1146 +330,14 @@ async def get_jira_organization(user_session: Optional[str] = Cookie(None)):
         logger.error(traceback.format_exc())
         raise HTTPException(status_code=500, detail="Internal server error")
 
-async def _filter_linked_issues_for_customer(
-    linked_issues: List[Dict[str, Any]],
-    account_id: Optional[str],
-    jira_client
-) -> List[Dict[str, Any]]:
-    if not account_id or not linked_issues:
-        return linked_issues
-    try:
-        org_res = await jira_client.get_user_organizations(account_id)
-        cust_org_names = set()
-        if org_res.get("success") and org_res.get("organizations"):
-            for o in org_res["organizations"]:
-                name = o.get("name") if isinstance(o, dict) else str(o)
-                if name:
-                    cust_org_names.add(name.strip().lower())
-        if not cust_org_names:
-            return linked_issues
-
-        filtered = []
-        for it in linked_issues:
-            key = it.get("jiraId") or it.get("id") or ""
-            if not is_portal_or_un_ticket(key):
-                filtered.append(it)
-                continue
-            item_org = (it.get("organization") or "").strip().lower()
-            if not item_org or any(co in item_org for co in cust_org_names):
-                filtered.append(it)
-        return filtered
-    except Exception as ex:
-        logger.warning(f"Error filtering linked issues for customer: {ex}")
-        return linked_issues
-
-
-@router.get("/jira/linked-requests")
-async def get_all_linked_requests(
-    ticket_key: Optional[str] = None,
-    site_id: Optional[str] = None,
-    filter: Optional[str] = None,
-    user_session: Optional[str] = Cookie(None)
-):
-    """
-    Get all linked issues for the current user context.
-    - If ticket_key is provided, gets linked issues for that specific ticket.
-    - If customer account or filter is 'My Site Id Requests', restricts by allowed site IDs.
-    - If agent account, gets linked requests across projects.
-    """
-    try:
-        session_data = validate_user_session(user_session)
-
-        if not is_jira_enabled():
-            return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
-
-        jira_client = get_jira_client()
-        if not jira_client:
-            raise HTTPException(status_code=500, detail="JIRA client not available")
-
-        account_type = session_data.get("accountType")
-        user_email = session_data.get("email")
-        user_groups = session_data.get("groups", [])
-        exclude_restricted = (account_type in ("atlassian", "readonlyagent")) and (RESTRICTED_ORG_AGENT_GROUP not in user_groups)
-
-        # If specific ticket_key provided, return its linked issues
-        if ticket_key and ticket_key.strip() and ticket_key.strip().lower() != "all":
-            result = await jira_client.get_linked_issues(ticket_key.strip(), exclude_restricted=exclude_restricted)
-            if not result.get("success"):
-                if result.get("status_code") == 404:
-                    raise HTTPException(status_code=404, detail="Ticket not found")
-                return JSONResponse(
-                    status_code=result.get("status_code", 500),
-                    content={"success": False, "error": result.get("error", "Failed to fetch linked issues")}
-                )
-            linked_issues = result.get("linked_issues", [])
-            if account_type == "customer":
-                account_id = session_data.get("jiraAccountId") or session_data.get("accountId")
-                linked_issues = await _filter_linked_issues_for_customer(linked_issues, account_id, jira_client)
-            return {
-                "success": True,
-                "linked_issues": linked_issues,
-                "total": len(linked_issues)
-            }
-
-        site_ids = None
-        if account_type == "customer" or filter == "My Site Id Requests":
-            allowed_site_ids = await _get_site_ids_from_entra(user_email) if user_email else []
-            if site_id and site_id.strip() and site_id != "all":
-                req_sites = [s.strip() for s in site_id.split(",") if s.strip()]
-                site_ids = [s for s in req_sites if s in allowed_site_ids]
-            else:
-                site_ids = allowed_site_ids
-        elif site_id and site_id.strip() and site_id != "all":
-            site_ids = [s.strip() for s in site_id.split(",") if s.strip()]
-
-        result = await jira_client.get_all_linked_issues(
-            site_ids=site_ids,
-            exclude_restricted=exclude_restricted
-        )
-
-        if not result.get("success"):
-            return JSONResponse(
-                status_code=500,
-                content={"success": False, "error": result.get("error", "Failed to fetch all linked issues")}
-            )
-
-        linked_issues = result.get("linked_issues", [])
-        if account_type == "customer":
-            account_id = session_data.get("jiraAccountId") or session_data.get("accountId")
-            linked_issues = await _filter_linked_issues_for_customer(linked_issues, account_id, jira_client)
-
-        return {
-            "success": True,
-            "linked_issues": linked_issues,
-            "total": len(linked_issues)
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error getting all linked requests: {str(e)}")
-        logger.error(traceback.format_exc())
-        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
-
-@router.get("/jira/tickets/{ticket_key}/linked-requests")
-async def get_linked_requests(
-    ticket_key: str,
-    user_session: Optional[str] = Cookie(None)
-):
-    """
-    Get all linked issues for a given ticket key.
-    """
-    try:
-        session_data = validate_user_session(user_session)
-
-        if not is_jira_enabled():
-            return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
-
-        jira_client = get_jira_client()
-        if not jira_client:
-            raise HTTPException(status_code=500, detail="JIRA client not available")
-
-        account_type = session_data.get("accountType")
-        user_groups = session_data.get("groups", [])
-        exclude_restricted = (account_type in ("atlassian", "readonlyagent")) and (RESTRICTED_ORG_AGENT_GROUP not in user_groups)
-
-        result = await jira_client.get_linked_issues(ticket_key, exclude_restricted=exclude_restricted)
-
-        if not result.get("success"):
-            if result.get("status_code") == 404:
-                raise HTTPException(status_code=404, detail="Ticket not found")
-            return JSONResponse(
-                status_code=result.get("status_code", 500),
-                content={"success": False, "error": result.get("error", "Failed to fetch linked issues")}
-            )
-
-        linked_issues = result.get("linked_issues", [])
-        if account_type == "customer":
-            account_id = session_data.get("jiraAccountId") or session_data.get("accountId")
-            linked_issues = await _filter_linked_issues_for_customer(linked_issues, account_id, jira_client)
-
-        # Self-healing: trigger background reconciliation for linked R&D issues to repair any out-of-sync fields
-        for item in linked_issues:
-            lkey = item.get("jiraId")
-            if lkey and not is_portal_or_un_ticket(lkey):
-                asyncio.create_task(reconcile_linked_issue_custom_fields(jira_client, lkey))
-
-        return {
-            "success": True,
-            "linked_issues": linked_issues,
-            "total": result.get("total", len(linked_issues))
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error getting linked requests: {str(e)}")
-        logger.error(traceback.format_exc())
-        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
-
-@router.post("/jira/tickets/{ticket_key}/linked-requests")
-async def create_linked_request(
-    ticket_key: str,
-    request_data: CreateLinkedRequest,
-    user_session: Optional[str] = Cookie(None)
-):
-    """
-    Create a new issue and link it to an existing ticket
-    """
-    try:
-        session_data = validate_user_session(user_session)
-        
-        if not is_jira_enabled():
-            return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
-
-        jira_client = get_jira_client()
-        if not jira_client:
-            raise HTTPException(status_code=500, detail="JIRA client not available")
-
-        account_type, _ = await _resolve_account_info(session_data, jira_client)
-        if account_type == "readonlyagent":
-            return JSONResponse(status_code=403, content={"success": False, "error": "Read-only agents cannot create linked requests"})
-
-        # Resolve reporter from logged-in user session
-        account_id = session_data.get("accountId")
-        if not account_id:
-            user_email = session_data.get("email")
-            if user_email:
-                try:
-                    account_info = await jira_client.get_user_account_type(user_email)
-                    if isinstance(account_info, dict) and account_info.get("accountId"):
-                        account_id = account_info.get("accountId")
-                except Exception as e:
-                    logger.warning(f"Failed to lookup Jira account ID for {user_email}: {e}")
-
-        # 1. Create the new issue
-        issue_payload = {
-            "fields": {
-                "project": {"id": request_data.projectId},
-                "issuetype": {"id": request_data.issueTypeId},
-                "priority": {"id": request_data.priorityId},
-                "summary": request_data.summary,
-                "description": {
-                    "type": "doc",
-                    "version": 1,
-                    "content": [
-                        {
-                            "type": "paragraph",
-                            "content": [
-                                {
-                                    "type": "text",
-                                    "text": request_data.description
-                                }
-                            ]
-                        }
-                    ]
-                }
-            }
-        }
-
-        if account_id:
-            issue_payload["fields"]["reporter"] = {"id": account_id}
-            logger.info(f"Setting reporter on linked issue to accountId: {account_id}")
-
-        # Some Jira instances accept "name" instead of "id" for project/issuetype/priority if passed as strings instead of digits
-        # but the frontend usually passes IDs from the new endpoints.
-        # Fallback handling just in case:
-        if not request_data.projectId.isdigit():
-            issue_payload["fields"]["project"] = {"key": request_data.projectId}
-            
-        if not request_data.priorityId.isdigit():
-            issue_payload["fields"]["priority"] = {"name": request_data.priorityId}
-
-        if request_data.occurredAt and OCCURRED_AT_CUSTOM_FIELD:
-            val = request_data.occurredAt.strip()
-            if val:
-                issue_payload["fields"][OCCURRED_AT_CUSTOM_FIELD] = {"id": val} if val.isdigit() else {"value": val}
-
-        # Check if project has Product Hierarchy in DynamoDB
-        dynamo_service = DynamoDbService()
-        candidates = []
-        if request_data.projectName and request_data.projectName.strip():
-            candidates.append(request_data.projectName.strip())
-        if request_data.projectKey and request_data.projectKey.strip():
-            candidates.append(request_data.projectKey.strip())
-        if request_data.projectId and not request_data.projectId.isdigit():
-            candidates.append(request_data.projectId.strip())
-
-        try:
-            all_projs_res = await jira_client.get_all_projects()
-            if all_projs_res.get("success"):
-                for p in all_projs_res.get("data", []):
-                    pid_match = str(p.get("id")) == str(request_data.projectId)
-                    pkey_match = str(p.get("key", "")).upper() == str(request_data.projectId).upper()
-                    pname_match = str(p.get("name", "")).upper() == str(request_data.projectId).upper()
-                    if pid_match or pkey_match or pname_match:
-                        if p.get("name") and p["name"] not in candidates:
-                            candidates.append(p["name"])
-                        if p.get("key") and p["key"] not in candidates:
-                            candidates.append(p["key"])
-                        break
-        except Exception as e:
-            logger.warning(f"Failed to lookup project in Jira for {request_data.projectId}: {e}")
-
-        matched_dynamo_project = None
-        hierarchy_items = []
-        for cand in candidates:
-            items = await dynamo_service.get_product_hierarchy_for_project(cand)
-            if items:
-                matched_dynamo_project = cand
-                hierarchy_items = items
-                break
-
-        if matched_dynamo_project and hierarchy_items:
-            expected_l1 = hierarchy_items[0].get("l1", "").strip()
-            l1_input = (request_data.productL1 or "").strip()
-            l2_input = (request_data.productL2 or "").strip()
-
-            if not l1_input or l1_input != expected_l1:
-                return JSONResponse(
-                    status_code=400,
-                    content={"success": False, "error": f"Invalid Product L1 for project {matched_dynamo_project}. Expected: {expected_l1}"}
-                )
-            if not l2_input:
-                return JSONResponse(
-                    status_code=400,
-                    content={"success": False, "error": f"Product L2 is required for project {matched_dynamo_project}"}
-                )
-
-            product_id = await dynamo_service.get_product_id_for_l2(matched_dynamo_project, expected_l1, l2_input)
-            if not product_id:
-                return JSONResponse(
-                    status_code=400,
-                    content={"success": False, "error": f"Invalid Product L2 '{l2_input}' selected for project {matched_dynamo_project}"}
-                )
-
-            custom_field_key = LINKED_ISSUE_PRODUCT_HIERARCHY_CUSTOM_FIELD
-            if not custom_field_key:
-                logger.error("JIRA_LINKED_ISSUE_PRODUCT_HIERARCHY_CUSTOM_FIELD is not configured in settings")
-                return JSONResponse(
-                    status_code=500,
-                    content={"success": False, "error": "Product Hierarchy custom field is not configured on the server"}
-                )
-            issue_payload["fields"][custom_field_key] = {
-                "L1": expected_l1,
-                "L2": l2_input,
-                "L3": "",
-                "L4": "",
-                "productId": str(product_id)
-            }
-            logger.info(f"Product Hierarchy payload for {matched_dynamo_project} on {custom_field_key}: {issue_payload['fields'][custom_field_key]}")
-
-        create_result = await jira_client.create_core_issue(issue_payload)
-
-        if not create_result.get("success"):
-            return JSONResponse(
-                status_code=500,
-                content={"success": False, "error": create_result.get("error", "Failed to create issue")}
-            )
-
-        new_issue_key = create_result["data"].get("key")
-
-        if not new_issue_key:
-            return JSONResponse(
-                status_code=500,
-                content={"success": False, "error": "Issue created but no key returned"}
-            )
-
-        project_key = settings.JIRA_PROJECT_KEY or "UN"
-        clean_ticket_key = ticket_key.strip()
-        if clean_ticket_key.isdigit():
-            clean_ticket_key = f"{project_key}-{clean_ticket_key}"
-
-        # 2. Link the new issue to the existing ticket
-        link_result = await jira_client.link_issues(
-            inward_issue_key=clean_ticket_key,
-            outward_issue_key=new_issue_key,
-            link_type_name="Relates"
-        )
-
-        if link_result.get("success"):
-            # Populate Customer Logo and Support Case custom fields on newly created linked issue
-            await _populate_linked_issue_custom_fields(
-                jira_client=jira_client,
-                parent_ticket_key=clean_ticket_key,
-                linked_issue_key=new_issue_key
-            )
-
-        if not link_result.get("success"):
-            # We created the issue but failed to link it
-            return {
-                "success": True,
-                "message": f"Issue {new_issue_key} created, but failed to link to {ticket_key}.",
-                "issue_key": new_issue_key,
-                "link_error": link_result.get("error")
-            }
-
-        return {
-            "success": True,
-            "message": f"Successfully created and linked {new_issue_key} to {ticket_key}.",
-            "issue_key": new_issue_key
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error creating linked request: {str(e)}")
-        logger.error(traceback.format_exc())
-        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
-
-@router.get("/jira/tickets/{ticket_key}/search-linkable-issues")
-async def search_linkable_issues(
-    ticket_key: str,
-    query: Optional[str] = "",
-    project: Optional[str] = None,
-    organization: Optional[str] = None,
-    limit: Optional[int] = 20,
-    user_session: Optional[str] = Cookie(None)
-):
-    """
-    Search for Jira issues that can be linked to the current ticket,
-    restricted strictly to allowed projects (matching projectOptions).
-    Support Requests are scoped to the same organization.
-    """
-    try:
-        session_data = validate_user_session(user_session)
-
-        if not is_jira_enabled():
-            return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
-
-        jira_client = get_jira_client()
-        if not jira_client:
-            raise HTTPException(status_code=500, detail="JIRA client not available")
-
-        account_type = session_data.get("accountType")
-        user_groups = session_data.get("groups", [])
-        exclude_restricted = (account_type in ("atlassian", "readonlyagent")) and (RESTRICTED_ORG_AGENT_GROUP not in user_groups)
-
-        resolved_org = (organization or "").strip()
-        if resolved_org in ("—", "None", "undefined"):
-            resolved_org = ""
-
-        if not resolved_org and ticket_key:
-            clean_ticket_key = ticket_key.strip()
-            if clean_ticket_key.isdigit():
-                prefix = getattr(settings, "JIRA_PROJECT_KEY", None) or "UN"
-                clean_ticket_key = f"{prefix}-{clean_ticket_key}"
-            try:
-                parent_ticket = await jira_client.get_ticket_by_key(clean_ticket_key)
-                if parent_ticket and parent_ticket.get("organizations"):
-                    orgs = parent_ticket["organizations"]
-                    if isinstance(orgs, list) and orgs:
-                        first_org = orgs[0]
-                        resolved_org = first_org.get("name", "") if isinstance(first_org, dict) else str(first_org)
-                    elif isinstance(orgs, str):
-                        resolved_org = orgs
-            except Exception as ex:
-                logger.warning(f"Could not resolve parent ticket {clean_ticket_key} organization: {ex}")
-
-        result = await jira_client.search_linkable_issues(
-            query=query or "",
-            current_issue_key=ticket_key,
-            project_key=project,
-            limit=limit or 20,
-            exclude_restricted=exclude_restricted,
-            organization=resolved_org
-        )
-
-        if not result.get("success"):
-            return JSONResponse(
-                status_code=500,
-                content={"success": False, "error": result.get("error", "Failed to search linkable issues")}
-            )
-
-        return {
-            "success": True,
-            "issues": result.get("issues", []),
-            "total": result.get("total", 0)
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error searching linkable issues for {ticket_key}: {str(e)}")
-        logger.error(traceback.format_exc())
-        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
-
-
-def _parse_field_values(raw_value: Any) -> List[str]:
-    """Parse a Jira custom field value (string, list, or dict) into a list of non-empty strings."""
-    if not raw_value:
-        return []
-    if isinstance(raw_value, str):
-        return [v.strip() for v in raw_value.split(",") if v.strip()]
-    if isinstance(raw_value, list):
-        items = []
-        for item in raw_value:
-            if isinstance(item, str):
-                items.extend([v.strip() for v in item.split(",") if v.strip()])
-            elif isinstance(item, dict):
-                val = item.get("name") or item.get("value") or ""
-                if val:
-                    items.append(str(val).strip())
-        return items
-    if isinstance(raw_value, dict):
-        val = raw_value.get("name") or raw_value.get("value") or ""
-        if val:
-            return [str(val).strip()]
-    return [str(raw_value).strip()]
-
-
-async def _populate_linked_issue_custom_fields(
-    jira_client,
-    parent_ticket_key: str,
-    linked_issue_key: str,
-    org_name: Optional[str] = None
-) -> Dict[str, Any]:
-    """
-    Populate Customer Logo and Support Case custom fields on a linked Jira issue.
-    - Customer Logo: Organization name of the parent ATLPORTAL ticket.
-      If the field already has value(s), appends the new organization with a comma.
-    - Support Case: Ticket number/key of the parent ATLPORTAL ticket.
-      If the field already has value(s), appends the new ticket key with a comma.
-    """
-    try:
-        clean_linked = linked_issue_key.strip().upper()
-        if is_portal_or_un_ticket(clean_linked):
-            return {"success": True, "message": "Portal tickets do not have R&D custom fields"}
-
-        resolved_org = (org_name or "").strip()
-        if not resolved_org:
-            try:
-                parent_ticket = await jira_client.get_ticket_by_key(parent_ticket_key)
-                if parent_ticket and parent_ticket.get("organizations"):
-                    orgs = parent_ticket["organizations"]
-                    if isinstance(orgs, list) and orgs:
-                        first_org = orgs[0]
-                        resolved_org = first_org.get("name", "") if isinstance(first_org, dict) else str(first_org)
-                    elif isinstance(orgs, str):
-                        resolved_org = orgs
-            except Exception as ex:
-                logger.warning(f"Could not fetch parent ticket {parent_ticket_key} for organization name: {ex}")
-
-        # Fetch existing values of Customer Logo and Support Case on linked issue
-        current_fields = {}
-        try:
-            fields_to_fetch = [f for f in [CUSTOMER_LOGO_CUSTOM_FIELD, SUPPORT_CASE_CUSTOM_FIELD] if f]
-            if hasattr(jira_client, "get_issue_fields"):
-                res = await jira_client.get_issue_fields(linked_issue_key, fields_to_fetch)
-                if isinstance(res, dict):
-                    current_fields = res
-            elif hasattr(jira_client, "_make_request"):
-                res = await jira_client._make_request(
-                    "GET",
-                    f"/rest/api/3/issue/{linked_issue_key}",
-                    params={"fields": ",".join(fields_to_fetch)},
-                    force_basic=True
-                )
-                if isinstance(res, dict) and "fields" in res:
-                    current_fields = res.get("fields") or {}
-        except Exception as ex:
-            logger.warning(f"Could not fetch existing custom fields for {linked_issue_key}: {ex}")
-
-        fields_to_update = {}
-
-        if SUPPORT_CASE_CUSTOM_FIELD and parent_ticket_key:
-            existing_cases = _parse_field_values(current_fields.get(SUPPORT_CASE_CUSTOM_FIELD))
-            clean_parent = parent_ticket_key.strip()
-            parent_digits = clean_parent.split("-")[-1] if "-" in clean_parent else clean_parent
-
-            def _is_case_present(c_val: str) -> bool:
-                c_clean = c_val.strip().upper()
-                if c_clean == clean_parent.upper():
-                    return True
-                if "-" in c_clean and c_clean.split("-")[-1] == parent_digits:
-                    return True
-                return False
-
-            if clean_parent and not any(_is_case_present(c) for c in existing_cases):
-                existing_cases.append(clean_parent)
-            fields_to_update[SUPPORT_CASE_CUSTOM_FIELD] = ", ".join(existing_cases) if existing_cases else clean_parent
-
-        if CUSTOMER_LOGO_CUSTOM_FIELD and resolved_org:
-            existing_logos = _parse_field_values(current_fields.get(CUSTOMER_LOGO_CUSTOM_FIELD))
-            clean_org = resolved_org.strip()
-            if clean_org and not any(l.strip().lower() == clean_org.lower() for l in existing_logos):
-                existing_logos.append(clean_org)
-            fields_to_update[CUSTOMER_LOGO_CUSTOM_FIELD] = ", ".join(existing_logos) if existing_logos else clean_org
-
-        if not fields_to_update:
-            return {"success": True, "data": {}}
-
-        logger.info(f"Populating custom fields on {linked_issue_key} from {parent_ticket_key}: {fields_to_update}")
-        update_res = await jira_client.update_issue(linked_issue_key, fields_to_update)
-        return update_res
-    except Exception as e:
-        logger.error(f"Error populating custom fields on linked issue {linked_issue_key}: {e}")
-        return {"success": False, "error": str(e)}
-
-
-async def reconcile_linked_issue_custom_fields(
-    jira_client,
-    linked_issue_key: str,
-    unlinked_support_ticket_key: Optional[str] = None
-) -> Dict[str, Any]:
-    """
-    Reconcile Customer Logo and Support Case custom fields on a linked R&D Jira issue
-    so they accurately reflect the active relates links in Jira.
-    """
-    try:
-        clean_linked = linked_issue_key.strip().upper()
-        if is_portal_or_un_ticket(clean_linked):
-            return {"success": True, "message": "Portal tickets do not have R&D custom fields"}
-
-        needed_fields = ["issuelinks"]
-        if CUSTOMER_LOGO_CUSTOM_FIELD:
-            needed_fields.append(CUSTOMER_LOGO_CUSTOM_FIELD)
-        if SUPPORT_CASE_CUSTOM_FIELD:
-            needed_fields.append(SUPPORT_CASE_CUSTOM_FIELD)
-
-        fields_res = {}
-        if hasattr(jira_client, "get_issue_fields"):
-            res = await jira_client.get_issue_fields(clean_linked, needed_fields)
-            if isinstance(res, dict):
-                fields_res = res
-        elif hasattr(jira_client, "_make_request"):
-            res = await jira_client._make_request(
-                "GET",
-                f"/rest/api/3/issue/{clean_linked}",
-                params={"fields": ",".join(needed_fields)},
-                force_basic=True
-            )
-            if isinstance(res, dict) and "fields" in res:
-                fields_res = res.get("fields") or {}
-
-        # 1. Determine remaining linked support tickets from issuelinks
-        raw_links = fields_res.get("issuelinks", [])
-        clean_unlinked = unlinked_support_ticket_key.strip().upper() if unlinked_support_ticket_key else ""
-        unlinked_digits = clean_unlinked.split("-")[-1] if "-" in clean_unlinked else clean_unlinked
-
-        def _is_unlinked_match(rel_k: str) -> bool:
-            if not clean_unlinked:
-                return False
-            k = rel_k.strip().upper()
-            if k == clean_unlinked:
-                return True
-            if "-" in k and k.split("-")[-1] == unlinked_digits:
-                return True
-            return False
-
-        remaining_linked_support_keys = []
-        for link in raw_links:
-            if not is_relates_link(link):
-                continue
-            for direction in ("inwardIssue", "outwardIssue"):
-                related = link.get(direction)
-                if not related:
-                    continue
-                rel_key = (related.get("key") or "").strip().upper()
-                if not rel_key or rel_key == clean_linked or _is_unlinked_match(rel_key):
-                    continue
-                if is_portal_or_un_ticket(rel_key):
-                    if rel_key not in remaining_linked_support_keys:
-                        remaining_linked_support_keys.append(rel_key)
-
-        logger.info(
-            f"Active linked support tickets on {clean_linked}: {remaining_linked_support_keys}"
-        )
-
-        fields_to_update = {}
-
-        def _normalize_csv(val: Any) -> Optional[str]:
-            parsed = _parse_field_values(val)
-            return ", ".join(parsed) if parsed else None
-
-        if not remaining_linked_support_keys:
-            # All support requests are unlinked -> clear both fields if currently populated
-            if SUPPORT_CASE_CUSTOM_FIELD and _normalize_csv(fields_res.get(SUPPORT_CASE_CUSTOM_FIELD)) is not None:
-                fields_to_update[SUPPORT_CASE_CUSTOM_FIELD] = None
-            if CUSTOMER_LOGO_CUSTOM_FIELD and _normalize_csv(fields_res.get(CUSTOMER_LOGO_CUSTOM_FIELD)) is not None:
-                fields_to_update[CUSTOMER_LOGO_CUSTOM_FIELD] = None
-        else:
-            # Some support tickets remain linked
-            existing_cases = _parse_field_values(fields_res.get(SUPPORT_CASE_CUSTOM_FIELD))
-            existing_logos = _parse_field_values(fields_res.get(CUSTOMER_LOGO_CUSTOM_FIELD))
-
-            # New cases: keep existing that are still active, plus any active remaining support keys
-            new_cases = [c for c in existing_cases if not _is_unlinked_match(c) and c.strip().upper() in remaining_linked_support_keys]
-            for rk in remaining_linked_support_keys:
-                if rk not in [c.strip().upper() for c in new_cases]:
-                    new_cases.append(rk)
-
-            # Resolve organizations for active remaining support tickets
-            remaining_ticket_orgs = {}
-            for rk in remaining_linked_support_keys:
-                try:
-                    t_info = await jira_client.get_ticket_by_key(rk)
-                    if t_info:
-                        ret_key = str(t_info.get("key") or "").strip().upper()
-                        # Guard against static mocks returning mismatched keys
-                        if not ret_key or ret_key == rk or ret_key.split("-")[-1] == rk.split("-")[-1]:
-                            orgs = t_info.get("organizations")
-                            if isinstance(orgs, list) and orgs:
-                                first_org = orgs[0]
-                                org_val = first_org.get("name", "") if isinstance(first_org, dict) else str(first_org)
-                                if org_val:
-                                    remaining_ticket_orgs[rk] = org_val.strip()
-                            elif isinstance(orgs, str):
-                                remaining_ticket_orgs[rk] = orgs.strip()
-                except Exception as ex:
-                    logger.warning(f"Could not fetch remaining ticket {rk} for org: {ex}")
-
-            remaining_orgs_clean = {o.lower() for o in remaining_ticket_orgs.values() if o}
-
-            # Detect any support tickets that were removed (either explicitly unlinked or unlinked in Jira UI)
-            removed_tickets = []
-            if clean_unlinked:
-                removed_tickets.append(clean_unlinked)
-            for c in existing_cases:
-                c_clean = c.strip().upper()
-                if c_clean not in remaining_linked_support_keys and c_clean not in removed_tickets:
-                    removed_tickets.append(c_clean)
-
-            # Resolve organizations for the removed tickets
-            unlinked_orgs = set()
-            for ut in removed_tickets:
-                try:
-                    ut_info = await jira_client.get_ticket_by_key(ut)
-                    if ut_info:
-                        ret_key = str(ut_info.get("key") or "").strip().upper()
-                        if not ret_key or ret_key == ut or ret_key.split("-")[-1] == ut.split("-")[-1]:
-                            orgs = ut_info.get("organizations")
-                            if isinstance(orgs, list) and orgs:
-                                first_org = orgs[0]
-                                org_val = first_org.get("name", "") if isinstance(first_org, dict) else str(first_org)
-                                if org_val:
-                                    unlinked_orgs.add(org_val.strip().lower())
-                            elif isinstance(orgs, str) and orgs:
-                                unlinked_orgs.add(orgs.strip().lower())
-                except Exception as ex:
-                    logger.warning(f"Could not fetch unlinked ticket {ut} for org: {ex}")
-
-            # Reconcile new logos:
-            # 1. Start from existing logos
-            # 2. Only remove a logo if it belonged to an unlinked ticket AND no remaining ticket belongs to that same institution
-            new_logos = []
-            for logo in existing_logos:
-                logo_clean = logo.strip().lower()
-                if logo_clean in unlinked_orgs and logo_clean not in remaining_orgs_clean:
-                    continue
-                if logo not in new_logos:
-                    new_logos.append(logo)
-
-            # Fallback for 1:1 case if ticket orgs could not be fetched
-            if not unlinked_orgs and len(existing_logos) == len(existing_cases):
-                new_logos = [
-                    logo for idx, logo in enumerate(existing_logos)
-                    if existing_cases[idx].strip().upper() in remaining_linked_support_keys
-                ]
-
-            # Ensure all resolved remaining ticket organizations are present
-            for org in remaining_ticket_orgs.values():
-                if org and not any(l.strip().lower() == org.lower() for l in new_logos):
-                    new_logos.append(org)
-
-            # Point 2: Only populate fields_to_update if the value ACTUALLY changed
-            desired_cases_str = ", ".join(new_cases) if new_cases else None
-            current_cases_str = _normalize_csv(fields_res.get(SUPPORT_CASE_CUSTOM_FIELD))
-            if SUPPORT_CASE_CUSTOM_FIELD and desired_cases_str != current_cases_str:
-                fields_to_update[SUPPORT_CASE_CUSTOM_FIELD] = desired_cases_str
-
-            desired_logos_str = ", ".join(new_logos) if new_logos else None
-            current_logos_str = _normalize_csv(fields_res.get(CUSTOMER_LOGO_CUSTOM_FIELD))
-            if CUSTOMER_LOGO_CUSTOM_FIELD and desired_logos_str != current_logos_str:
-                fields_to_update[CUSTOMER_LOGO_CUSTOM_FIELD] = desired_logos_str
-
-        if fields_to_update:
-            logger.info(f"Reconciling custom fields on {clean_linked}: {fields_to_update}")
-            return await jira_client.update_issue(clean_linked, fields_to_update)
-
-        logger.debug(f"Custom fields on {clean_linked} are already up to date, skipping write.")
-        return {"success": True, "data": {}, "updated": False}
-    except Exception as e:
-        logger.error(f"Error reconciling custom fields for {linked_issue_key}: {e}")
-        return {"success": False, "error": str(e)}
-
-
-async def _sync_linked_issue_custom_fields_on_unlink(
-    jira_client,
-    support_ticket_key: str,
-    linked_issue_key: str
-) -> Dict[str, Any]:
-    """
-    Update or clear Customer Logo and Support Case custom fields when a support ticket is unlinked.
-    - If no remaining support tickets are linked to the R&D issue, clear both fields (set to None).
-    - If other support tickets remain linked, remove the unlinked support ticket and its customer logo.
-    """
-    return await reconcile_linked_issue_custom_fields(
-        jira_client=jira_client,
-        linked_issue_key=linked_issue_key,
-        unlinked_support_ticket_key=support_ticket_key
-    )
-
-@router.post("/jira/tickets/{ticket_key}/link-existing")
-async def link_existing_issues(
-    ticket_key: str,
-    request_data: LinkExistingIssuesRequest,
-    user_session: Optional[str] = Cookie(None)
-):
-    """
-    Link one or multiple existing Jira issues to the given ticket key,
-    ensuring they belong to allowed projectOptions.
-    """
-    try:
-        session_data = validate_user_session(user_session)
-
-        if not is_jira_enabled():
-            return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
-
-        jira_client = get_jira_client()
-        if not jira_client:
-            raise HTTPException(status_code=500, detail="JIRA client not available")
-
-        account_type, _ = await _resolve_account_info(session_data, jira_client)
-        if account_type == "readonlyagent":
-            return JSONResponse(status_code=403, content={"success": False, "error": "Read-only agents cannot link issues"})
-
-        if not request_data.issueKeys:
-            return JSONResponse(status_code=400, content={"success": False, "error": "No issue keys provided"})
-
-        # Get allowed project keys
-        all_proj_res = await jira_client.get_all_projects()
-        allowed_keys = []
-        if all_proj_res.get("success") and all_proj_res.get("data"):
-            allowed_keys = [str(p.get("key")).upper() for p in all_proj_res["data"] if p.get("key")]
-
-        project_key = settings.JIRA_PROJECT_KEY or "UN"
-        portal_projects = {project_key.upper(), "UN", "ATLPORTAL"}
-        for pk in portal_projects:
-            if pk and pk not in allowed_keys:
-                allowed_keys.append(pk)
-
-        clean_ticket_key = ticket_key.strip()
-        if clean_ticket_key.isdigit():
-            clean_ticket_key = f"{project_key}-{clean_ticket_key}"
-
-        linked = []
-        errors = []
-        link_type = request_data.linkType or "Relates"
-
-        # Resolve organization name if provided in request or fetch once
-        org_name = (request_data.organization or "").strip()
-        if not org_name:
-            try:
-                parent_ticket = await jira_client.get_ticket_by_key(clean_ticket_key)
-                if parent_ticket and parent_ticket.get("organizations"):
-                    orgs = parent_ticket["organizations"]
-                    if isinstance(orgs, list) and orgs:
-                        first_org = orgs[0]
-                        org_name = first_org.get("name", "") if isinstance(first_org, dict) else str(first_org)
-                    elif isinstance(orgs, str):
-                        org_name = orgs
-            except Exception as ex:
-                logger.warning(f"Could not fetch parent ticket {clean_ticket_key} for organization: {ex}")
-
-        for issue_key in request_data.issueKeys:
-            clean_key = str(issue_key or "").strip().upper()
-            if clean_key.isdigit():
-                clean_key = f"{project_key}-{clean_key}"
-            if not clean_key or clean_key == clean_ticket_key.upper():
-                continue
-
-            # Validate that issue prefix belongs to allowed projects
-            prefix = clean_key.split('-')[0] if '-' in clean_key else ""
-            if allowed_keys and prefix not in allowed_keys:
-                errors.append({
-                    "key": clean_key,
-                    "error": f"Tickets can only be linked from allowed projects: {', '.join(allowed_keys)}"
-                })
-                continue
-
-            # Organization validation: portal tickets can only be linked if from the same organization
-            if is_portal_or_un_ticket(clean_key):
-                target_orgs = []
-                target_ticket = None
-                try:
-                    target_ticket = await jira_client.get_ticket_by_key(clean_key)
-                    if target_ticket and target_ticket.get("organizations"):
-                        raw_to = target_ticket["organizations"]
-                        if isinstance(raw_to, list):
-                            for o in raw_to:
-                                name = o.get("name") if isinstance(o, dict) else str(o)
-                                if name:
-                                    target_orgs.append(name.strip().lower())
-                        elif isinstance(raw_to, str) and raw_to.strip():
-                            target_orgs.append(raw_to.strip().lower())
-                except Exception as ex:
-                    logger.warning(f"Could not fetch target ticket {clean_key} for organization validation: {ex}")
-
-                if not target_ticket:
-                    errors.append({
-                        "key": clean_key,
-                        "error": f"Could not retrieve ticket details for {clean_key} to validate linking permissions."
-                    })
-                    continue
-
-                target_parent_org = (org_name or "").strip().lower()
-                parent_org_display = (org_name or "").strip() or "same organization"
-                if target_parent_org and (not target_orgs or target_parent_org not in target_orgs):
-                    errors.append({
-                        "key": clean_key,
-                        "error": f"Cannot link {clean_key}: only Support Requests from the same organization ({parent_org_display}) can be linked."
-                    })
-                    continue
-
-                target_fields = (target_ticket.get("fields") if isinstance(target_ticket, dict) and "fields" in target_ticket else target_ticket) or {}
-                if not is_portal_support_request(target_fields):
-                    errors.append({
-                        "key": clean_key,
-                        "error": f"Cannot link {clean_key}: only tickets of type Support Request can be linked (Eval, Access, and GF Eval tickets cannot be linked)."
-                    })
-                    continue
-
-            res = await jira_client.link_issues(
-                inward_issue_key=clean_ticket_key,
-                outward_issue_key=clean_key,
-                link_type_name=link_type
-            )
-            if res.get("success"):
-                linked.append(clean_key)
-                # Automatically populate Customer Logo and Support Case custom fields on R&D issues
-                if not is_portal_or_un_ticket(clean_key):
-                    update_res = await _populate_linked_issue_custom_fields(
-                        jira_client=jira_client,
-                        parent_ticket_key=clean_ticket_key,
-                        linked_issue_key=clean_key,
-                        org_name=org_name
-                    )
-                    if not update_res.get("success"):
-                        err_detail = update_res.get("error", "Failed to update custom fields")
-                        logger.warning(
-                            f"Linked {clean_key} to {clean_ticket_key}, but failed to update custom fields: {err_detail}"
-                        )
-                        errors.append({
-                            "key": clean_key,
-                            "warning": f"Linked to {clean_key}, but custom fields update failed: {err_detail}"
-                        })
-            else:
-                errors.append({"key": clean_key, "error": res.get("error")})
-
-        first_error = errors[0]["error"] if (errors and "error" in errors[0]) else None
-        return {
-            "success": len(linked) > 0,
-            "linked": linked,
-            "errors": errors,
-            "error": first_error if len(linked) == 0 else None,
-            "total_linked": len(linked)
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error linking existing issues to {ticket_key}: {str(e)}")
-        logger.error(traceback.format_exc())
-        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
-
-@router.delete("/jira/tickets/{ticket_key}/unlink/{target_key}")
-async def unlink_request(
-    ticket_key: str,
-    target_key: str,
-    user_session: Optional[str] = Cookie(None)
-):
-    """
-    Unlink a linked request from a ticket.
-    """
-    try:
-        session_data = validate_user_session(user_session)
-
-        if not is_jira_enabled():
-            return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
-
-        jira_client = get_jira_client()
-        if not jira_client:
-            raise HTTPException(status_code=500, detail="JIRA client not available")
-
-        account_type, _ = await _resolve_account_info(session_data, jira_client)
-        if account_type == "readonlyagent":
-            return JSONResponse(status_code=403, content={"success": False, "error": "Read-only agents cannot unlink requests"})
-
-        project_key = settings.JIRA_PROJECT_KEY or "UN"
-        clean_ticket_key = ticket_key.strip()
-        if clean_ticket_key.isdigit():
-            clean_ticket_key = f"{project_key}-{clean_ticket_key}"
-
-        clean_target_key = target_key.strip()
-        if "_" in clean_target_key:
-            clean_target_key = clean_target_key.split("_")[-1]
-        if clean_target_key.isdigit():
-            clean_target_key = f"{project_key}-{clean_target_key}"
-
-        result = await jira_client.unlink_issue_by_keys(clean_ticket_key, clean_target_key)
-
-        if not result.get("success"):
-            return JSONResponse(
-                status_code=500,
-                content={"success": False, "error": result.get("error", "Failed to unlink issue")}
-            )
-
-        # Identify which ticket is the support case and which is the linked R&D issue
-        if is_portal_or_un_ticket(clean_ticket_key) and not is_portal_or_un_ticket(clean_target_key):
-            support_key = clean_ticket_key
-            linked_key = clean_target_key
-        elif is_portal_or_un_ticket(clean_target_key) and not is_portal_or_un_ticket(clean_ticket_key):
-            support_key = clean_target_key
-            linked_key = clean_ticket_key
-        else:
-            support_key = clean_ticket_key
-            linked_key = clean_target_key
-
-        # Sync/clear Customer Logo and Support Case fields on the linked issue
-        await _sync_linked_issue_custom_fields_on_unlink(
-            jira_client=jira_client,
-            support_ticket_key=support_key,
-            linked_issue_key=linked_key
-        )
-
-        return {
-            "success": True,
-            "message": f"Successfully unlinked {target_key} from {ticket_key}"
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error unlinking {target_key} from {ticket_key}: {str(e)}")
-        logger.error(traceback.format_exc())
-        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
-
-@router.post("/jira/webhook")
-async def jira_webhook(
-    request: Request,
-    x_internal_secret: Optional[str] = Header(None, alias="X-Internal-Secret"),
-):
-    """
-    Handle incoming webhooks from Jira Cloud (e.g. issuelink_deleted, issuelink_created,
-    or Jira Automation web requests). Reconciles Customer Logo and Support Case custom fields.
-
-    Authentication: X-Internal-Secret header must match INTERNAL_API_SECRET.
-    """
-    try:
-        # Validate caller identity using the shared internal secret (same pattern as
-        # features/jira/routes.py Jira Automation endpoints).
-        if not settings.INTERNAL_API_SECRET or x_internal_secret != settings.INTERNAL_API_SECRET:
-            logger.warning("[jira_webhook] Unauthorized webhook request: missing or invalid X-Internal-Secret")
-            raise HTTPException(status_code=403, detail="Forbidden: Invalid or missing secret")
-
-        if not is_jira_enabled():
-            return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
-
-        jira_client = get_jira_client()
-        if not jira_client:
-            raise HTTPException(status_code=500, detail="JIRA client not available")
-
-        body_bytes = await request.body()
-        if not body_bytes:
-            return {"success": True, "message": "Empty webhook payload"}
-
-        try:
-            payload = json.loads(body_bytes)
-        except Exception:
-            return JSONResponse(status_code=400, content={"success": False, "error": "Invalid JSON body"})
-
-        logger.info(f"Received Jira webhook event: {payload.get('webhookEvent', 'custom')}")
-
-        issues_to_reconcile = set()
-
-        # 1. Direct issue keys from payload
-        for key_field in ("issueKey", "linkedIssueKey", "destinationIssueKey", "sourceIssueKey", "key", "linkedKey"):
-            k = payload.get(key_field)
-            if isinstance(k, str) and k.strip():
-                issues_to_reconcile.add(k.strip().upper())
-
-        # 2. Issue objects or string keys in payload
-        for obj_field in ("issue", "destinationIssue", "sourceIssue", "linkedIssue"):
-            obj = payload.get(obj_field)
-            if isinstance(obj, dict) and obj.get("key"):
-                issues_to_reconcile.add(str(obj["key"]).strip().upper())
-            elif isinstance(obj, str) and obj.strip():
-                issues_to_reconcile.add(obj.strip().upper())
-
-        # 3. Handle Jira Cloud standard issueLink structure: { sourceIssueId, destinationIssueId, ... }
-        issue_link = payload.get("issueLink")
-        if isinstance(issue_link, dict):
-            for id_field in ("sourceIssueId", "destinationIssueId"):
-                issue_id = issue_link.get(id_field)
-                if issue_id:
-                    try:
-                        issue_info = await jira_client._make_request(
-                            "GET",
-                            f"/rest/api/3/issue/{issue_id}",
-                            params={"fields": "key"},
-                            force_basic=True
-                        )
-                        if isinstance(issue_info, dict) and issue_info.get("key"):
-                            issues_to_reconcile.add(issue_info["key"].strip().upper())
-                    except Exception as ex:
-                        logger.warning(f"Could not resolve issue ID {issue_id}: {ex}")
-
-        # Filter to only R&D Jira issues (not portal / UN tickets)
-        rd_issues = [k for k in issues_to_reconcile if not is_portal_or_un_ticket(k)]
-
-        logger.info(f"R&D issues to reconcile from webhook: {rd_issues}")
-
-        reconciled = []
-        for rd_key in rd_issues:
-            res = await reconcile_linked_issue_custom_fields(jira_client, rd_key)
-            if res.get("success"):
-                reconciled.append(rd_key)
-
-        return {
-            "success": True,
-            "reconciled": reconciled,
-            "message": f"Successfully processed webhook. Reconciled {len(reconciled)} issues."
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error handling Jira webhook: {e}")
-        logger.error(traceback.format_exc())
-        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
-
-
-@router.post("/jira/issues/{issue_key}/reconcile-linked-fields")
-async def reconcile_issue_fields(
-    issue_key: str,
-    user_session: Optional[str] = Cookie(None)
-):
-    """
-    Manually reconcile Customer Logo and Support Case custom fields on an R&D Jira issue
-    with its active issue links.
-    """
-    try:
-        session_data = validate_user_session(user_session)
-        if not is_jira_enabled():
-            return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
-
-        jira_client = get_jira_client()
-        if not jira_client:
-            raise HTTPException(status_code=500, detail="JIRA client not available")
-
-        result = await reconcile_linked_issue_custom_fields(jira_client, issue_key)
-        return result
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error reconciling issue fields for {issue_key}: {e}")
-        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
-
-
 @router.get("/jira/projects")
-async def get_projects(user_session: Optional[str] = Cookie(None)):
+async def get_projects(
+    linkedOnly: bool = Query(False),
+    user_session: Optional[str] = Cookie(None)
+):
     """
-    Get all projects excluding service_desk projects
+    Get all projects excluding service_desk projects.
+    When linkedOnly=true, filters to projects configured in DYNAMODB_JIRA_LINKED_PRODUCT_HIERARCHY_TABLE.
     """
     try:
         session_data = validate_user_session(user_session)
@@ -1514,8 +353,16 @@ async def get_projects(user_session: Optional[str] = Cookie(None)):
         if not jira_client:
             raise HTTPException(status_code=500, detail="JIRA client not available")
 
-        logger.info(f"Fetching all projects for user {user_email}")
-        result = await jira_client.get_all_projects()
+        logger.info(f"Fetching projects (linkedOnly={linkedOnly}) for user {user_email}")
+        if linkedOnly:
+            dynamo_service = DynamoDbService()
+            result, allowed_keys = await asyncio.gather(
+                jira_client.get_all_projects(),
+                dynamo_service.get_linked_product_hierarchy_project_keys(),
+            )
+        else:
+            result = await jira_client.get_all_projects()
+            allowed_keys = None
 
         if not result.get("success"):
             return JSONResponse(
@@ -1523,9 +370,26 @@ async def get_projects(user_session: Optional[str] = Cookie(None)):
                 content={"success": False, "message": result.get("error", "Failed to fetch projects")}
             )
 
+        projects = result.get("data", [])
+
+        if linkedOnly and allowed_keys is not None:
+            normalized_allowed = {
+                k.strip().upper()
+                for k in allowed_keys
+                if isinstance(k, str) and k.strip()
+            }
+            projects = [
+                p for p in projects
+                if (
+                    str(p.get("name") or "").strip().upper() in normalized_allowed
+                    or str(p.get("key") or "").strip().upper() in normalized_allowed
+                    or str(p.get("id") or "").strip().upper() in normalized_allowed
+                )
+            ]
+
         return {
             "success": True,
-            "projects": result.get("data", [])
+            "projects": projects
         }
     except HTTPException:
         raise
@@ -1574,9 +438,13 @@ async def get_project_issue_types(project_id: str, user_session: Optional[str] =
         raise HTTPException(status_code=500, detail="Internal server error")
 
 @router.get("/jira/projects/{project_id}/priorities")
-async def get_priorities(project_id: str, user_session: Optional[str] = Cookie(None)):
+async def get_priorities(
+    project_id: str,
+    issueTypeId: Optional[str] = Query(None),
+    user_session: Optional[str] = Cookie(None)
+):
     """
-    Get all priorities for a specific project
+    Get allowed priorities for a specific project (and optionally a specific issue type)
     """
     try:
         session_data = validate_user_session(user_session)
@@ -1592,8 +460,13 @@ async def get_priorities(project_id: str, user_session: Optional[str] = Cookie(N
         if not jira_client:
             raise HTTPException(status_code=500, detail="JIRA client not available")
 
-        logger.info(f"Fetching priorities for project {project_id} requested by user {user_email}")
-        result = await jira_client.get_priorities(project_id)
+        logger.info(
+            f"Fetching priorities for project {project_id} (issueTypeId={issueTypeId}) requested by user {user_email}"
+        )
+        if issueTypeId:
+            result = await jira_client.get_priorities(project_id, issue_type_id=issueTypeId)
+        else:
+            result = await jira_client.get_priorities(project_id)
 
         if not result.get("success"):
             return JSONResponse(
@@ -1956,487 +829,6 @@ async def get_issue_activities(ticket_key: str, user_session: Optional[str] = Co
         logger.error(traceback.format_exc())
         return JSONResponse(status_code=500, content={"success": False, "error": "Internal server error"})
 
-
-@router.put("/jira/tickets/{ticket_key}")
-async def update_ticket(
-    ticket_key: str,
-    request: UpdateTicketRequest,
-    raw_request: Request, # Inject the raw request to see the body
-    user_session: Optional[str] = Cookie(None),
-    authorization: Optional[str] = Header(None)
-):
-    """
-    Update an existing JIRA ticket and manage participants.
-    """
-    try:
-        dynamoDbService = DynamoDbService()
-        session_data = get_user_session_data(user_session, authorization)
-        if not session_data:
-            return JSONResponse(
-                status_code=401,
-                content={"status": "error", "message": "Not authenticated or session expired"}
-            )
-        
-        displayName  = session_data.get("displayName")
-
-        if not is_jira_enabled():
-            return JSONResponse(
-                status_code=503,
-                content={"status": "error", "message": "JIRA is not configured"}
-            )
-
-        jira_client = get_jira_client()
-        if not jira_client:
-            return JSONResponse(
-                status_code=500,
-                content={"status": "error", "message": "JIRA client not available"}
-            )
-
-        # Duration-only updates skip the full ticket pipeline (fetch + option lists + activity log).
-        duration_only_result = await try_update_eval_duration_only(
-            jira_client,
-            ticket_key,
-            request.fields,
-            has_watchers=bool(request.watchers),
-            has_participants=bool(request.participants),
-        )
-        if duration_only_result is not None:
-            return duration_only_result
-
-        if request.fields and (EMAIL_LIST_CUSTOM_FIELD in request.fields or "email_list" in request.fields):
-            if not await _is_agent_user(jira_client, session_data):
-                return JSONResponse(
-                    status_code=403,
-                    content={"status": "error", "message": "Only agents can modify Email List"}
-                )
-
-            raw_email_list = request.fields.get(EMAIL_LIST_CUSTOM_FIELD)
-            if raw_email_list is None and "email_list" in request.fields:
-                raw_email_list = request.fields.pop("email_list")
-
-            try:
-                normalized_email_list = _normalize_and_validate_email_list(raw_email_list)
-            except ValueError as exc:
-                logger.error(f"Error occurred while normalizing email list for ticket {ticket_key}: {str(exc)}")
-                return JSONResponse(
-                    status_code=400,
-                    content={"status": "error", "message": str(exc)}
-                )
-
-            request.fields[EMAIL_LIST_CUSTOM_FIELD] = normalized_email_list
-
-        old_ticket = await jira_client.get_ticket_full_details(ticket_key)
-        if not old_ticket.get("id"):
-            return JSONResponse(
-                status_code=500,
-                content={"status": "error", "message": "Failed to fetch existing ticket"}
-            )
-        
-        old_fields = old_ticket
-        
-        internal_cc_old_fields = old_fields.get("internalCc")
-        email_list_old_fields = old_fields.get("emailList")
-        internal_cc = []
-        email_list = []
-        new_fields = request.fields
-
-        
-        # Log raw and parsed request for debugging
-        try:
-            body_json = await raw_request.json()
-            logger.info(f"Raw Request Body for {ticket_key}: {body_json}")
-        except Exception as e:
-            logger.error(f"Could not read raw body: {str(e)}")
-
-        logger.info(f"Parsed Model for {ticket_key}: {request.model_dump(exclude_none=True)}")
-
-        updated = False
-        errors = []
-
-        # 1. Unified Extraction & Pre-processing
-        # Look for participants/watchers in root or nested in fields
-        raw_participants = None
-        if request.participants:
-            raw_participants = request.participants
-        elif request.watchers:
-            raw_participants = request.watchers
-        elif request.fields:
-            if "participants" in request.fields:
-                raw_participants = ParticipantManagement(**request.fields["participants"])
-            elif "watchers" in request.fields:
-                raw_participants = ParticipantManagement(**request.fields["watchers"])
-
-        # if assignee has changed then get new assignee name 
-        newAssigneedisplayName = ''
-
-        # 2. Assignee Email Resolution
-        if request.fields and "assignee" in request.fields:
-            assignee = request.fields["assignee"]
-            if isinstance(assignee, dict):
-                acc_id_or_email = assignee.get("accountId")
-                resolution = await jira_client.get_user_account_type(acc_id_or_email)
-                newAssigneedisplayName = resolution.get('displayName', None)
-                if newAssigneedisplayName == None:
-                    agentItem = await dynamoDbService.get_agent_by_account_id(acc_id_or_email)
-                    if agentItem:
-                        newAssigneedisplayName =  agentItem.get("displayName")
-                
-                new_fields["assignee"]["displayName"] = newAssigneedisplayName;
-
-                if acc_id_or_email and "@" in acc_id_or_email:
-                    logger.info(f"Detected email in assignee field: {acc_id_or_email}. Resolving...")
-                    resolution = await jira_client.get_user_account_type(acc_id_or_email)
-                    if resolution.get("status_code") == 200 and resolution.get("accountId"):
-                        logger.info(f"Resolved assignee email {acc_id_or_email} to {resolution['accountId']}")
-                        request.fields["assignee"]["accountId"] = resolution["accountId"]
-                    else:
-                        logger.warning(f"Failed to resolve assignee email {acc_id_or_email}: {resolution.get('error')}")
-
-        # 3. Standard Field Update
-        changes = []
-
-        # 2.5 Reporter field interception, validation, and update
-        new_reporter_field = request.fields.get("reporter", None) if request.fields else None
-        new_reporter_display_name = None
-        new_reporter_email = None
-        new_reporter_account_id = None
-        
-        if new_reporter_field:
-            if isinstance(new_reporter_field, dict):
-                new_reporter_account_id = new_reporter_field.get("accountId")
-                new_reporter_email = new_reporter_field.get("email")
-            elif isinstance(new_reporter_field, str):
-                new_reporter_account_id = new_reporter_field
-                
-            if not new_reporter_account_id:
-                return JSONResponse(
-                    status_code=400,
-                    content={"status": "error", "message": "reporter field must contain a valid accountId"}
-                )
-                
-            # Fetch target reporter info from Jira if email not already provided
-            if not new_reporter_email or not new_reporter_display_name:
-                user_info = None
-                try:
-                    user_info = await jira_client.get_user_account_info(new_reporter_account_id)
-                except Exception as e:
-                    logger.error(f"Error fetching user account info for {new_reporter_account_id}: {e}")
-                
-                if not isinstance(user_info, dict) or "error" in user_info or not user_info.get("accountId"):
-                    try:
-                        # Fallback to get_user_account_type
-                        user_info = await jira_client.get_user_account_type(new_reporter_account_id)
-                    except Exception as e:
-                        logger.error(f"Error fetching user account type for {new_reporter_account_id}: {e}")
-                
-                if isinstance(user_info, dict) and "error" not in user_info and user_info.get("accountId"):
-                    new_reporter_account_id = user_info["accountId"]
-                    new_reporter_display_name = user_info.get("displayName") or "Unknown"
-                    if not new_reporter_email:
-                        new_reporter_email = user_info.get("emailAddress")
-            
-            if not new_reporter_display_name:
-                new_reporter_display_name = "Unknown"
-            
-            # Validate organization membership: new reporter must belong to the same Org
-            ticket_orgs = old_ticket.get("organizations", [])
-            ticket_org_ids = {str(org.get("id")) for org in ticket_orgs if org.get("id")}
-            
-            is_internal_agent = isinstance(user_info, dict) and user_info.get("accountType") == "atlassian"
-            
-            if ticket_org_ids and not is_internal_agent:
-                try:
-                    target_orgs_resp = await jira_client.get_user_organizations(new_reporter_account_id)
-                    if not isinstance(target_orgs_resp, dict) or "error" in target_orgs_resp or "values" not in target_orgs_resp:
-                        return JSONResponse(
-                            status_code=502,
-                            content={
-                                "status": "error",
-                                "message": "Failed to determine the organization membership for the new reporter.",
-                                "details": "Jira API Error"
-                            }
-                        )
-                    target_org_ids = {str(org.get("id")) for org in target_orgs_resp.get("values", []) if org.get("id")}
-                except Exception as e:
-                    logger.error(f"Error fetching user organizations for {new_reporter_account_id}: {e}")
-                    return JSONResponse(
-                        status_code=502,
-                        content={
-                            "status": "error",
-                            "message": "Failed to determine the organization membership for the new reporter.",
-                            "details": "Jira API Error"
-                        }
-                    )
-                
-                if not (ticket_org_ids & target_org_ids):
-                    return JSONResponse(
-                        status_code=400,
-                        content={
-                            "status": "error",
-                            "message": f"The new reporter must belong to the same organization as the ticket (Ticket Orgs: {list(ticket_org_ids)})",
-                            "details": "Validation Error"
-                        }
-                    )
-            
-            # Compare and log changes
-            old_reporter_account_id = old_ticket.get("reporterAccountId")
-            if old_reporter_account_id != new_reporter_account_id:
-                changes.append({
-                    "field": "reporter",
-                    "from": old_reporter_account_id,
-                    "to": new_reporter_account_id,
-                    "from_lbl": old_ticket.get("reporterEmail") or old_ticket.get("reporter") or "Unknown",
-                    "to_lbl": new_reporter_email or new_reporter_display_name or "Unknown"
-                })
-                
-                # Auto-add the old reporter to the JSM Request Participants (Watchers) list
-                if old_reporter_account_id:
-                    logger.info(f"Auto-adding old reporter {old_reporter_account_id} to participants for {ticket_key}")
-                    add_res = await jira_client.add_participants(ticket_key, [old_reporter_account_id])
-                    if not add_res.get("success"):
-                        logger.warning(f"Failed to auto-add old reporter to participants: {add_res.get('error')}")
-                
-                # Auto-resolve and update Site ID for the new reporter
-                if new_reporter_email and SITEID_CUSTOM_FIELD:
-                    logger.info(f"Resolving Site IDs from Entra ID for new reporter {new_reporter_email}")
-                    new_site_ids = await _get_site_ids_from_entra(new_reporter_email)
-                    if new_site_ids:
-                        new_site_ids_str = ", ".join(new_site_ids)
-                        request.fields[SITEID_CUSTOM_FIELD] = new_site_ids_str
-                        logger.info(f"Auto-updating Site ID for new reporter {new_reporter_email} to: {new_site_ids_str}")
-                    else:
-                        request.fields[SITEID_CUSTOM_FIELD] = ""
-                        logger.info(f"Clearing Site ID for new reporter {new_reporter_email} (no sites found)")
-                
-            # Re-inject the formatted reporter into request.fields for standard PUT update (with full details for change tracking)
-            request.fields["reporter"] = {
-                "accountId": new_reporter_account_id,
-                "displayName": new_reporter_display_name,
-                "emailAddress": new_reporter_email
-            }
-        # 3. Field Mapping and Transformation
-        if request.fields:
-            # --- Handle Product Hierarchy ---
-            # Try to get from 'product_hierarchy' (new friendly name) or flat fields (legacy)
-            hier = request.fields.pop("product_hierarchy", None)
-            l1 = request.fields.pop("productL1", None)
-            l2 = request.fields.pop("productL2", None)
-            
-            if isinstance(hier, dict):
-                l1 = l1 or hier.get("id") or hier.get("value")
-                l2 = l2 or hier.get("child", {}).get("id") or hier.get("child", {}).get("value")
-            
-            # Fallback to checking the raw custom field ID if already present
-            existing_hier = request.fields.get(PRODUCT_L1_CUSTOM_FIELD)
-            if isinstance(existing_hier, dict):
-                l1 = l1 or existing_hier.get("id") or existing_hier.get("value")
-                l2 = l2 or existing_hier.get("child", {}).get("id") or existing_hier.get("child", {}).get("value")
-            
-            if l1:
-                l1_key = "id" if str(l1).isdigit() else "value"
-                request.fields[PRODUCT_L1_CUSTOM_FIELD] = {l1_key: str(l1)}
-                if l2:
-                    l2_key = "id" if str(l2).isdigit() else "value"
-                    request.fields[PRODUCT_L1_CUSTOM_FIELD]["child"] = {l2_key: str(l2)}
-            
-            # --- Handle Internal Priority ---
-            ip_data = request.fields.pop("internal_priority", None)
-            ip_id = request.fields.pop("internalPriorityId", None)
-            
-            if isinstance(ip_data, dict):
-                ip_id = ip_id or ip_data.get("id") or ip_data.get("value")
-            
-            existing_ip = request.fields.get(INTERNAL_PRIORITY_CUSTOM_FIELD)
-            if isinstance(existing_ip, dict):
-                ip_id = ip_id or existing_ip.get("id") or existing_ip.get("value")
-            
-            if ip_id:
-                ip_key = "id" if str(ip_id).isdigit() else "value"
-                request.fields[INTERNAL_PRIORITY_CUSTOM_FIELD] = {ip_key: str(ip_id)}
-
-            # --- Handle Organizations ---
-            orgs = request.fields.pop("organizations", None)
-            if orgs is not None:
-                request.fields[ORGANIZATIONS_CUSTOM_FIELD] = orgs
-
-            # --- Handle Internal CC ---
-            internal_cc = request.fields.pop("internal_cc", None)
-            if internal_cc is None:
-                internal_cc = request.fields.pop("internalCc", None)
-            if internal_cc is not None:
-                request.fields[INTERNAL_CC_CUSTOM_FIELD] = internal_cc
-
-             # --- Handle Email List ---
-            email_list = request.fields.get(EMAIL_LIST_CUSTOM_FIELD)
-            if email_list is None:
-                email_list = request.fields.pop("email_list", None)
-            if email_list is not None:
-                request.fields[EMAIL_LIST_CUSTOM_FIELD] = email_list
-
-            eval_duration = request.fields.pop("eval_duration", None)
-            if eval_duration is not None and EVAL_DURATION_CUSTOM_FIELD:
-                request.fields[EVAL_DURATION_CUSTOM_FIELD] = int(float(eval_duration))
-
-            # --- Handle Tracking Number ---
-            # FE sends "tracking_number"; remap to Jira custom field id.
-            if TRACKING_NUMBER_CUSTOM_FIELD and "tracking_number" in request.fields:
-                tracking = request.fields.pop("tracking_number")
-                request.fields[TRACKING_NUMBER_CUSTOM_FIELD] = _normalize_tracking_number(tracking)
-
-        # 4. Standard Field Update
-        if request.fields or request.watchers:
-            priority_options_dct, internal_priority_options_dct, priority_options_lbl_dct, internal_priority_options_lbl_dct, product_l1_options_dct,  product_l1_options_lbl_dct = await get_jira_priorty_options(jira_client)
-
-            changes = await get_field_changes(old_fields, request, priority_options_dct, priority_options_lbl_dct, internal_priority_options_dct, internal_priority_options_lbl_dct, product_l1_options_dct,  product_l1_options_lbl_dct)
-            
-            # Aggressively strip non-standard fields to avoid JIRA errors
-            for key in ["watchers", "participants", REQUEST_PARTICIPANTS_CUSTOM_FIELD, "serviceDeskId", "requestTypeId"]:
-                request.fields.pop(key, None)
-
-            # Resolve numeric media IDs in description ADF to UUIDs to prevent ATTACHMENT_VALIDATION_ERROR
-            if request.fields:
-                desc = request.fields.get("description")
-                if isinstance(desc, dict) and desc.get("type") == "doc":
-                    request.fields["description"] = await _resolve_description_adf_field(
-                        desc, jira_client
-                    )
-                # Sanitize reporter field to only have accountId to avoid Jira schema error
-                rep = request.fields.get("reporter")
-                if isinstance(rep, dict) and "accountId" in rep:
-                    request.fields["reporter"] = {"accountId": rep["accountId"]}
-
-            res = await jira_client.update_issue(ticket_key, request.fields)
-            if not res.get("success"):
-                details = res.get("error")
-                status_code = res.get("status_code", 500)
-                is_client_error = 400 <= status_code < 500
-                logger.error(f"Jira update failed: status_code={status_code}, error={details}")
-                if request.fields and "description" in request.fields:
-                    message = "Your ticket description could not be updated. Please verify that your description contains valid content, formatting, and does not include unsupported characters or formatting."
-                else:
-                    message = "Your ticket update could not be completed. Please verify that your inputs contain valid content and formatting."
-                return JSONResponse(
-                    status_code=400 if is_client_error else 500,
-                    content={
-                        "status": "error",
-                        "updated": False,
-                        "message": message,
-                        "details": details
-                    }
-                )
-            updated = True
-
-        # 4. Handle Participants (Option B - JSM API) with Email Resolution
-        debug_info = {"add_count": 0, "remove_count": 0, "resolved_emails": []}
-        if raw_participants:
-            # Resolve emails in 'add' list
-            if raw_participants.add:
-                resolved_add_ids = []
-                for entry in raw_participants.add:
-                    if "@" in entry:
-                        logger.info(f"Detected email in add list: {entry}. Resolving...")
-                        resolution = await jira_client.get_user_account_type(entry)
-                        if resolution.get("status_code") == 200 and resolution.get("accountId"):
-                            resolved_add_ids.append(resolution["accountId"])
-                            debug_info["resolved_emails"].append(entry)
-                        else:
-                            logger.warning(f"Failed to resolve participant email {entry}: {resolution.get('error')}")
-                            # If resolution fails, we keep the original string (maybe it's a weird ID)
-                            resolved_add_ids.append(entry)
-                    else:
-                        resolved_add_ids.append(entry)
-                
-                debug_info["add_count"] = len(resolved_add_ids)
-                logger.info(f"Syncing participants for {ticket_key}: {resolved_add_ids}")
-                add_res = await jira_client.add_participants(ticket_key, resolved_add_ids)
-                if not add_res.get("success"):
-                    err_msg = f"Failed to add participants: {add_res.get('error')}"
-                    logger.error(err_msg)
-                    errors.append(err_msg)
-            
-            # Remove participants (Bulk)
-            if raw_participants.remove:
-                debug_info["remove_count"] = len(raw_participants.remove)
-                logger.info(f"Removing participants for {ticket_key}: {raw_participants.remove}")
-                rem_res = await jira_client.remove_participants(ticket_key, raw_participants.remove)
-                if not rem_res.get("success"):
-                    err_msg = f"Failed to remove participants: {rem_res.get('error')}"
-                    logger.error(err_msg)
-                    errors.append(err_msg)
-            
-            if raw_participants.add or raw_participants.remove:
-                updated = True
-
-        
-        if changes:
-            desc_field = request.fields.get("description") if request.fields else None
-            for ch in changes:
-                if ch.get("field") == "description" and desc_field:
-                    ch["description_adf"] = desc_field
-            formatted_changes = activityLogger.format_changes(changes)
-            combined = (internal_cc or []) + (internal_cc_old_fields or [])
-
-            seen = set()
-            internal_cc_recipients = []
-
-            for item in combined:
-                account_id = item.get("accountId")
-
-                if account_id not in seen:
-                    seen.add(account_id)
-                    internal_cc_recipients.append(item)
-
-            new_email_list = []
-            if email_list:
-                if isinstance(email_list, list):
-                    new_email_list.extend(email_list)
-                elif isinstance(email_list, str):
-                    new_email_list.extend([e.strip().lower() for e in email_list.split(",") if e and e.strip()])
-
-            old_email_list = []
-            if email_list_old_fields:
-                if isinstance(email_list_old_fields, list):
-                    old_email_list.extend(email_list_old_fields)
-                elif isinstance(email_list_old_fields, str):
-                    old_email_list.extend([e.strip().lower() for e in email_list_old_fields.split(",") if e and e.strip()])
-
-            email_list_recipients = list(set(new_email_list + old_email_list))
-            newly_added_emails = list(set(new_email_list) - set(old_email_list))
-            logger.info(f"Newly added Email List recipients for {ticket_key}: {newly_added_emails}")
-            if newly_added_emails:
-                asyncio.create_task(_provision_readonly_agent_for_email_list(newly_added_emails, jira_client))
-
-            await activityLogger.log(
-                ticket_id=ticket_key,
-                session_data=session_data,
-                action="UPDATE_TICKET",
-                metadata=formatted_changes,
-                internal_cc_recipients=internal_cc_recipients,
-                email_list_recipients=email_list_recipients
-            )
-        
-        return {
-            "status": "success",
-            "updated": updated,
-            "errors": errors,
-            "debug": debug_info
-        }
-
-    except HTTPException:
-        logger.error(f"HTTPException in update_ticket: {traceback.format_exc()}")
-        raise
-    except Exception as e:
-        logger.error(f"Error in update_ticket: {str(e)}")
-        logger.error(traceback.format_exc())
-        return JSONResponse(
-            status_code=500, 
-            content={
-                "status": "error",
-                "updated": False,
-                "message": "Internal server error", 
-                "details": str(e)
-            }
-        )
 
 @router.post("/jira/tickets/{issue_key}/attachments")
 async def upload_ticket_attachments(
@@ -3668,147 +2060,6 @@ async def get_jira_attachment(
     except Exception as e:
         logger.error(f"Error proxying Jira attachment {attachment_id}: {str(e)}")
         return JSONResponse(status_code=500, content={"error": "Internal server error"})
-
-@router.post("/jira/tickets/{ticket_key}/transitions")
-async def transition_ticket_status(
-    ticket_key: str,
-    request: IssueTransitionRequest,
-    user_session: Optional[str] = Cookie(None)
-):
-    """
-    Update the status of a JIRA ticket
-    """
-    try:
-        session_data = validate_user_session(user_session)
-        displayName = session_data.get("displayName")
-
-        if not is_jira_enabled():
-            return JSONResponse(
-                status_code=503,
-                content={"success": False, "message": "JIRA is not configured"}
-            )
-
-        jira_client = get_jira_client()
-        if not jira_client:
-            raise HTTPException(status_code=500, detail="JIRA client not available")
-
-        # Basic access check
-        project_key = settings.JIRA_PROJECT_KEY
-        if not ticket_key.startswith(project_key + "-"):
-            raise HTTPException(status_code=404, detail="Ticket not found")
-        
-        #fetch current issue to get previous status
-        current_issue = await jira_client.get_ticket_by_key(ticket_key)
-        if not current_issue:
-            raise HTTPException(status_code=404, detail="Ticket not found")
-
-        from_status = current_issue.get("status") or ""
-
-        current_transition = await jira_client.get_ticket_transitions(ticket_key)
-        transitions = current_transition.get("transitions") or [] if isinstance(current_transition, dict) else []
-        matched = next(
-            (t for t in transitions if str(t.get("id")) == str(request.transition_id)),
-            None,
-        )
-        to_name = (matched.get("to") or {}).get("name") if isinstance(matched, dict) else None
-        if not to_name:
-            raise HTTPException(status_code=400, detail="This status change is not available")
-        to_status = to_name
-
-        block_reason = trade_compliance_transition_block_reason(
-            session_data, current_issue, from_status, to_status
-        )
-        if block_reason:
-            logger.warning(
-                f"User {session_data.get('email')} blocked from transitioning {ticket_key} "
-                f"from '{from_status}' to '{to_status}': {block_reason}"
-            )
-            raise HTTPException(status_code=403, detail=block_reason)
-
-        result = await jira_client.transition_issue(ticket_key, request.transition_id)
-        
-        if not result.get("success"):
-            return JSONResponse(
-                status_code=500,
-                content={"success": False, "error": result.get("error")}
-            )
-
-        if _normalize_workflow_status(to_status) == RESUBMITTED_FOR_REVIEW:
-            try:
-                from features.jira.services.eval_service import commit_eval_submission_on_resubmit
-                await commit_eval_submission_on_resubmit(jira_client, ticket_key)
-            except Exception:
-                logger.error(
-                    f"Could not snapshot {ticket_key} after it was resubmitted for review\n{traceback.format_exc()}"
-                )
-
-        await activityLogger.log(
-            ticket_id=ticket_key,
-            session_data=session_data,
-            action="TRANSITION_ISSUE",
-            metadata=[{
-                        "field": "status",
-                        "from": from_status,
-                        "to": to_status,
-                        "transition_id": request.transition_id,
-                        "summary": f"Status changed from '{from_status}' to '{to_status}'"
-                    }
-                ],
-            )
-
-        return {"success": True, "message": "Ticket status updated successfully"}
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error transitioning ticket {ticket_key}: {str(e)}")
-        logger.error(traceback.format_exc())
-        return JSONResponse(status_code=500, content={"success": False, "error": "Internal server error"})
-
-
-@router.get("/jira/tickets/{ticket_key}/transitions")
-async def get_ticket_transitions(
-    ticket_key: str,
-    user_session: Optional[str] = Cookie(None)
-):
-    """
-    Get available transitions for a JIRA ticket
-    """
-    try:
-        session_data = validate_user_session(user_session)
-
-        if not is_jira_enabled():
-            return JSONResponse(
-                status_code=503,
-                content={"success": False, "message": "JIRA is not configured"}
-            )
-
-        jira_client = get_jira_client()
-        if not jira_client:
-            raise HTTPException(status_code=500, detail="JIRA client not available")
-
-        # Basic access check
-        project_key = settings.JIRA_PROJECT_KEY
-        if not ticket_key.startswith(project_key + "-"):
-            raise HTTPException(status_code=404, detail="Ticket not found")
-
-        result = await jira_client.get_ticket_transitions(ticket_key)
-        
-        if not result.get("success"):
-            return JSONResponse(
-                status_code=500,
-                content={"success": False, "error": result.get("error")}
-            )
-
-        return {"success": True, "transitions": result.get("transitions", [])}
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error fetching transitions for ticket {ticket_key}: {str(e)}")
-        logger.error(traceback.format_exc())
-        return JSONResponse(status_code=500, content={"success": False, "error": "Internal server error"})
-
 
 # --- Evaluation Approval Endpoints (External) ---
 

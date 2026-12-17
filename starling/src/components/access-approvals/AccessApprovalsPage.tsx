@@ -26,6 +26,32 @@ const formatDateTime = (value?: string | null) =>
       })
     : "";
 
+const daysPending = (createdAt?: string | null): number | null => {
+  if (!createdAt) return null;
+  const created = Date.parse(createdAt);
+  if (Number.isNaN(created)) return null;
+  return Math.max(0, Math.floor((Date.now() - created) / (24 * 60 * 60 * 1000)));
+};
+
+const pendingChipClasses = (days: number): string => {
+  if (days <= 2) return "bg-green-500/15 text-green-700 dark:text-green-300 border-green-500/30";
+  if (days <= 5) return "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30";
+  return "bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30";
+};
+
+function PendingDaysChip({ createdAt }: { createdAt?: string | null }) {
+  const days = daysPending(createdAt);
+  if (days === null) return null;
+  const label = days === 0 ? "< 1 day" : `${days} day${days === 1 ? "" : "s"}`;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-full border whitespace-nowrap ${pendingChipClasses(days)}`}
+    >
+      Pending {label}
+    </span>
+  );
+}
+
 const rowKey = (item: AccessPermissionItem) => `${item.requestId}:${item.permissionKey}`;
 
 export function AccessApprovalsPage() {
@@ -165,6 +191,7 @@ export function AccessApprovalsPage() {
 
   const pending = data?.pending ?? [];
   const failed = data?.failed ?? [];
+  const canAct = data?.canAct ?? true;
   const users = new Map<string, AccessPermissionItem[]>();
   for (const item of pending) {
     const email = item.requesterEmail.trim().toLowerCase();
@@ -175,8 +202,8 @@ export function AccessApprovalsPage() {
   const history = Array.from(new Map(
     (historyQuery.data?.pages.flatMap((page) => page.history) ?? []).map((item) => [rowKey(item), item]),
   ).values()).sort((a, b) =>
-    Math.max(...b.myApprovals.map((approval) => Date.parse(approval.decidedAt))) -
-    Math.max(...a.myApprovals.map((approval) => Date.parse(approval.decidedAt))),
+    Math.max(...b.decisions.map((decision) => Date.parse(decision.decidedAt))) -
+    Math.max(...a.decisions.map((decision) => Date.parse(decision.decidedAt))),
   );
 
   return (
@@ -209,6 +236,11 @@ export function AccessApprovalsPage() {
 
       <PageContent>
         <div className="space-y-8">
+          {!canAct && (
+            <div className="rounded-xl border border-sky-500/30 bg-blue-500/5 p-3 text-xs text-sky-700 dark:text-sky-300">
+              Read-only access: you can see pending requests, who they&apos;re waiting on, and approval history, but you cannot approve, decline, or retry anything.
+            </div>
+          )}
           {bulkProgress && <p role="status" className="text-sm text-muted-foreground">{bulkProgress}</p>}
           <section className="space-y-3">
             <Title level={4}>Pending requests</Title>
@@ -220,18 +252,29 @@ export function AccessApprovalsPage() {
               </Card>
             ) : (
               <div className="space-y-3">
-                {Array.from(users.entries()).map(([email, items]) => (
+                {Array.from(users.entries()).map(([email, items]) => {
+                  const oldestCreatedAt = items.reduce<string | null>((oldest, current) => {
+                    if (!current.createdAt) return oldest;
+                    if (!oldest) return current.createdAt;
+                    return Date.parse(current.createdAt) < Date.parse(oldest) ? current.createdAt : oldest;
+                  }, null);
+                  return (
                   <Card key={email} className="overflow-hidden">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-brand-primary/5 p-4 md:p-5">
                       <div className="min-w-0">
-                        <Title level={4}>{items[0].requesterName || email}</Title>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Title level={4}>{items[0].requesterName || email}</Title>
+                          <PendingDaysChip createdAt={oldestCreatedAt} />
+                        </div>
                         <p className="text-sm text-muted-foreground break-all">{email}</p>
                         <p className="text-xs text-muted-foreground mt-1">{items.length} pending permission{items.length === 1 ? "" : "s"}</p>
                       </div>
-                      <Button variant="success" size="sm" icon={Check} disabled={actionsDisabled}
-                        isLoading={busyKey === `user:${email}`} onClick={() => setConfirmUser(email)}>
-                        Accept all ({items.length})
-                      </Button>
+                      {canAct && (
+                        <Button variant="success" size="sm" icon={Check} disabled={actionsDisabled}
+                          isLoading={busyKey === `user:${email}`} onClick={() => setConfirmUser(email)}>
+                          Accept all ({items.length})
+                        </Button>
+                      )}
                     </div>
                     {confirmUser === email && (
                       <div className="p-4 border-b border-border space-y-3">
@@ -253,7 +296,6 @@ export function AccessApprovalsPage() {
                         <div className="space-y-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <Title level={4}>{item.label}</Title>
-                            <PermissionStatusChip item={item} />
                           </div>
                           <Text size="xs" color="neutral-400">
                             Requested {formatDateTime(item.createdAt)}
@@ -265,32 +307,41 @@ export function AccessApprovalsPage() {
                           </Text>
                         </div>
 
-                        {!isDeclining && (
-                          <div className="flex items-center gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              icon={X}
-                              disabled={actionsDisabled}
-                              onClick={() => {
-                                setDecliningKey(key);
-                                setReason("");
-                              }}
-                            >
-                              Decline
-                            </Button>
-                            <Button
-                              variant="success"
-                              size="sm"
-                              icon={Check}
-                              isLoading={busy}
-                              disabled={actionsDisabled}
-                              onClick={() => submitDecision(item, "approve")}
-                            >
-                              Approve
-                            </Button>
-                          </div>
-                        )}
+                        <div className="flex flex-col items-end gap-2 shrink-0">
+                          {item.pendingApproverUsers?.length > 0 && (
+                            <Text size="xs" color="neutral-400" weight="bold" className="text-right">
+                              Pending on: {item.pendingApproverUsers
+                                .map((u) => `${u.displayName} (${u.email})`)
+                                .join(" or ")}
+                            </Text>
+                          )}
+                          {!isDeclining && canAct && (
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                icon={X}
+                                disabled={actionsDisabled}
+                                onClick={() => {
+                                  setDecliningKey(key);
+                                  setReason("");
+                                }}
+                              >
+                                Decline
+                              </Button>
+                              <Button
+                                variant="success"
+                                size="sm"
+                                icon={Check}
+                                isLoading={busy}
+                                disabled={actionsDisabled}
+                                onClick={() => submitDecision(item, "approve")}
+                              >
+                                Approve
+                              </Button>
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       {isDeclining && (
@@ -328,7 +379,8 @@ export function AccessApprovalsPage() {
                 })}
                     </div>
                   </Card>
-                ))}
+                );
+                })}
               </div>
             )}
           </section>
@@ -358,16 +410,18 @@ export function AccessApprovalsPage() {
                           </Text>
                         ))}
                       </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        icon={RefreshCw}
-                        isLoading={busyKey === key}
-                        disabled={actionsDisabled}
-                        onClick={() => retryExecution(item)}
-                      >
-                        Retry
-                      </Button>
+                      {canAct && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          icon={RefreshCw}
+                          isLoading={busyKey === key}
+                          disabled={actionsDisabled}
+                          onClick={() => retryExecution(item)}
+                        >
+                          Retry
+                        </Button>
+                      )}
                     </Card>
                   );
                 })}
@@ -377,11 +431,11 @@ export function AccessApprovalsPage() {
 
           <details className="rounded-xl border border-border bg-card" onToggle={(event) => setHistoryOpen(event.currentTarget.open)}>
             <summary className="cursor-pointer p-4 md:p-5 font-semibold text-foreground focus-visible:outline-brand-primary">
-              Your approval history
+              Approval history
             </summary>
             {historyOpen && (
               <div className="border-t border-border p-4 md:p-5 space-y-4">
-                <Text size="sm" color="neutral-500">Permissions you approved, including those still awaiting another stage or access provisioning. Loaded records are shown newest first.</Text>
+                <Text size="sm" color="neutral-500">All approve/decline decisions made by any approver, including those still awaiting another stage or access provisioning. Loaded records are shown newest first.</Text>
                 {historyQuery.isLoading && <p role="status">Loading approval history…</p>}
                 {historyQuery.error && (
                   <div role="alert" className="space-y-2">
@@ -390,7 +444,7 @@ export function AccessApprovalsPage() {
                   </div>
                 )}
                 {!historyQuery.isLoading && !historyQuery.error && history.length === 0 && (
-                  <p className="text-sm text-muted-foreground">{historyQuery.hasNextPage ? "No approvals found in this page. Load more to search additional records." : "You have not approved any permissions yet."}</p>
+                  <p className="text-sm text-muted-foreground">{historyQuery.hasNextPage ? "No approvals found in this page. Load more to search additional records." : "No approve/decline decisions have been recorded yet."}</p>
                 )}
                 {history.map((item) => (
                   <div key={rowKey(item)} className="rounded-lg border border-border p-4 space-y-2">
@@ -399,9 +453,10 @@ export function AccessApprovalsPage() {
                       <PermissionStatusChip item={item} />
                     </div>
                     <p className="text-sm text-muted-foreground break-all">{item.requesterName ? `${item.requesterName} · ` : ""}{item.requesterEmail}</p>
-                    {item.myApprovals.map((approval, index) => (
-                      <p key={`${approval.stage}:${index}`} className="text-xs text-muted-foreground">
-                        Approved by you on {formatDateTime(approval.decidedAt)} · {approval.stageLabel ?? approval.stage}
+                    {item.decisions.map((decision, index) => (
+                      <p key={`${decision.stage}:${index}`} className="text-xs text-muted-foreground">
+                        {decision.decision === "approved" ? "Approved" : "Declined"} by {decision.approverEmail} on {formatDateTime(decision.decidedAt)} · {decision.stageLabel ?? decision.stage}
+                        {decision.reason && ` · "${decision.reason}"`}
                       </p>
                     ))}
                   </div>

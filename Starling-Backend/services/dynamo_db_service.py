@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 import aioboto3
 from config.settings import settings
 from boto3.dynamodb.conditions import Key, Attr
@@ -375,6 +375,40 @@ class DynamoDbService:
 
         except Exception as exc:
            raise RuntimeError(f"Error fetching token by token_id: {exc}") from exc
+
+    async def get_linked_product_hierarchy_project_keys(self) -> Set[str]:
+        """
+        Scan DYNAMODB_JIRA_LINKED_PRODUCT_HIERARCHY_TABLE and return all distinct
+        non-empty projectKey values configured in the table.
+        """
+        table_name = getattr(settings, "DYNAMODB_JIRA_LINKED_PRODUCT_HIERARCHY_TABLE", None)
+        if not table_name:
+            from utils.logger import logger
+            logger.warning("DYNAMODB_JIRA_LINKED_PRODUCT_HIERARCHY_TABLE is not configured")
+            raise RuntimeError("DYNAMODB_JIRA_LINKED_PRODUCT_HIERARCHY_TABLE is not configured")
+        try:
+            project_keys: Set[str] = set()
+            async with self.session.resource("dynamodb", region_name=settings.AWS_REGION) as dynamodb:
+                table = await dynamodb.Table(table_name)
+                response = await table.scan(ProjectionExpression="projectKey")
+                for item in response.get("Items", []):
+                    pk = item.get("projectKey")
+                    if isinstance(pk, str) and pk.strip():
+                        project_keys.add(pk.strip())
+                while "LastEvaluatedKey" in response:
+                    response = await table.scan(
+                        ProjectionExpression="projectKey",
+                        ExclusiveStartKey=response["LastEvaluatedKey"],
+                    )
+                    for item in response.get("Items", []):
+                        pk = item.get("projectKey")
+                        if isinstance(pk, str) and pk.strip():
+                            project_keys.add(pk.strip())
+                return project_keys
+        except Exception as e:
+            from utils.logger import logger
+            logger.error(f"Error scanning linked product hierarchy project keys: {e}")
+            raise RuntimeError(f"Error scanning linked product hierarchy project keys: {e}") from e
 
     async def get_product_hierarchy_for_project(self, project_key: str) -> List[Dict[str, Any]]:
         """

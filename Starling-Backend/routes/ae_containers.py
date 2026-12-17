@@ -53,15 +53,18 @@ _STATUS_QUERY = Query(
 )
 _AUTH = (
     "Authenticate with a ``user_session`` cookie or ``Authorization: Bearer`` token. "
-    "MIPS employees can access every published IP. Draft and archived IPs, and "
-    "callers who are not MIPS employees, require an Entra partner group for that IP."
+    "MIPS employees and app-only tokens (``idtyp=app``) with the ``App-API-Access`` role can access every "
+    "published IP. Draft and archived IPs, and other callers, require an Entra partner "
+    "group for that IP."
 )
 _ADMIN_AUTH = (
     "Requires AE container admin access. "
+    "App-only tokens (``idtyp=app``) with the ``App-API-Access`` role are admins. "
     "Authenticate with a ``user_session`` cookie or ``Authorization: Bearer`` token."
 )
 _EDITOR_AUTH = (
     "Requires AE container admin or early-access. "
+    "App-only tokens (``idtyp=app``) with the ``App-API-Access`` role are admins. "
     "Early-access callers can create only ``DRAFT`` containers and can update only "
     "containers that are already ``DRAFT``, without changing ``status``. "
     "Authenticate with a ``user_session`` cookie or ``Authorization: Bearer`` token."

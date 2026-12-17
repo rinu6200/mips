@@ -17,9 +17,11 @@ from config.constants import (
     CUSTOM_LABEL_MAX_LENGTH,
     CUSTOM_LABELS_MAX_COUNT,
     EMAIL_LIST_MAX_COUNT,
+    CUSTOMER_LOGO_CUSTOM_FIELD,
     EVAL_DURATION_CUSTOM_FIELD,
     EVAL_LICENSE_TYPE_CUSTOM_FIELD,
     EVAL_PRODUCT_CUSTOM_FIELD,
+    SUPPORT_CASE_CUSTOM_FIELD,
     LEGACY_AUTHOR_EMAIL_TIMEOUT_SECONDS,
     RESUBMITTED_FOR_REVIEW,
 )
@@ -37,7 +39,7 @@ from utils.graph_client import (
     external_graph_client,
     resolve_graph_client_and_user_for_email,
 )
-from utils.jira_client import extract_starling_comment_author_name
+from utils.jira_client import extract_starling_comment_author_name, is_portal_or_un_ticket, is_relates_link
 from utils.logger import logger
 
 
@@ -54,6 +56,363 @@ def _is_gtc_user(email: Optional[str]) -> bool:
 
 def _normalize_workflow_status(status: Optional[str]) -> str:
     return (status or "").strip().lower()
+
+
+def _normalize_tracking_number(value: Any) -> Optional[str]:
+    """Normalize Tracking Number to a plain string. Empty clears the field."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+async def _filter_linked_issues_for_customer(
+    linked_issues: List[Dict[str, Any]],
+    account_id: Optional[str],
+    jira_client
+) -> List[Dict[str, Any]]:
+    if not account_id or not linked_issues:
+        return linked_issues
+    try:
+        org_res = await jira_client.get_user_organizations(account_id)
+        cust_org_names = set()
+        if org_res.get("success") and org_res.get("organizations"):
+            for o in org_res["organizations"]:
+                name = o.get("name") if isinstance(o, dict) else str(o)
+                if name:
+                    cust_org_names.add(name.strip().lower())
+        if not cust_org_names:
+            return linked_issues
+
+        filtered = []
+        for it in linked_issues:
+            key = it.get("jiraId") or it.get("id") or ""
+            if not is_portal_or_un_ticket(key):
+                filtered.append(it)
+                continue
+            item_org = (it.get("organization") or "").strip().lower()
+            if not item_org or any(co in item_org for co in cust_org_names):
+                filtered.append(it)
+        return filtered
+    except Exception as ex:
+        logger.warning(f"[helper] [_filter_linked_issues_for_customer][{account_id}] Error filtering linked issues for customer: {ex}")
+        return linked_issues
+
+
+def _parse_field_values(raw_value: Any) -> List[str]:
+    """Parse a Jira custom field value (string, list, or dict) into a list of non-empty strings."""
+    if not raw_value:
+        return []
+    if isinstance(raw_value, str):
+        return [v.strip() for v in raw_value.split(",") if v.strip()]
+    if isinstance(raw_value, list):
+        items = []
+        for item in raw_value:
+            if isinstance(item, str):
+                items.extend([v.strip() for v in item.split(",") if v.strip()])
+            elif isinstance(item, dict):
+                val = item.get("name") or item.get("value") or ""
+                if val:
+                    items.append(str(val).strip())
+        return items
+    if isinstance(raw_value, dict):
+        val = raw_value.get("name") or raw_value.get("value") or ""
+        if val:
+            return [str(val).strip()]
+    return [str(raw_value).strip()]
+
+
+async def _populate_linked_issue_custom_fields(
+    jira_client,
+    parent_ticket_key: str,
+    linked_issue_key: str,
+    org_name: Optional[str] = None
+) -> Dict[str, Any]:
+    """
+    Populate Customer Logo and Support Case custom fields on a linked Jira issue.
+    - Customer Logo: Organization name of the parent ATLPORTAL ticket.
+      If the field already has value(s), appends the new organization with a comma.
+    - Support Case: Ticket number/key of the parent ATLPORTAL ticket.
+      If the field already has value(s), appends the new ticket key with a comma.
+    """
+    try:
+        clean_linked = linked_issue_key.strip().upper()
+        if is_portal_or_un_ticket(clean_linked):
+            return {"success": True, "message": "Portal tickets do not have R&D custom fields"}
+
+        resolved_org = (org_name or "").strip()
+        if not resolved_org:
+            try:
+                parent_ticket = await jira_client.get_ticket_by_key(parent_ticket_key)
+                if parent_ticket and parent_ticket.get("organizations"):
+                    orgs = parent_ticket["organizations"]
+                    if isinstance(orgs, list) and orgs:
+                        first_org = orgs[0]
+                        resolved_org = first_org.get("name", "") if isinstance(first_org, dict) else str(first_org)
+                    elif isinstance(orgs, str):
+                        resolved_org = orgs
+            except Exception as ex:
+                logger.warning(f"[helper] [_populate_linked_issue_custom_fields][{parent_ticket_key}] Could not fetch parent ticket {parent_ticket_key} for organization name: {ex}")
+
+        # Fetch existing values of Customer Logo and Support Case on linked issue
+        current_fields = {}
+        try:
+            fields_to_fetch = [f for f in [CUSTOMER_LOGO_CUSTOM_FIELD, SUPPORT_CASE_CUSTOM_FIELD] if f]
+            if hasattr(jira_client, "get_issue_fields"):
+                res = await jira_client.get_issue_fields(linked_issue_key, fields_to_fetch)
+                if isinstance(res, dict):
+                    current_fields = res
+            elif hasattr(jira_client, "_make_request"):
+                res = await jira_client._make_request(
+                    "GET",
+                    f"/rest/api/3/issue/{linked_issue_key}",
+                    params={"fields": ",".join(fields_to_fetch)},
+                    force_basic=True
+                )
+                if isinstance(res, dict) and "fields" in res:
+                    current_fields = res.get("fields") or {}
+        except Exception as ex:
+            logger.warning(f"[helper] [_populate_linked_issue_custom_fields][{linked_issue_key}] Could not fetch existing custom fields for {linked_issue_key}: {ex}")
+
+        fields_to_update = {}
+
+        if SUPPORT_CASE_CUSTOM_FIELD and parent_ticket_key:
+            existing_cases = _parse_field_values(current_fields.get(SUPPORT_CASE_CUSTOM_FIELD))
+            clean_parent = parent_ticket_key.strip()
+            parent_digits = clean_parent.split("-")[-1] if "-" in clean_parent else clean_parent
+
+            def _is_case_present(c_val: str) -> bool:
+                c_clean = c_val.strip().upper()
+                if c_clean == clean_parent.upper():
+                    return True
+                if "-" in c_clean and c_clean.split("-")[-1] == parent_digits:
+                    return True
+                return False
+
+            if clean_parent and not any(_is_case_present(c) for c in existing_cases):
+                existing_cases.append(clean_parent)
+            fields_to_update[SUPPORT_CASE_CUSTOM_FIELD] = ", ".join(existing_cases) if existing_cases else clean_parent
+
+        if CUSTOMER_LOGO_CUSTOM_FIELD and resolved_org:
+            existing_logos = _parse_field_values(current_fields.get(CUSTOMER_LOGO_CUSTOM_FIELD))
+            clean_org = resolved_org.strip()
+            if clean_org and not any(l.strip().lower() == clean_org.lower() for l in existing_logos):
+                existing_logos.append(clean_org)
+            fields_to_update[CUSTOMER_LOGO_CUSTOM_FIELD] = ", ".join(existing_logos) if existing_logos else clean_org
+
+        if not fields_to_update:
+            return {"success": True, "data": {}}
+
+        logger.info(f"[helper] [_populate_linked_issue_custom_fields][{linked_issue_key}] Populating custom fields on {linked_issue_key} from {parent_ticket_key}: {fields_to_update}")
+        update_res = await jira_client.update_issue(linked_issue_key, fields_to_update)
+        return update_res
+    except Exception as e:
+        logger.error(f"[helper] [_populate_linked_issue_custom_fields][{linked_issue_key}] Error populating custom fields on linked issue {linked_issue_key}: {e}")
+        return {"success": False, "error": str(e)}
+
+
+async def reconcile_linked_issue_custom_fields(
+    jira_client,
+    linked_issue_key: str,
+    unlinked_support_ticket_key: Optional[str] = None
+) -> Dict[str, Any]:
+    """
+    Reconcile Customer Logo and Support Case custom fields on a linked R&D Jira issue
+    so they accurately reflect the active relates links in Jira.
+    """
+    try:
+        clean_linked = linked_issue_key.strip().upper()
+        if is_portal_or_un_ticket(clean_linked):
+            return {"success": True, "message": "Portal tickets do not have R&D custom fields"}
+
+        needed_fields = ["issuelinks"]
+        if CUSTOMER_LOGO_CUSTOM_FIELD:
+            needed_fields.append(CUSTOMER_LOGO_CUSTOM_FIELD)
+        if SUPPORT_CASE_CUSTOM_FIELD:
+            needed_fields.append(SUPPORT_CASE_CUSTOM_FIELD)
+
+        fields_res = {}
+        if hasattr(jira_client, "get_issue_fields"):
+            res = await jira_client.get_issue_fields(clean_linked, needed_fields)
+            if isinstance(res, dict):
+                fields_res = res
+        elif hasattr(jira_client, "_make_request"):
+            res = await jira_client._make_request(
+                "GET",
+                f"/rest/api/3/issue/{clean_linked}",
+                params={"fields": ",".join(needed_fields)},
+                force_basic=True
+            )
+            if isinstance(res, dict) and "fields" in res:
+                fields_res = res.get("fields") or {}
+
+        # 1. Determine remaining linked support tickets from issuelinks
+        raw_links = fields_res.get("issuelinks", [])
+        clean_unlinked = unlinked_support_ticket_key.strip().upper() if unlinked_support_ticket_key else ""
+        unlinked_digits = clean_unlinked.split("-")[-1] if "-" in clean_unlinked else clean_unlinked
+
+        def _is_unlinked_match(rel_k: str) -> bool:
+            if not clean_unlinked:
+                return False
+            k = rel_k.strip().upper()
+            if k == clean_unlinked:
+                return True
+            if "-" in k and k.split("-")[-1] == unlinked_digits:
+                return True
+            return False
+
+        remaining_linked_support_keys = []
+        for link in raw_links:
+            if not is_relates_link(link):
+                continue
+            for direction in ("inwardIssue", "outwardIssue"):
+                related = link.get(direction)
+                if not related:
+                    continue
+                rel_key = (related.get("key") or "").strip().upper()
+                if not rel_key or rel_key == clean_linked or _is_unlinked_match(rel_key):
+                    continue
+                if is_portal_or_un_ticket(rel_key):
+                    if rel_key not in remaining_linked_support_keys:
+                        remaining_linked_support_keys.append(rel_key)
+
+        logger.info(
+            f"[helper] [reconcile_linked_issue_custom_fields][{clean_linked}] Active linked support tickets on {clean_linked}: {remaining_linked_support_keys}"
+        )
+
+        fields_to_update = {}
+
+        def _normalize_csv(val: Any) -> Optional[str]:
+            parsed = _parse_field_values(val)
+            return ", ".join(parsed) if parsed else None
+
+        if not remaining_linked_support_keys:
+            # All support requests are unlinked -> clear both fields if currently populated
+            if SUPPORT_CASE_CUSTOM_FIELD and _normalize_csv(fields_res.get(SUPPORT_CASE_CUSTOM_FIELD)) is not None:
+                fields_to_update[SUPPORT_CASE_CUSTOM_FIELD] = None
+            if CUSTOMER_LOGO_CUSTOM_FIELD and _normalize_csv(fields_res.get(CUSTOMER_LOGO_CUSTOM_FIELD)) is not None:
+                fields_to_update[CUSTOMER_LOGO_CUSTOM_FIELD] = None
+        else:
+            # Some support tickets remain linked
+            existing_cases = _parse_field_values(fields_res.get(SUPPORT_CASE_CUSTOM_FIELD))
+            existing_logos = _parse_field_values(fields_res.get(CUSTOMER_LOGO_CUSTOM_FIELD))
+
+            # New cases: keep existing that are still active, plus any active remaining support keys
+            new_cases = [c for c in existing_cases if not _is_unlinked_match(c) and c.strip().upper() in remaining_linked_support_keys]
+            for rk in remaining_linked_support_keys:
+                if rk not in [c.strip().upper() for c in new_cases]:
+                    new_cases.append(rk)
+
+            # Resolve organizations for active remaining support tickets
+            remaining_ticket_orgs = {}
+            for rk in remaining_linked_support_keys:
+                try:
+                    t_info = await jira_client.get_ticket_by_key(rk)
+                    if t_info:
+                        ret_key = str(t_info.get("key") or "").strip().upper()
+                        # Guard against static mocks returning mismatched keys
+                        if not ret_key or ret_key == rk or ret_key.split("-")[-1] == rk.split("-")[-1]:
+                            orgs = t_info.get("organizations")
+                            if isinstance(orgs, list) and orgs:
+                                first_org = orgs[0]
+                                org_val = first_org.get("name", "") if isinstance(first_org, dict) else str(first_org)
+                                if org_val:
+                                    remaining_ticket_orgs[rk] = org_val.strip()
+                            elif isinstance(orgs, str):
+                                remaining_ticket_orgs[rk] = orgs.strip()
+                except Exception as ex:
+                    logger.warning(f"[helper] [reconcile_linked_issue_custom_fields][{clean_linked}] Could not fetch remaining ticket {rk} for org: {ex}")
+
+            remaining_orgs_clean = {o.lower() for o in remaining_ticket_orgs.values() if o}
+
+            # Detect any support tickets that were removed (either explicitly unlinked or unlinked in Jira UI)
+            removed_tickets = []
+            if clean_unlinked:
+                removed_tickets.append(clean_unlinked)
+            for c in existing_cases:
+                c_clean = c.strip().upper()
+                if c_clean not in remaining_linked_support_keys and c_clean not in removed_tickets:
+                    removed_tickets.append(c_clean)
+
+            # Resolve organizations for the removed tickets
+            unlinked_orgs = set()
+            for ut in removed_tickets:
+                try:
+                    ut_info = await jira_client.get_ticket_by_key(ut)
+                    if ut_info:
+                        ret_key = str(ut_info.get("key") or "").strip().upper()
+                        if not ret_key or ret_key == ut or ret_key.split("-")[-1] == ut.split("-")[-1]:
+                            orgs = ut_info.get("organizations")
+                            if isinstance(orgs, list) and orgs:
+                                first_org = orgs[0]
+                                org_val = first_org.get("name", "") if isinstance(first_org, dict) else str(first_org)
+                                if org_val:
+                                    unlinked_orgs.add(org_val.strip().lower())
+                            elif isinstance(orgs, str) and orgs:
+                                unlinked_orgs.add(orgs.strip().lower())
+                except Exception as ex:
+                    logger.warning(f"[helper] [reconcile_linked_issue_custom_fields][{clean_linked}] Could not fetch unlinked ticket {ut} for org: {ex}")
+
+            # Reconcile new logos:
+            # 1. Start from existing logos
+            # 2. Only remove a logo if it belonged to an unlinked ticket AND no remaining ticket belongs to that same institution
+            new_logos = []
+            for logo in existing_logos:
+                logo_clean = logo.strip().lower()
+                if logo_clean in unlinked_orgs and logo_clean not in remaining_orgs_clean:
+                    continue
+                if logo not in new_logos:
+                    new_logos.append(logo)
+
+            # Fallback for 1:1 case if ticket orgs could not be fetched
+            if not unlinked_orgs and len(existing_logos) == len(existing_cases):
+                new_logos = [
+                    logo for idx, logo in enumerate(existing_logos)
+                    if existing_cases[idx].strip().upper() in remaining_linked_support_keys
+                ]
+
+            # Ensure all resolved remaining ticket organizations are present
+            for org in remaining_ticket_orgs.values():
+                if org and not any(l.strip().lower() == org.lower() for l in new_logos):
+                    new_logos.append(org)
+
+            # Point 2: Only populate fields_to_update if the value ACTUALLY changed
+            desired_cases_str = ", ".join(new_cases) if new_cases else None
+            current_cases_str = _normalize_csv(fields_res.get(SUPPORT_CASE_CUSTOM_FIELD))
+            if SUPPORT_CASE_CUSTOM_FIELD and desired_cases_str != current_cases_str:
+                fields_to_update[SUPPORT_CASE_CUSTOM_FIELD] = desired_cases_str
+
+            desired_logos_str = ", ".join(new_logos) if new_logos else None
+            current_logos_str = _normalize_csv(fields_res.get(CUSTOMER_LOGO_CUSTOM_FIELD))
+            if CUSTOMER_LOGO_CUSTOM_FIELD and desired_logos_str != current_logos_str:
+                fields_to_update[CUSTOMER_LOGO_CUSTOM_FIELD] = desired_logos_str
+
+        if fields_to_update:
+            logger.info(f"[helper] [reconcile_linked_issue_custom_fields][{clean_linked}] Reconciling custom fields on {clean_linked}: {fields_to_update}")
+            return await jira_client.update_issue(clean_linked, fields_to_update)
+
+        logger.debug(f"[helper] [reconcile_linked_issue_custom_fields][{clean_linked}] Custom fields on {clean_linked} are already up to date, skipping write.")
+        return {"success": True, "data": {}, "updated": False}
+    except Exception as e:
+        logger.error(f"[helper] [reconcile_linked_issue_custom_fields][{linked_issue_key}] Error reconciling custom fields for {linked_issue_key}: {e}")
+        return {"success": False, "error": str(e)}
+
+
+async def _sync_linked_issue_custom_fields_on_unlink(
+    jira_client,
+    support_ticket_key: str,
+    linked_issue_key: str
+) -> Dict[str, Any]:
+    """
+    Update or clear Customer Logo and Support Case custom fields when a support ticket is unlinked.
+    - If no remaining support tickets are linked to the R&D issue, clear both fields (set to None).
+    - If other support tickets remain linked, remove the unlinked support ticket and its customer logo.
+    """
+    return await reconcile_linked_issue_custom_fields(
+        jira_client=jira_client,
+        linked_issue_key=linked_issue_key,
+        unlinked_support_ticket_key=support_ticket_key
+    )
 
 
 def _is_ticket_requestor(session_data: Dict[str, Any], issue: Dict[str, Any]) -> bool:

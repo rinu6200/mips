@@ -2,6 +2,7 @@ import pytest
 from unittest.mock import MagicMock, patch
 from services.email_template_service import load_template, render_template, RemoveImagesParser
 from services.email_thread_service import EmailThreadService
+from botocore.exceptions import ClientError
 
 def test_render_template():
     tpl = "Hello {{name}}, welcome to {{org}}!"
@@ -65,3 +66,35 @@ def test_email_thread_service_save_last_message_id():
             # Test exception handling
             mock_table.put_item.side_effect = Exception("Write error")
             service.save_last_message_id("TICK-1", "user@mips.com", "MSG-200") # Should not raise
+
+
+def test_thread_fallback_scan_reads_all_pages():
+    service = EmailThreadService.__new__(EmailThreadService)
+    service.table_name = "thread-table"
+    service.table = MagicMock()
+    service.table.query.side_effect = ClientError(
+        {"Error": {"Code": "ValidationException"}}, "Query",
+    )
+    last_key = {"ticket_key": "TICK-1", "recipient_email": "user@mips.com"}
+    service.table.scan.side_effect = [
+        {"Items": [], "LastEvaluatedKey": last_key},
+        {"Items": [{"ticket_key": "TICK-2"}]},
+    ]
+    assert service.get_thread_by_message_id("msg-1") == {"ticket_key": "TICK-2"}
+    assert service.table.scan.call_args.kwargs["ExclusiveStartKey"] == last_key
+
+
+@pytest.mark.parametrize("failure", ["query", "scan"])
+def test_thread_lookup_failure_propagates_for_retry(failure):
+    service = EmailThreadService.__new__(EmailThreadService)
+    service.table_name = "thread-table"
+    service.table = MagicMock()
+    if failure == "query":
+        service.table.query.side_effect = RuntimeError("DynamoDB unavailable")
+    else:
+        service.table.query.side_effect = ClientError(
+            {"Error": {"Code": "ValidationException"}}, "Query",
+        )
+        service.table.scan.side_effect = RuntimeError("DynamoDB unavailable")
+    with pytest.raises(RuntimeError, match="DynamoDB unavailable"):
+        service.get_thread_by_message_id("msg-1")

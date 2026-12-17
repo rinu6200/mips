@@ -7,11 +7,15 @@ import { Label } from '@/components/ui/Label/Label';
 import { Select } from '@/components/ui/Select/Select';
 import { ConfiguratorFormDialog } from './ConfiguratorFormDialog';
 import { ConfiguratorDialogInlineError } from './ConfiguratorDialogInlineError';
-import { loadConfiguratorProjectSelectOptions } from '@/utils/configurator/projectSelectOptions';
+import {
+  loadConfiguratorProjectSelectOptions,
+  type ProjectIdNameOption,
+} from '@/utils/configurator/projectSelectOptions';
 import { createConfiguratorProject, fetchIpAccess } from '@/utils/configurator/api';
+import { ipsForLogo, listLogos } from '@/utils/configurator/logoAccess';
 import { getFormIdFromIpId, hasFormConfiguratorModule } from '@/utils/configurator/ipSocLookup';
 import { rememberConfiguratorProjectInSession } from '@/utils/configurator/projectSession';
-import type { IpTypeSummary } from '@/types/configurator/configuratorApiSchemas';
+import type { IpAccessResponse, IpTypeSummary } from '@/types/configurator/configuratorApiSchemas';
 import { CreateProjectDialog, type CreateProjectPayload } from './CreateProjectDialog';
 
 export type CreateNewConfigPayload = {
@@ -45,10 +49,13 @@ export function CreateNewConfigDialog({
   formIpsOnly = false,
   allowCreateProject = false,
 }: CreateNewConfigDialogProps) {
-  const [projectOptions, setProjectOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const [allProjects, setAllProjects] = useState<ProjectIdNameOption[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
   const [projectsError, setProjectsError] = useState<string | null>(null);
 
+  const [logoId, setLogoId] = useState('');
+  const [logoOptions, setLogoOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const [logoError, setLogoError] = useState<string | null>(null);
   const [projectId, setProjectId] = useState('');
   const [configName, setConfigName] = useState('');
   const [ipId, setIpId] = useState('');
@@ -56,7 +63,7 @@ export function CreateNewConfigDialog({
   const [ipError, setIpError] = useState<string | null>(null);
   const [ipAccessError, setIpAccessError] = useState<string | null>(null);
 
-  const [allowedIpTypes, setAllowedIpTypes] = useState<IpTypeSummary[] | null>(null);
+  const [ipAccess, setIpAccess] = useState<IpAccessResponse | null>(null);
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
 
   useEffect(() => {
@@ -72,26 +79,43 @@ export function CreateNewConfigDialog({
       setIpAccessError(null);
       setConfigName('');
       setIpId('');
-      setAllowedIpTypes(null);
+      setLogoId('');
+      setLogoError(null);
+      setIpAccess(null);
 
-      const { options: opts, error } = await loadConfiguratorProjectSelectOptions({
-        ensureProjectId: defaultProjectId,
-      });
+      const [projectsResult, accessResult] = await Promise.allSettled([
+        loadConfiguratorProjectSelectOptions({ ensureProjectId: defaultProjectId }),
+        fetchIpAccess(),
+      ]);
 
       if (cancelled) return;
 
-      if (error) {
-        setProjectsError(error);
-        setProjectOptions([]);
-        setProjectId('');
+      const projects = projectsResult.status === 'fulfilled' ? projectsResult.value : null;
+      if (!projects || projects.error) {
+        setProjectsError(projects?.error || 'Failed to load projects');
+        setAllProjects([]);
       } else {
-        setProjectOptions(opts);
-        const ids = opts.map((o) => o.value);
-        const initialProject =
-          defaultProjectId && ids.includes(defaultProjectId)
-            ? defaultProjectId
-            : (opts[0]?.value ?? '');
-        setProjectId(initialProject);
+        setProjectsError(null);
+        setAllProjects(projects.options);
+      }
+
+      if (accessResult.status === 'fulfilled') {
+        const logos = listLogos(accessResult.value);
+        setIpAccess(accessResult.value);
+        setLogoOptions(logos.map((logo) => ({ value: logo.logoId, label: logo.logoName })));
+        const defaultProject = projects?.options.find((option) => option.value === defaultProjectId);
+        const initialLogo =
+          defaultProject?.logoId && logos.some((logo) => logo.logoId === defaultProject.logoId)
+            ? defaultProject.logoId
+            : logos.length === 1
+              ? logos[0].logoId
+              : '';
+        setLogoId(initialLogo);
+        setIpAccessError(logos.length === 0 ? 'No customer profiles are associated with your account.' : null);
+      } else {
+        setIpAccess(null);
+        setLogoOptions([]);
+        setIpAccessError('Could not load customers.');
       }
 
       if (!cancelled) setProjectsLoading(false);
@@ -103,42 +127,30 @@ export function CreateNewConfigDialog({
     };
   }, [open, defaultProjectId]);
 
-  useEffect(() => {
-    if (!open) return;
+  const projectOptions = useMemo(
+    () =>
+      allProjects
+        .filter((project) => project.logoId === logoId)
+        .map((project) => ({ value: project.value, label: project.label })),
+    [allProjects, logoId]
+  );
 
-    let cancelled = false;
+  const allowedIpTypes = useMemo((): IpTypeSummary[] | null => {
+    if (!ipAccess) return null;
+    if (!logoId) return [];
+    return ipsForLogo(ipAccess, logoId)
+      .filter((ipType) => {
+        if (!formIpsOnly) return true;
+        const formId = getFormIdFromIpId(ipType.ipId);
+        return Boolean(formId && hasFormConfiguratorModule(formId));
+      })
+      .sort((a, b) => a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' }));
+  }, [ipAccess, logoId, formIpsOnly]);
 
-    async function loadAllowedIps() {
-      try {
-        const access = await fetchIpAccess();
-        if (cancelled) return;
-        const types = [...(access.allowedIpTypes ?? [])]
-          .filter((ipType) => {
-            if (!formIpsOnly) return true;
-            const formId = getFormIdFromIpId(ipType.ipId);
-            return Boolean(formId && hasFormConfiguratorModule(formId));
-          })
-          .sort((a, b) =>
-            a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' })
-          );
-        setAllowedIpTypes(types);
-        setIpAccessError(
-          formIpsOnly && types.length === 0
-            ? 'No form-based IP types are available in the embedded editor.'
-            : null
-        );
-      } catch {
-        if (cancelled) return;
-        setAllowedIpTypes([]);
-        setIpAccessError('Could not load allowed IP types.');
-      }
-    }
-
-    void loadAllowedIps();
-    return () => {
-      cancelled = true;
-    };
-  }, [open, formIpsOnly]);
+  const formIpError =
+    formIpsOnly && logoId && allowedIpTypes !== null && allowedIpTypes.length === 0
+      ? 'No form-based IP types are available in the embedded editor.'
+      : null;
 
   const ipOptions = useMemo(
     () => (allowedIpTypes ?? []).map((t) => ({ value: t.ipId, label: t.displayName })),
@@ -146,14 +158,33 @@ export function CreateNewConfigDialog({
   );
 
   useEffect(() => {
+    if (!open || projectsLoading) return;
+    setProjectId((current) => {
+      if (current && projectOptions.some((option) => option.value === current)) return current;
+      if (defaultProjectId && projectOptions.some((option) => option.value === defaultProjectId)) {
+        return defaultProjectId;
+      }
+      return projectOptions[0]?.value ?? '';
+    });
+  }, [open, projectsLoading, projectOptions, defaultProjectId]);
+
+  useEffect(() => {
     if (!open || allowedIpTypes === null) return;
     if (ipId && allowedIpTypes.some((t) => t.ipId === ipId)) return;
     setIpId(ipOptions[0]?.value ?? '');
   }, [open, allowedIpTypes, ipId, ipOptions]);
 
+  const shownIpError = ipAccessError || formIpError;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     let ok = true;
+    if (!logoId) {
+      setLogoError('Select a customer');
+      ok = false;
+    } else {
+      setLogoError(null);
+    }
     if (!projectId) {
       setProjectError('Select a project');
       ok = false;
@@ -179,19 +210,21 @@ export function CreateNewConfigDialog({
 
   const handleCreateProject = async (payload: CreateProjectPayload) => {
     const created = await createConfiguratorProject({
+      logoId: payload.logoId,
       name: payload.title,
       ...(payload.description ? { description: payload.description } : {}),
       ...(payload.colorTag ? { color: payload.colorTag } : {}),
     });
     rememberConfiguratorProjectInSession(created.projectId, created.name);
-    setProjectOptions((prev) => {
+    setAllProjects((prev) => {
       const next = [
         ...prev.filter((option) => option.value !== created.projectId),
-        { value: created.projectId, label: created.name },
+        { value: created.projectId, label: created.name, logoId: created.logoId },
       ];
       next.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
       return next;
     });
+    setLogoId(created.logoId);
     setProjectId(created.projectId);
     setProjectError(null);
     setProjectsError(null);
@@ -215,7 +248,7 @@ export function CreateNewConfigDialog({
           <Button
             type="submit"
             variant="primary"
-            disabled={projectsLoading || !!projectsError || !!ipAccessError || ipOptions.length === 0}
+            disabled={projectsLoading || !!projectsError || !!shownIpError || !logoId || ipOptions.length === 0}
           >
             Create New Config
           </Button>
@@ -223,7 +256,23 @@ export function CreateNewConfigDialog({
       }
     >
       {projectsError ? <ConfiguratorDialogInlineError>{projectsError}</ConfiguratorDialogInlineError> : null}
-      {ipAccessError ? <ConfiguratorDialogInlineError>{ipAccessError}</ConfiguratorDialogInlineError> : null}
+      {shownIpError ? <ConfiguratorDialogInlineError>{shownIpError}</ConfiguratorDialogInlineError> : null}
+
+      <Select
+        label="Customer"
+        required
+        placeholder={projectsLoading ? 'Loading...' : 'Select customer'}
+        options={logoOptions}
+        value={logoId}
+        onValueChange={(value) => {
+          setLogoId(value);
+          if (logoError) setLogoError(null);
+        }}
+        error={logoError ?? undefined}
+        clearable={false}
+        searchable={logoOptions.length > 8}
+        disabled={projectsLoading || logoOptions.length === 0}
+      />
 
       <div className="space-y-1.5">
         {allowCreateProject ? (
@@ -242,7 +291,7 @@ export function CreateNewConfigDialog({
         <Select
           label={allowCreateProject ? undefined : 'Project'}
           required={!allowCreateProject}
-          placeholder={projectsLoading ? 'Loading...' : 'Select project'}
+          placeholder={!logoId ? 'Select a customer first' : projectsLoading ? 'Loading...' : 'Select project'}
           options={projectOptions}
           value={projectId}
           onValueChange={(v) => {
@@ -252,7 +301,7 @@ export function CreateNewConfigDialog({
           error={projectError ?? undefined}
           clearable={false}
           searchable
-          disabled={projectsLoading || !!projectsError}
+          disabled={projectsLoading || !!projectsError || !logoId}
         />
       </div>
 
@@ -266,7 +315,9 @@ export function CreateNewConfigDialog({
       <Select
         label="IP/SoC"
         required
-        placeholder={allowedIpTypes === null ? 'Loading...' : 'Select IP/SoC'}
+        placeholder={
+          !logoId ? 'Select a customer first' : allowedIpTypes === null ? 'Loading...' : 'Select IP/SoC'
+        }
         options={ipOptions}
         value={ipId}
         onValueChange={(v) => {
@@ -276,13 +327,14 @@ export function CreateNewConfigDialog({
         error={ipError ?? undefined}
         clearable={false}
         searchable
-        disabled={projectsLoading || allowedIpTypes === null || ipOptions.length === 0}
+        disabled={projectsLoading || !logoId || allowedIpTypes === null || ipOptions.length === 0}
       />
       </ConfiguratorFormDialog>
       {allowCreateProject ? (
         <CreateProjectDialog
           open={createProjectOpen}
           onClose={() => setCreateProjectOpen(false)}
+          defaultLogoId={logoId}
           onCreate={handleCreateProject}
         />
       ) : null}

@@ -3,16 +3,19 @@ FNO (FlexNet Operations) API Router
 
 Handles all FNO-related endpoints (entitlements, products, etc.).
 """
-from itsdangerous import URLSafeSerializer
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
-from fastapi.responses import JSONResponse
-from utils.logger import logger
-from utils.fno_client import get_fno_client, FNOError, extract_part_ids_from_entitlement_orders, fetch_downloads_for_part_ids, resolve_account_id, sort_fno_products, extract_entitlements_from_line_items
-from fastapi import Cookie, Query
-from typing import Optional
+import json
+import posixpath
 import traceback
 from collections import defaultdict
+from typing import Optional
+from fastapi import APIRouter, Cookie, HTTPException, Query
+from fastapi.encoders import jsonable_encoder
+
+from pydantic import BaseModel
+from fastapi.responses import JSONResponse
+from itsdangerous import URLSafeSerializer
+from utils.logger import logger
+from utils.fno_client import get_fno_client, FNOError, extract_part_ids_from_entitlement_orders, fetch_downloads_for_part_ids, resolve_account_id, sort_fno_products, extract_entitlements_from_line_items
 from utils.session import decode_session_token
 from services.product_downloads_repo import get_product_downloads_repo
 from services.component_files_repo import get_component_files_repo
@@ -76,14 +79,36 @@ def _unwrap_val(v):
             return v["S"]
         if "N" in v:
             return v["N"]
+        if "BOOL" in v:
+            return v["BOOL"]
+        if "NULL" in v:
+            return None
         if "M" in v:
             return _unwrap_val(v["M"])
         if "L" in v:
             return [_unwrap_val(x) for x in v["L"]]
+        if "SS" in v:
+            return list(v["SS"])
+        if "NS" in v:
+            return list(v["NS"])
         return {k: _unwrap_val(val) for k, val in v.items()}
     if isinstance(v, list):
         return [_unwrap_val(x) for x in v]
+    if isinstance(v, set):
+        return [_unwrap_val(x) for x in v]
     return v
+
+def _normalize_component_ids(raw_components) -> list:
+    """Normalize a product's components field to a list of ID strings.
+    Handles native lists/sets from the boto3 resource API and residual
+    DynamoDB AttributeValue wrappers (`{"S": "..."}`, `{"L": [...]}`, `SS`).
+    """
+    unwrapped = _unwrap_val(raw_components)
+    if isinstance(unwrapped, (list, tuple, set)):
+        return [str(component_id) for component_id in unwrapped if component_id is not None]
+    if unwrapped is None or unwrapped == "":
+        return []
+    return [str(unwrapped)]
 
 
 def _build_product_tree(downloads: dict) -> list:
@@ -109,6 +134,16 @@ def _build_product_tree(downloads: dict) -> list:
         }
         for pl_name, families in tree.items()
     ]
+
+
+def _get_artifact_folder_paths(folders_data: list) -> list[str]:
+    paths = {
+        posixpath.dirname(file_entry.get("path", "").rstrip("/"))
+        for folder in folders_data
+        for file_entry in folder.get("files", [])
+        if isinstance(file_entry, dict) and file_entry.get("path")
+    }
+    return sorted(path for path in paths if path)
 
 
 def _get_partner_groups_site_mapping() -> dict:
@@ -162,6 +197,139 @@ def _get_partner_groups_site_mapping() -> dict:
             if clean_name and clean_name.upper() != "N/A":
                 mapping[str(site_id).strip()] = clean_name
     return mapping
+
+_SEARCH_CURSOR_COMPONENT_IDS_KEY = "_component_ids"
+
+
+@router.get("/fno/atlas/products/count", response_model=dict)
+def get_atlas_products_count(user_session: Optional[str] = Cookie(None)):
+    """Exact, live total number of products (independent of any search)."""
+    get_user_session_data(user_session)
+    try:
+        return JSONResponse(content={
+            "success": True,
+            "totalCount": get_product_downloads_repo().count_products(),
+        })
+    except Exception as err:
+        logger.error(f"[get_atlas_products_count] Failed to count products: {err}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail="Failed to count products")
+
+    
+@router.get("/fno/atlas/products", response_model=dict)
+def get_atlas_products(
+    query: Optional[str] = Query(
+        None,
+        description="Substring search across material ID, product name, product line, and family",
+    ),
+    lmd: Optional[str] = Query(
+        None,
+        description="Optional LMD filter: MIPS (-1) or SNPS (-0)",
+    ),
+    limit: int = Query(50, ge=1, le=100, description="Maximum matching products returned per response"),
+    last_key: Optional[str] = Query(
+        None,
+        description="JSON-encoded lastEvaluatedKey returned by the previous page",
+    ),
+    user_session: Optional[str] = Cookie(None),
+):
+    """List Atlas product metadata with mapped component names."""
+    get_user_session_data(user_session)
+    parsed_last_key = None
+    if last_key:
+        try:
+            parsed_last_key = json.loads(last_key)
+        except json.JSONDecodeError:
+            raise HTTPException(status_code=400, detail="last_key must be valid JSON")
+        if not isinstance(parsed_last_key, dict):
+            raise HTTPException(status_code=400, detail="last_key must be a JSON object")
+        
+    normalized_lmd = (lmd or "").strip().upper() or None
+    if normalized_lmd not in (None, "MIPS", "SNPS"):
+        raise HTTPException(status_code=400, detail="lmd must be MIPS or SNPS")
+
+    try:
+        cursor_component_ids = None
+        if parsed_last_key and _SEARCH_CURSOR_COMPONENT_IDS_KEY in parsed_last_key:
+            carried = parsed_last_key.pop(_SEARCH_CURSOR_COMPONENT_IDS_KEY)
+            if isinstance(carried, list) and all(isinstance(c, str) for c in carried):
+                cursor_component_ids = carried
+
+        matching_component_ids = []
+        normalized_query = (query or "").strip().upper()
+        is_lmd_search = normalized_query in ("MIPS", "SNPS")
+        if query and query.strip() and not is_lmd_search:
+            if cursor_component_ids is not None:
+                matching_component_ids = cursor_component_ids
+            else:
+                matching_component_ids = get_component_files_repo().find_component_ids_by_name(query)
+        result = get_product_downloads_repo().get_products_page(
+            limit=limit,
+            last_evaluated_key=parsed_last_key,
+            query=query,
+            component_ids=matching_component_ids,
+            lmd=normalized_lmd,
+        )
+        component_ids_by_product = [
+            _normalize_component_ids(item.get("components"))
+            for item in result["items"]
+        ]
+        all_component_ids = list(dict.fromkeys(
+            component_id
+            for component_ids in component_ids_by_product
+            for component_id in component_ids
+        ))
+
+        components_by_id = {}
+        if all_component_ids:
+            component_items = get_component_files_repo().get_components_by_ids(all_component_ids)
+            components_by_id = {
+                str(component.get("componentId")): component
+                for component in component_items
+                if component.get("componentId") is not None
+            }
+
+        products = []
+        for item, component_ids in zip(result["items"], component_ids_by_product):
+            products.append({
+                "productId": item.get("product_id", ""),
+                "name": item.get("product_name", ""),
+                "productLine": item.get("product_line", ""),
+                "productFamily": item.get("product_family", ""),
+                "componentIds": component_ids,
+                "componentCount": len(component_ids),
+                "componentsMapped": [
+                    {
+                        "componentId": component_id,
+                        "componentName": (
+                            components_by_id.get(str(component_id), {})
+                            .get("component_friendly_name")
+                        ),
+                    }
+                    for component_id in component_ids
+                ],
+            })
+
+        returned_key = result["last_evaluated_key"]
+        if (
+            isinstance(returned_key, dict)
+            and query
+            and query.strip()
+            and _SEARCH_CURSOR_COMPONENT_IDS_KEY not in returned_key
+        ):
+            returned_key = {
+                **returned_key,
+                _SEARCH_CURSOR_COMPONENT_IDS_KEY: list(matching_component_ids),
+            }
+
+        return JSONResponse(content=jsonable_encoder({
+            "success": True,
+            "count": len(products),
+            "products": products,
+            "lastEvaluatedKey": returned_key,
+        }))
+    except Exception as err:
+        logger.error(f"[get_atlas_products] Failed to fetch product catalog: {err}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail="Failed to fetch product catalog")
 
 
 @router.post("/fno/atlas/entitlement-orders", response_model=dict)
@@ -720,6 +888,7 @@ async def get_product_detail(
                     "productCode": product_id,
                     "productCodes": [product_id],
                     "folders": folders_data,
+                    "artifactPaths": _get_artifact_folder_paths(folders_data),
                 })
 
             return JSONResponse(content={
@@ -831,6 +1000,7 @@ async def get_product_detail(
                         "componentName": comp_friendly_name,
                         "deliverablePostedDate": posted_date,
                         "folders": folders_data,
+                        "artifactPaths": _get_artifact_folder_paths(folders_data),
                     })
 
             return JSONResponse(content={
@@ -881,6 +1051,7 @@ async def get_product_detail(
                     "componentId": comp.get("componentId", ""),
                     "componentName": comp.get("component_friendly_name", ""),
                     "folders": folders_data,
+                    "artifactPaths": _get_artifact_folder_paths(folders_data),
                 })
 
         return JSONResponse(content={

@@ -566,6 +566,7 @@ export function mapJiraTicketToTicketData(jiraTicket: any, config?: JiraConfig |
   const supportRequestType = (customFields ? jiraTicket.fields?.[customFields.support_request_type] : null);
 
   const evalProduct = (customFields ? jiraTicket.fields?.[customFields.eval_product] : null);
+  const trainingProductField = (customFields?.training_product ? jiraTicket.fields?.[customFields.training_product] : null);
 
   const internalCcField = jiraTicket.internalCc || (customFields ? jiraTicket.fields?.[customFields.internal_cc] : null);
   const emailListField = jiraTicket.emailList || jiraTicket.fields?.customfield_10618 || (customFields?.email_list ? jiraTicket.fields?.[customFields.email_list] : null);
@@ -952,6 +953,7 @@ export function mapJiraTicketToTicketData(jiraTicket: any, config?: JiraConfig |
     productL1: jiraTicket.productL1 || jiraTicket.fields?.productL1 || productHierarchy?.value,
     productL2: jiraTicket.productL2 || jiraTicket.fields?.productL2 || productHierarchy?.child?.value,
     evalLicenseProduct: jiraTicket.evalLicenseProduct || jiraTicket.fields?.evalLicenseProduct || evalProduct?.value || evalProduct,
+    trainingProduct: jiraTicket.trainingProduct || jiraTicket.fields?.trainingProduct || trainingProductField?.value || (typeof trainingProductField === 'string' ? trainingProductField : undefined),
     eccn: jiraTicket.eccn || undefined,
     internalPriority: formatPriorityLabel(jiraTicket.internalPriority || jiraTicket.fields?.internalPriority || internalPriority),
     internalPriorityId: (jiraTicket.internalPriorityId || jiraTicket.fields?.internalPriorityId || internalPriority?.id || internalPriority?.value)?.toString(),

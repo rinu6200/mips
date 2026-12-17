@@ -21,15 +21,20 @@ def client():
 
 def _user(
     *,
-    logo_id: str | None,
-    allowed_ip_ids: frozenset[str],
+    logo_id: str | None = None,
+    allowed_ip_ids: frozenset[str] = frozenset(),
+    logos: dict | None = None,
     entra_group_display_names: frozenset[str] = frozenset(),
 ) -> dict:
+    if logos is None:
+        logos = {}
+        if logo_id:
+            logos = {logo_id: allowed_ip_ids}
     return {
         "userId": "user-1",
         "email": "test@example.com",
         "displayName": "Test User",
-        "logoId": logo_id,
+        "logos": logos,
         "allowedIpIds": allowed_ip_ids,
         "entraGroupDisplayNames": entra_group_display_names,
     }
@@ -63,8 +68,7 @@ def test_ip_access_when_logo_id_none_returns_empty_allowed_ips(client: TestClien
     r = client.get("/api/configurator/ip-access")
     assert r.status_code == 200
     assert r.json() == {
-        "logoId": None,
-        "allowedIpTypes": [],
+        "allowedIpTypesByLogo": {},
         "entraGroupDisplayNames": [],
     }
 
@@ -86,17 +90,22 @@ def test_ip_access_when_logo_id_set_returns_allowed_ip_types(client: TestClient)
     r = client.get("/api/configurator/ip-access")
     assert r.status_code == 200
     assert r.json() == {
-        "logoId": "acme",
-        "allowedIpTypes": [
-            {"ipId": "ip2401", "displayName": "M8500"},
-            {"ipId": "ip3878", "displayName": "P8700"},
-            {"ipId": "ip8527", "displayName": "I8500"},
+        "allowedIpTypesByLogo": {
+            "acme": {
+                "logoId": "acme",
+                "logoName": "acme",
+                "allowedIpTypes": [
+                    {"ipId": "ip2401", "displayName": "M8500"},
+                    {"ipId": "ip3878", "displayName": "P8700"},
+                    {"ipId": "ip8527", "displayName": "I8500"},
+                ],
+            }
+        },
+        "entraGroupDisplayNames": [
+            "Some Other Group",
+            "partner-Acme-ip2401-acme",
+            "partner-Acme-ip3878-acme",
         ],
-            "entraGroupDisplayNames": [
-                "Some Other Group",
-                "partner-Acme-ip2401-acme",
-                "partner-Acme-ip3878-acme",
-            ],
     }
 
 
@@ -134,15 +143,17 @@ def test_ip_access_published_ips_for_mips_and_partner_groups_for_others(
     with deps._entra_cfg_cache_lock:
         deps._entra_cfg_cache.clear()
     try:
-        mips_logo, mips_ips, mips_groups = asyncio.run(
+        mips_logos, mips_ips, mips_groups = asyncio.run(
             entitlements(
                 "mips@example.com",
                 ["MIPS-Employees", "partner-Acme-ip8527-acme"],
             )
         )
-        partner_logo, partner_ips, partner_groups = asyncio.run(
+        partner_logos, partner_ips, partner_groups = asyncio.run(
             entitlements("partner@example.com", ["partner-Acme-ip3878-acme"])
         )
+        mips_logo = next(iter(mips_logos))
+        partner_logo = next(iter(partner_logos))
     finally:
         with deps._entra_cfg_cache_lock:
             deps._entra_cfg_cache.clear()
@@ -155,25 +166,37 @@ def test_ip_access_published_ips_for_mips_and_partner_groups_for_others(
     app.dependency_overrides[get_current_user] = lambda: _user(
         logo_id=mips_logo,
         allowed_ip_ids=mips_ips,
+        logos=mips_logos,
         entra_group_display_names=mips_groups,
     )
     mips_response = client.get("/api/configurator/ip-access")
     assert mips_response.status_code == 200
-    assert mips_response.json()["allowedIpTypes"] == [
-        {"ipId": "ip2401", "displayName": "M8500"},
-        {"ipId": "ip8527", "displayName": "I8500"},
-    ]
+    assert mips_response.json()["allowedIpTypesByLogo"] == {
+        "Acme": {
+            "logoId": "Acme",
+            "logoName": "Acme",
+            "allowedIpTypes": [
+                {"ipId": "ip2401", "displayName": "M8500"},
+                {"ipId": "ip8527", "displayName": "I8500"},
+            ],
+        }
+    }
 
     app.dependency_overrides[get_current_user] = lambda: _user(
         logo_id=partner_logo,
         allowed_ip_ids=partner_ips,
+        logos=partner_logos,
         entra_group_display_names=partner_groups,
     )
     partner_response = client.get("/api/configurator/ip-access")
     assert partner_response.status_code == 200
-    assert partner_response.json()["allowedIpTypes"] == [
-        {"ipId": "ip3878", "displayName": "P8700"},
-    ]
+    assert partner_response.json()["allowedIpTypesByLogo"] == {
+        "Acme": {
+            "logoId": "Acme",
+            "logoName": "Acme",
+            "allowedIpTypes": [{"ipId": "ip3878", "displayName": "P8700"}],
+        }
+    }
 
 
 def test_ip_access_production_never_returns_entra_group_names(
@@ -190,7 +213,42 @@ def test_ip_access_production_never_returns_entra_group_names(
     r = client.get("/api/configurator/ip-access")
     assert r.status_code == 200
     assert r.json() == {
-        "logoId": "acme",
-        "allowedIpTypes": [{"ipId": "ip2401", "displayName": "M8500"}],
+        "allowedIpTypesByLogo": {
+            "acme": {
+                "logoId": "acme",
+                "logoName": "acme",
+                "allowedIpTypes": [{"ipId": "ip2401", "displayName": "M8500"}],
+            }
+        },
         "entraGroupDisplayNames": [],
+    }
+
+
+def test_ip_access_returns_each_logos_ip_grants(client: TestClient):
+    app.dependency_overrides[get_current_user] = lambda: _user(
+        logos={
+            "logoA": frozenset({"ip2401", "ip8527"}),
+            "logoB": frozenset({"ip8527", "ip3878"}),
+        }
+    )
+
+    r = client.get("/api/configurator/ip-access")
+    assert r.status_code == 200
+    assert r.json()["allowedIpTypesByLogo"] == {
+        "logoA": {
+            "logoId": "logoA",
+            "logoName": "logoA",
+            "allowedIpTypes": [
+                {"ipId": "ip2401", "displayName": "M8500"},
+                {"ipId": "ip8527", "displayName": "I8500"},
+            ],
+        },
+        "logoB": {
+            "logoId": "logoB",
+            "logoName": "logoB",
+            "allowedIpTypes": [
+                {"ipId": "ip3878", "displayName": "P8700"},
+                {"ipId": "ip8527", "displayName": "I8500"},
+            ],
+        },
     }

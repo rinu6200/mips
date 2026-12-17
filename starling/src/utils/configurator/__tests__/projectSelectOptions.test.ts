@@ -48,7 +48,7 @@ describe("utils/configurator/projectSelectOptions", () => {
       const resultMissingData = await ensureProjectOptionInList(options, "p3");
       expect(resultMissingData).toEqual([
         { value: "p1", label: "Beta Project" },
-        { value: "p3", label: "Fallback Name" },
+        { value: "p3", label: "Fallback Name", logoId: "" },
       ]);
     });
 
@@ -60,7 +60,7 @@ describe("utils/configurator/projectSelectOptions", () => {
       const result = await ensureProjectOptionInList(options, "p9999");
       expect(result).toEqual([
         { value: "p1", label: "Beta Project" },
-        { value: "p9999", label: "Saved Session Title" },
+        { value: "p9999", label: "Saved Session Title", logoId: "" },
       ]);
 
       // When session has no title, falls back to placeholder
@@ -68,7 +68,7 @@ describe("utils/configurator/projectSelectOptions", () => {
       const resultPlaceholder = await ensureProjectOptionInList(options, "abcdef123456");
       expect(resultPlaceholder).toEqual([
         { value: "p1", label: "Beta Project" },
-        { value: "abcdef123456", label: "Project abcdef12…" },
+        { value: "abcdef123456", label: "Project abcdef12…", logoId: "" },
       ]);
     });
   });

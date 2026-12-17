@@ -13,7 +13,7 @@ GSIs allow querying by CAE email, customer email, or event type.
 
 Design principles (matching the rest of the codebase):
   - Singleton pattern via get_impersonation_audit_service()
-  - Fire-and-forget writes (asyncio.create_task) — never blocks responses
+  - Background action writes; lifecycle writes are awaited before returning cookies
   - Never raise on audit failure — log warning and continue
   - Cursor-based pagination via DynamoDB LastEvaluatedKey
   - ISO 8601 UTC timestamps
@@ -77,9 +77,8 @@ class ImpersonationAuditService:
     """
     Write and query impersonation audit events.
 
-    All writes are async and fire-and-forget — they never raise or block
-    the response pipeline. Use ``asyncio.create_task(service.log_event(...))``
-    at every call site inside the middleware and routes.
+    Writes never raise. Action events run in background tasks; session start
+    and end events are awaited so lifecycle responses cannot overtake them.
     """
 
     def __init__(self) -> None:
@@ -130,8 +129,8 @@ class ImpersonationAuditService:
         """
         Persist one audit event.  Never raises — catches all exceptions.
 
-        Call this via ``asyncio.create_task(service.log_event(...))`` so it
-        runs in the background and never delays the HTTP response.
+        Await session lifecycle writes; schedule navigation/action writes
+        via ``asyncio.create_task(service.log_event(...))``.
         """
         try:
             timestamp = _now_iso()
@@ -182,6 +181,7 @@ class ImpersonationAuditService:
         to_date: Optional[str] = None,
         limit: int = 50,
         next_key: Optional[Dict[str, Any]] = None,
+        session_starts_only: bool = False,
     ) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
         """
         Query audit events using the appropriate GSI.
@@ -204,7 +204,7 @@ class ImpersonationAuditService:
             normalized_customer = _normalize_email(customer_email)
             normalized_cae_search = _normalize_email(cae_email_search)
             normalized_customer_search = _normalize_email(customer_email_search)
-            normalized_event_type = (event_type or "").strip()
+            normalized_event_type = EVENT_SESSION_START if session_starts_only else (event_type or "").strip()
 
             query_kwargs: Dict[str, Any] = {
                 "Limit": limit,
@@ -212,7 +212,10 @@ class ImpersonationAuditService:
             if next_key:
                 query_kwargs["ExclusiveStartKey"] = next_key
 
-            if normalized_cae:
+            if session_starts_only:
+                query_kwargs["IndexName"] = "event-type-index"
+                query_kwargs["KeyConditionExpression"] = Key("eventType").eq(EVENT_SESSION_START)
+            elif normalized_cae:
                 query_kwargs["IndexName"] = "cae-email-index"
                 query_kwargs["KeyConditionExpression"] = Key("caeEmail").eq(normalized_cae)
             elif normalized_customer:
@@ -236,6 +239,10 @@ class ImpersonationAuditService:
                 expr_names.setdefault("#ts", "timestamp")
                 expr_values[":to_date"] = to_date
 
+            if normalized_cae and query_kwargs.get("IndexName") != "cae-email-index":
+                filter_parts.append("#cae = :cae")
+                expr_names["#cae"] = "caeEmail"
+                expr_values[":cae"] = normalized_cae
             if normalized_customer and query_kwargs.get("IndexName") != "customer-email-index":
                 filter_parts.append("#customer = :customer")
                 expr_names["#customer"] = "customerEmail"
@@ -277,6 +284,48 @@ class ImpersonationAuditService:
             logger.warning(f"[ImpersonationAudit] list_sessions failed: {exc}")
             raise
 
+    def list_session_summaries(
+        self, *, limit: int = 20,
+        next_key: Optional[Dict[str, Any]] = None, **filters: Any,
+    ) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
+        """Page session starts newest-first, then aggregate each complete timeline."""
+        starts = []
+        cursor = next_key
+        while len(starts) < limit:
+            page, cursor = self.list_sessions(
+                **filters, session_starts_only=True,
+                limit=limit - len(starts), next_key=cursor,
+            )
+            starts.extend(page)
+            if not cursor:
+                break
+
+        summaries = []
+        for start in starts:
+            events = []
+            timeline_cursor = None
+            while True:
+                page, timeline_cursor = self.get_session_timeline(
+                    session_id=start["sessionId"], next_key=timeline_cursor,
+                )
+                events.extend(page)
+                if not timeline_cursor:
+                    break
+            ends = [event["timestamp"] for event in events if event["eventType"] == EVENT_SESSION_END]
+            summaries.append({
+                **start,
+                "summary": {
+                    "endedAt": min(ends) if ends else None,
+                    "pageCount": sum(event["eventType"] == EVENT_PAGE_VIEW for event in events),
+                    "blockedCount": sum(
+                        event["eventType"] == EVENT_WRITE_BLOCKED
+                        or (event["eventType"] == EVENT_ACCESS_DENIED and not should_skip_path(event.get("urlPath", "")))
+                        for event in events
+                    ),
+                },
+            })
+        return summaries, cursor
+
     # ------------------------------------------------------------------
     # Query: full timeline for a single session
     # ------------------------------------------------------------------
@@ -297,6 +346,7 @@ class ImpersonationAuditService:
                 "KeyConditionExpression": Key("pk").eq(f"SESSION#{session_id}"),
                 "ScanIndexForward": True,  # chronological order
                 "Limit": limit,
+                "ConsistentRead": True,
             }
             if next_key:
                 query_kwargs["ExclusiveStartKey"] = next_key
@@ -308,7 +358,7 @@ class ImpersonationAuditService:
 
         except Exception as exc:
             logger.warning(f"[ImpersonationAudit] get_session_timeline failed: {exc}")
-            return [], None
+            raise
 
 
 # ---------------------------------------------------------------------------
@@ -327,6 +377,8 @@ def get_impersonation_audit_service() -> ImpersonationAuditService:
 
 def should_skip_path(path: str) -> bool:
     """Return True for paths too noisy to audit (health-checks, polling, etc.)."""
+    if path.rstrip("/") == "/api/admin/context":
+        return True
     for prefix in _SKIP_PATH_PREFIXES:
         if path.startswith(prefix):
             return True

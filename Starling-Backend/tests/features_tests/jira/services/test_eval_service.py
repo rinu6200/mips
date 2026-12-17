@@ -210,7 +210,7 @@ async def test_fetch_evaluation_agreement():
     mock_repo.get_latest_agreement.return_value = {"version": "1.0", "content": "Agreement text"}
     mock_repo.get_agreement_by_version.return_value = {"version": "0.9", "content": "Old agreement"}
 
-    with patch("services.evaluation_agreement_repo.get_evaluation_agreement_repo", return_value=mock_repo):
+    with patch("features.jira.services.eval_service.get_evaluation_agreement_repo", return_value=mock_repo):
         resp_latest = await fetch_evaluation_agreement()
         assert resp_latest.status_code == 200
 
@@ -284,7 +284,7 @@ from fastapi import HTTPException
 async def test_run_trade_compliance_approved_success():
     payload = EvalLicenseApprovedRequest(issue_key="STAR-101", reporter_email="rep@example.com")
     with patch("features.jira.services.eval_service.get_jira_client", return_value=MagicMock()), \
-         patch("services.eval_license_automation.run", new_callable=AsyncMock) as mock_run:
+         patch("features.jira.services.eval_service.run", new_callable=AsyncMock) as mock_run:
         mock_run.return_value = {"provisioned": True}
         res = await run_trade_compliance_approved(payload)
         assert res.status_code == 200
@@ -294,7 +294,7 @@ async def test_run_trade_compliance_approved_success():
 async def test_run_trade_compliance_approved_value_error():
     payload = EvalLicenseApprovedRequest(issue_key="STAR-101", reporter_email="rep@example.com")
     with patch("features.jira.services.eval_service.get_jira_client", return_value=MagicMock()), \
-         patch("services.eval_license_automation.run", side_effect=ValueError("User not found")):
+         patch("features.jira.services.eval_service.run", side_effect=ValueError("User not found")):
         res = await run_trade_compliance_approved(payload)
         assert res.status_code == 400
 
@@ -303,7 +303,7 @@ async def test_run_trade_compliance_approved_value_error():
 async def test_run_trade_compliance_approved_exception():
     payload = EvalLicenseApprovedRequest(issue_key="STAR-101", reporter_email="rep@example.com")
     with patch("features.jira.services.eval_service.get_jira_client", return_value=MagicMock()), \
-         patch("services.eval_license_automation.run", side_effect=Exception("Database boom")):
+         patch("features.jira.services.eval_service.run", side_effect=Exception("Database boom")):
         res = await run_trade_compliance_approved(payload)
         assert res.status_code == 500
 
@@ -356,7 +356,7 @@ async def test_set_eval_artifactory_permissions_no_entra_group():
     mock_jira.get_ticket_full_details = AsyncMock(return_value={"requestTypeId": "eval-1", "evalLicenseProduct": "ProdA", "siteId": "SITE123"})
     with patch("features.jira.services.eval_service.get_jira_client", return_value=mock_jira), \
          patch("features.jira.services.eval_service.settings") as mock_settings, \
-         patch("services.eval_license_automation._find_entra_group_by_site_id", new_callable=AsyncMock, return_value=None):
+         patch("features.jira.services.eval_service._find_entra_group_by_site_id", new_callable=AsyncMock, return_value=None):
         mock_settings.JIRA_EVAL_REQUEST_TYPE_ID = "eval-1"
         res = await set_eval_artifactory_permissions(payload)
         assert res.status_code == 400
@@ -369,8 +369,8 @@ async def test_set_eval_artifactory_permissions_success():
     mock_jira.get_ticket_full_details = AsyncMock(return_value={"requestTypeId": "eval-1", "evalLicenseProduct": "ProdA", "siteId": "SITE123"})
     with patch("features.jira.services.eval_service.get_jira_client", return_value=mock_jira), \
          patch("features.jira.services.eval_service.settings") as mock_settings, \
-         patch("services.eval_license_automation._find_entra_group_by_site_id", new_callable=AsyncMock, return_value={"displayName": "partner-group"}), \
-         patch("services.eval_license_automation.set_artifactory_permissions", new_callable=AsyncMock, return_value={"status": "ok"}):
+         patch("features.jira.services.eval_service._find_entra_group_by_site_id", new_callable=AsyncMock, return_value={"displayName": "partner-group"}), \
+         patch("features.jira.services.eval_service.set_artifactory_permissions", new_callable=AsyncMock, return_value={"status": "ok"}):
         mock_settings.JIRA_EVAL_REQUEST_TYPE_ID = "eval-1"
         res = await set_eval_artifactory_permissions(payload)
         assert res.status_code == 200
@@ -383,8 +383,8 @@ async def test_set_eval_artifactory_permissions_artifactory_fail():
     mock_jira.get_ticket_full_details = AsyncMock(return_value={"requestTypeId": "gf-1", "gfEvalProduct": ["ProdA"], "siteId": "SITE123"})
     with patch("features.jira.services.eval_service.get_jira_client", return_value=mock_jira), \
          patch("features.jira.services.eval_service.settings") as mock_settings, \
-         patch("services.eval_license_automation._find_entra_group_by_site_id", new_callable=AsyncMock, return_value={"displayName": "partner-group"}), \
-         patch("services.eval_license_automation.set_artifactory_permissions", new_callable=AsyncMock, return_value={"status": "error"}):
+         patch("features.jira.services.eval_service._find_entra_group_by_site_id", new_callable=AsyncMock, return_value={"displayName": "partner-group"}), \
+         patch("features.jira.services.eval_service.set_artifactory_permissions", new_callable=AsyncMock, return_value={"status": "error"}):
         mock_settings.JIRA_GF_EVAL_REQUEST_TYPE_ID = "gf-1"
         res = await set_eval_artifactory_permissions(payload)
         assert res.status_code == 500
@@ -503,7 +503,7 @@ async def test_create_eval_license_request_with_audit_and_license():
          patch("features.jira.services.eval_service.activity_logger") as mock_logger, \
          patch("features.jira.services.eval_service.ORGANIZATIONS_CUSTOM_FIELD", "organizations"), \
          patch("features.jira.services.eval_service.EVAL_LICENSE_TYPE_CUSTOM_FIELD", "customfield_license"), \
-         patch("services.agreement_acceptance_audit_service.get_agreement_acceptance_audit_service", return_value=mock_audit):
+         patch("features.jira.services.eval_service.get_agreement_acceptance_audit_service", return_value=mock_audit):
         mock_logger.log = AsyncMock()
 
         res = await create_eval_license_request(req, {"email": "user@mips.com", "displayName": "User", "id": "acc-88"})

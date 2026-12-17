@@ -10,7 +10,7 @@ describe("useTicketOptions", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockedHttp.get.mockReset();
-    jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.spyOn(console, "error").mockImplementation(() => { });
     Object.keys(globalOptionsCache).forEach((k) => delete globalOptionsCache[k]);
   });
 
@@ -444,7 +444,7 @@ describe("useTicketOptions", () => {
     mockedHttp.get.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) } as any);
     await act(async () => {
       await result.current.fetchBulkOptions("sd-fail");
-      await result.current.fetchFieldOptions("f-fail");
+      await result.current.fetchFieldOptions("req-fail", "f-fail");
       await result.current.fetchAllServiceDeskUsers();
       await result.current.fetchColleagues("col-fail");
       await result.current.fetchOrganizationList("org-fail@mips.com");
@@ -462,7 +462,7 @@ describe("useTicketOptions", () => {
     mockedHttp.get.mockRejectedValue(new Error("Network fail"));
     await act(async () => {
       await result.current.fetchBulkOptions("sd-err");
-      await result.current.fetchFieldOptions("f-err");
+      await result.current.fetchFieldOptions("req-err", "f-err");
       await result.current.fetchAllServiceDeskUsers();
       await result.current.fetchColleagues("col-err");
       await result.current.fetchServiceDeskAgents();
@@ -591,5 +591,122 @@ describe("useTicketOptions", () => {
       errorOptions = await result.current.fetchOccurredAtOptions();
     });
     expect(errorOptions).toEqual([]);
+  });
+
+  it("fetches linked-only projects with linkedOnly=true query param and caches separately", async () => {
+    delete globalOptionsCache["jira-projects"];
+    delete globalOptionsCache["jira-projects-linked-only"];
+
+    mockedHttp.get.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        projects: [
+          { id: "10400", key: "ASIP2", name: "ASIP" },
+          { id: "10401", key: "P10047092", name: "ARC Infrastructure" },
+        ],
+      }),
+    } as any);
+
+    const { result } = renderHook(() => useTicketOptions());
+
+    let linkedProjects: any;
+    await act(async () => {
+      linkedProjects = await result.current.fetchProjects(true);
+    });
+
+    expect(mockedHttp.get).toHaveBeenCalledWith("/api/jira/projects?linkedOnly=true");
+    expect(linkedProjects).toHaveLength(2);
+    expect(linkedProjects[0]).toEqual({
+      value: "10400",
+      label: "ASIP",
+      key: "ASIP2",
+      name: "ASIP",
+    });
+
+    // Cached on second call
+    mockedHttp.get.mockClear();
+    let cachedLinked: any;
+    await act(async () => {
+      cachedLinked = await result.current.fetchProjects(true);
+    });
+    expect(mockedHttp.get).not.toHaveBeenCalled();
+    expect(cachedLinked).toEqual(linkedProjects);
+
+    // Calling without linkedOnly hits the unfiltered endpoint
+    mockedHttp.get.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        projects: [{ id: "999", key: "ALL", name: "All Project" }],
+      }),
+    } as any);
+
+    let allProjects: any;
+    await act(async () => {
+      allProjects = await result.current.fetchProjects();
+    });
+    expect(mockedHttp.get).toHaveBeenCalledWith("/api/jira/projects");
+    expect(allProjects).toHaveLength(1);
+  });
+
+  it("fetches priorities scoped by issueTypeId and caches per project and issue type", async () => {
+    delete globalOptionsCache["jira-priorities-10400-20001"];
+    delete globalOptionsCache["jira-priorities-10400-20002"];
+
+    mockedHttp.get.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        priorities: [{ id: "1", name: "High" }],
+      }),
+    } as any);
+
+    const { result } = renderHook(() => useTicketOptions());
+
+    let bugPriorities: any;
+    await act(async () => {
+      bugPriorities = await result.current.fetchPriorities("10400", "20001");
+    });
+    expect(mockedHttp.get).toHaveBeenCalledWith("/api/jira/projects/10400/priorities?issueTypeId=20001");
+    expect(bugPriorities).toEqual([{ value: "1", label: "High" }]);
+
+    // Second call for Bug is served from cache
+    mockedHttp.get.mockClear();
+    let cachedBugPriorities: any;
+    await act(async () => {
+      cachedBugPriorities = await result.current.fetchPriorities("10400", "20001");
+    });
+    expect(mockedHttp.get).not.toHaveBeenCalled();
+    expect(cachedBugPriorities).toEqual(bugPriorities);
+
+    // Story issue type has no priorities (confirmed empty response is cached)
+    mockedHttp.get.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        priorities: [],
+      }),
+    } as any);
+
+    let storyPriorities: any;
+    await act(async () => {
+      storyPriorities = await result.current.fetchPriorities("10400", "20002");
+    });
+    expect(mockedHttp.get).toHaveBeenCalledWith("/api/jira/projects/10400/priorities?issueTypeId=20002");
+    expect(storyPriorities).toEqual([]);
+
+    // Second call for Story hits cache without re-fetching
+    mockedHttp.get.mockClear();
+    let cachedStoryPriorities: any;
+    await act(async () => {
+      cachedStoryPriorities = await result.current.fetchPriorities("10400", "20002");
+    });
+    expect(mockedHttp.get).not.toHaveBeenCalled();
+    expect(cachedStoryPriorities).toEqual([]);
   });
 });

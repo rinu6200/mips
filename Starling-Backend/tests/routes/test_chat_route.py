@@ -4,6 +4,8 @@ from fastapi.testclient import TestClient
 from fastapi import HTTPException
 from openai import OpenAIError
 from application import app
+from configurator.deps import get_current_user, get_ip_names_registry
+from configurator.ip_names import IpNamesRegistry
 from routes.chat import (
     _get_nova_client,
     _get_knowledge_base_name,
@@ -12,6 +14,38 @@ from routes.chat import (
 )
 
 client = TestClient(app, raise_server_exceptions=False)
+
+
+def _registry() -> IpNamesRegistry:
+    table = MagicMock()
+    table.scan.return_value = {
+        "Items": [
+            {"ipId": "ip8527", "displayName": "I8500", "status": "published"},
+            {"ipId": "ip2401", "displayName": "M8500", "status": "published"},
+            {"ipId": "ip3878", "displayName": "S8200", "status": "draft"},
+        ]
+    }
+    return IpNamesRegistry(table)
+
+
+def _user(allowed=frozenset({"ip8527"})):
+    return {
+        "userId": "user@example.com",
+        "email": "user@example.com",
+        "displayName": "User",
+        "logos": {},
+        "allowedIpIds": allowed,
+        "entraGroupDisplayNames": frozenset(),
+    }
+
+
+@pytest.fixture(autouse=True)
+def _auth_overrides():
+    """Authenticated user with access to I8500 only."""
+    app.dependency_overrides[get_current_user] = lambda: _user()
+    app.dependency_overrides[get_ip_names_registry] = _registry
+    yield
+    app.dependency_overrides.clear()
 
 
 # ---------------------------------------------------------------------------
@@ -61,70 +95,99 @@ def test_get_nova_client_success():
 # POST /api/chat/configurator/{product}
 # ---------------------------------------------------------------------------
 
-def test_chat_configurator_missing_group_config():
-    with patch("routes.chat.settings.EXTERNAL_GROUP_MIPS_COM", None):
-        res = client.post("/api/chat/configurator/I8500", json={"messages": [{"role": "user", "content": "hi"}]})
-        assert res.status_code == 500
+def test_chat_configurator_requires_authentication():
+    # Use the real get_current_user: no cookie and no Bearer token.
+    del app.dependency_overrides[get_current_user]
+    res = client.post("/api/chat/configurator/ip8527", json={"messages": [{"role": "user", "content": "hi"}]})
+    assert res.status_code == 401
 
 
-def test_chat_configurator_session_invalid():
-    with patch("routes.chat.settings.EXTERNAL_GROUP_MIPS_COM", "grp-mips"):
-        with patch("routes.chat.validate_user_session", side_effect=HTTPException(status_code=401, detail="Invalid session")):
-            res = client.post(
-                "/api/chat/configurator/I8500",
-                json={"messages": [{"role": "user", "content": "hi"}]},
-                cookies={"user_session": "bad"}
-            )
-            assert res.status_code == 401
+@pytest.mark.parametrize("product", ["M8500", "ip2401", "ip3878", "S8200"])
+def test_chat_configurator_without_ip_access_returns_404(product):
+    """No access looks the same as an unknown product, so IP names are not revealed."""
+    res = client.post(f"/api/chat/configurator/{product}", json={"messages": [{"role": "user", "content": "hi"}]})
+    assert res.status_code == 404
+
+
+@pytest.mark.parametrize("product", ["nope", "ip0000", "  "])
+def test_chat_configurator_unknown_product(product):
+    res = client.post(f"/api/chat/configurator/{product}", json={"messages": [{"role": "user", "content": "hi"}]})
+    assert res.status_code == 404
+
+
+def _chat_and_capture(product: str):
+    """POST a chat for ``product``; return (status, KB name looked up, system prompt)."""
+    mock_client = MagicMock()
+    mock_client.chat.completions.create = AsyncMock(side_effect=OpenAIError("stop here"))
+    with patch("routes.chat._knowledge_base_exists", new_callable=AsyncMock, return_value=True) as lookup, \
+         patch("routes.chat._get_nova_client", return_value=mock_client):
+        res = client.post(
+            f"/api/chat/configurator/{product}",
+            json={"messages": [{"role": "user", "content": "hi"}]},
+        )
+    kb = lookup.await_args.args[0] if lookup.await_args else None
+    create = mock_client.chat.completions.create.await_args
+    prompt = create.kwargs["messages"][0]["content"] if create else None
+    return res.status_code, kb, prompt
+
+
+@pytest.mark.parametrize("product", ["ip8527", "IP8527", "I8500", "i8500", " I8500 "])
+def test_chat_configurator_accepts_ip_id_or_display_name(product):
+    """IP id is the primary form; display name still works for older frontends."""
+    status, kb, prompt = _chat_and_capture(product)
+    assert status == 502  # reached Nova (mocked to fail) after the access check
+    assert kb == "product-i8500"
+    assert "I8500 processor configurations" in prompt
+    assert "ip8527" not in prompt.lower()
+
+
+def test_chat_configurator_ip_id_uses_db_display_name_for_knowledge_base():
+    """An IP whose id and display name differ (ip3878 / S8200) uses the display name for Nova."""
+    app.dependency_overrides[get_current_user] = lambda: _user(frozenset({"ip3878"}))
+    status, kb, prompt = _chat_and_capture("ip3878")
+    assert status == 502
+    assert kb == "product-s8200"
+    assert "S8200 processor configurations" in prompt
 
 
 def test_chat_configurator_invalid_json():
-    with patch("routes.chat.settings.EXTERNAL_GROUP_MIPS_COM", "grp-mips"), \
-         patch("routes.chat.validate_user_session", return_value={"mail": "user@mips.com"}):
-        res = client.post(
-            "/api/chat/configurator/I8500",
-            content="invalid-json",
-            headers={"Content-Type": "application/json"},
-            cookies={"user_session": "valid"}
-        )
-        assert res.status_code == 400
+    res = client.post(
+        "/api/chat/configurator/I8500",
+        content="invalid-json",
+        headers={"Content-Type": "application/json"}
+    )
+    assert res.status_code == 400
 
 
 def test_chat_configurator_invalid_messages_structure():
-    with patch("routes.chat.settings.EXTERNAL_GROUP_MIPS_COM", "grp-mips"), \
-         patch("routes.chat.validate_user_session", return_value={"mail": "user@mips.com"}), \
-         patch("routes.chat._get_nova_client"), \
+    with patch("routes.chat._get_nova_client"), \
          patch("routes.chat._knowledge_base_exists", new_callable=AsyncMock, return_value=False):
 
         # Empty messages
         res = client.post(
             "/api/chat/configurator/I8500",
-            json={"messages": []},
-            cookies={"user_session": "valid"}
+            json={"messages": []}
         )
         assert res.status_code == 400
 
         # Non-dict message item
         res = client.post(
             "/api/chat/configurator/I8500",
-            json={"messages": ["string-instead-of-dict"]},
-            cookies={"user_session": "valid"}
+            json={"messages": ["string-instead-of-dict"]}
         )
         assert res.status_code == 400
 
         # Invalid role
         res = client.post(
             "/api/chat/configurator/I8500",
-            json={"messages": [{"role": "system", "content": "not allowed"}]},
-            cookies={"user_session": "valid"}
+            json={"messages": [{"role": "system", "content": "not allowed"}]}
         )
         assert res.status_code == 400
 
         # Empty content
         res = client.post(
             "/api/chat/configurator/I8500",
-            json={"messages": [{"role": "user", "content": "   "}]},
-            cookies={"user_session": "valid"}
+            json={"messages": [{"role": "user", "content": "   "}]}
         )
         assert res.status_code == 400
 
@@ -133,15 +196,12 @@ def test_chat_configurator_upstream_error():
     mock_client = MagicMock()
     mock_client.chat.completions.create = AsyncMock(side_effect=OpenAIError("Upstream timeout"))
 
-    with patch("routes.chat.settings.EXTERNAL_GROUP_MIPS_COM", "grp-mips"), \
-         patch("routes.chat.validate_user_session", return_value={"mail": "user@mips.com"}), \
-         patch("routes.chat._knowledge_base_exists", new_callable=AsyncMock, return_value=False), \
+    with patch("routes.chat._knowledge_base_exists", new_callable=AsyncMock, return_value=False), \
          patch("routes.chat._get_nova_client", return_value=mock_client):
 
         res = client.post(
             "/api/chat/configurator/I8500",
-            json={"messages": [{"role": "user", "content": "hello"}]},
-            cookies={"user_session": "valid"}
+            json={"messages": [{"role": "user", "content": "hello"}]}
         )
         assert res.status_code == 502
 
@@ -216,9 +276,7 @@ def test_chat_configurator_with_rich_form_context_streaming_success(knowledge_ba
         "q_disabled": "off"
     }
 
-    with patch("routes.chat.settings.EXTERNAL_GROUP_MIPS_COM", "grp-mips"), \
-         patch("routes.chat.validate_user_session", return_value={"mail": "user@mips.com"}), \
-         patch("routes.chat._knowledge_base_exists", new_callable=AsyncMock, return_value=knowledge_base_exists) as lookup, \
+    with patch("routes.chat._knowledge_base_exists", new_callable=AsyncMock, return_value=knowledge_base_exists) as lookup, \
          patch("routes.chat._get_nova_client", return_value=mock_client):
 
         res = client.post(
@@ -227,8 +285,7 @@ def test_chat_configurator_with_rich_form_context_streaming_success(knowledge_ba
                 "messages": [{"role": "user", "content": "What is the cache size?"}],
                 "formContext": form_context,
                 "formData": form_data
-            },
-            cookies={"user_session": "valid"}
+            }
         )
         assert res.status_code == 200
         assert "text/event-stream" in res.headers.get("content-type", "")

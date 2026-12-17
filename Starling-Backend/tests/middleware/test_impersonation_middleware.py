@@ -226,7 +226,14 @@ async def test_impersonation_middleware_active_session_cookie_swap():
 
 
 @pytest.mark.asyncio
-async def test_impersonation_middleware_blocks_write_requests():
+@pytest.mark.parametrize("method,path", [
+    ("POST", "/api/jira/create-ticket"),
+    ("PUT", "/api/auth/profile"),
+    ("PATCH", "/api/auth/profile"),
+    ("PUT", "/api/jira/notification-preferences"),
+    ("DELETE", "/api/features/example"),
+])
+async def test_impersonation_middleware_blocks_write_requests(method, path):
     middleware = ImpersonationMiddleware(app=MagicMock())
 
     impersonation_token = create_session_token(
@@ -239,8 +246,8 @@ async def test_impersonation_middleware_blocks_write_requests():
     impersonate_marker = json.dumps({"sub": "customer@example.com"})
 
     req = _build_request(
-        method="POST",
-        path="/api/jira/create-ticket",
+        method=method,
+        path=path,
         cookies={
             "user_session": create_session_token("cae@mips.com", ["admin-grp"]),
             "impersonation_session": impersonation_token,
@@ -273,7 +280,10 @@ async def test_impersonation_middleware_allows_safe_post_requests():
     impersonate_marker = json.dumps({"sub": "customer@example.com"})
 
     # Check allowed paths like /api/admin/context and /api/jira/tickets/search
-    for path in ("/api/admin/context", "/api/jira/tickets/search", "/api/clear-impersonation"):
+    for path in (
+        "/api/admin/context", "/api/jira/tickets/search", "/api/clear-impersonation",
+        "/api/admin/impersonation-audit/page-view", "/api/admin/partner-groups/site-names",
+    ):
         req = _build_request(
             method="POST",
             path=path,
@@ -287,6 +297,28 @@ async def test_impersonation_middleware_allows_safe_post_requests():
         resp = await middleware.dispatch(req, call_next)
         assert resp.status_code == 200
         assert call_next.called
+
+
+@pytest.mark.asyncio
+async def test_permission_probe_denial_is_not_a_blocked_action():
+    middleware = ImpersonationMiddleware(app=MagicMock())
+    req = _build_request(
+        method="POST", path="/api/admin/context",
+        cookies={
+            "user_session": create_session_token("cae@mips.com", ["admin-grp"]),
+            "impersonation_session": create_session_token(
+                "customer@example.com", [], is_impersonating=True,
+                impersonation_session_id="probe-session",
+            ),
+            "impersonate": json.dumps({"sub": "customer@example.com"}),
+        },
+    )
+    with patch("middleware.impersonation._fire_access_denied_audit") as access_audit, \
+            patch("middleware.impersonation._fire_write_blocked_audit") as write_audit:
+        response = await middleware.dispatch(req, AsyncMock(return_value=Response(status_code=403)))
+        assert response.status_code == 403
+        access_audit.assert_not_called()
+        write_audit.assert_not_called()
 
 
 @pytest.mark.asyncio

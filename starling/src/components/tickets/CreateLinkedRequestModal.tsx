@@ -47,7 +47,11 @@ export const CreateLinkedRequestModal: React.FC<CreateLinkedRequestModalProps> =
     const isReadOnly = isReadOnlyAgentAccount(user?.accountType);
 
     const [isLoading, setIsLoading] = useState(false);
+    const [isProjectsLoading, setIsProjectsLoading] = useState(false);
     const [isHierarchyLoading, setIsHierarchyLoading] = useState(false);
+    const [isIssueTypesLoading, setIsIssueTypesLoading] = useState(false);
+    const [isPrioritiesLoading, setIsPrioritiesLoading] = useState(false);
+    const [isOccurredAtLoading, setIsOccurredAtLoading] = useState(false);
 
     const [projects, setProjects] = useState<Option[]>([]);
     const [issueTypes, setIssueTypes] = useState<Option[]>([]);
@@ -66,18 +70,77 @@ export const CreateLinkedRequestModal: React.FC<CreateLinkedRequestModalProps> =
     const [productL2, setProductL2] = useState<string>("");
     const [l2Options, setL2Options] = useState<Option[]>([]);
 
+    const hasPriority = priorities.length > 0;
+    const hasOccurredAt = occurredAtOptions.length > 0;
+    const isOptionsLoading = isProjectsLoading || isHierarchyLoading || isIssueTypesLoading || isPrioritiesLoading || isOccurredAtLoading;
+
+    const resetForm = () => {
+        setProjects([]);
+        setProject("");
+        setIssueType("");
+        setIssueTypes([]);
+        setPriorities([]);
+        setPriority("");
+        setOccurredAtOptions([]);
+        setOccurredAt("");
+        setSummary("");
+        setDescription("");
+        setProductL1("");
+        setProductL2("");
+        setL2Options([]);
+        setHasProductHierarchy(false);
+        setIsProjectsLoading(false);
+        setIsHierarchyLoading(false);
+        setIsIssueTypesLoading(false);
+        setIsPrioritiesLoading(false);
+        setIsOccurredAtLoading(false);
+    };
+
     useEffect(() => {
+        let isActive = true;
         if (isOpen) {
-            fetchProjects().then(opts => {
+            setIsProjectsLoading(true);
+            fetchProjects(true).then(opts => {
+                if (!isActive) return;
                 setProjects(opts);
-                if (opts.length > 0 && !project) setProject(opts[0].value);
+                if (opts.length > 0 && opts[0].value) {
+                    setIsIssueTypesLoading(true);
+                    setIsHierarchyLoading(true);
+                    setProject(opts[0].value);
+                }
+            }).catch(() => {
+                if (!isActive) return;
+                setProjects([]);
+                setProject("");
+            }).finally(() => {
+                if (!isActive) return;
+                setIsProjectsLoading(false);
             });
+        } else {
+            resetForm();
         }
+        return () => {
+            isActive = false;
+        };
     }, [isOpen, fetchProjects]);
 
     useEffect(() => {
+        let isActive = true;
         if (project) {
+            // Reset dependent fields immediately so stale issueType/priority from previous project
+            // never triggers mismatched fetches for (newProject, oldIssueType)
+            setIssueTypes([]);
+            setIssueType("");
+            setPriorities([]);
+            setPriority("");
+            setOccurredAtOptions([]);
+            setOccurredAt("");
+            setIsIssueTypesLoading(true);
+            setIsPrioritiesLoading(false);
+            setIsOccurredAtLoading(false);
+
             fetchIssueTypes(project).then(opts => {
+                if (!isActive) return;
                 // Double-layer filter: Backend already filters, but we filter here too 
                 // in case of stale cache or name variations.
                 const filtered = opts.filter(opt =>
@@ -85,44 +148,96 @@ export const CreateLinkedRequestModal: React.FC<CreateLinkedRequestModalProps> =
                     !opt.label.toLowerCase().includes("sub-task")
                 );
                 setIssueTypes(filtered);
-                if (filtered.length > 0) setIssueType(filtered[0].value);
-            });
-            // Fetch priorities based on selected project
-            fetchPriorities(project).then(opts => {
-                setPriorities(opts);
-                if (opts.length > 0) setPriority(opts[0].value);
+                if (filtered.length > 0 && filtered[0].value) {
+                    setIsPrioritiesLoading(true);
+                    setIsOccurredAtLoading(true);
+                    setIssueType(filtered[0].value);
+                }
+            }).catch(() => {
+                if (!isActive) return;
+                setIssueTypes([]);
+                setIssueType("");
+            }).finally(() => {
+                if (!isActive) return;
+                setIsIssueTypesLoading(false);
             });
         } else {
             setIssueTypes([]);
             setIssueType("");
             setPriorities([]);
             setPriority("");
-        }
-    }, [project, fetchIssueTypes, fetchPriorities]);
-
-    useEffect(() => {
-        if (project && issueType) {
-            fetchOccurredAtOptions(project, issueType).then(opts => {
-                setOccurredAtOptions(opts);
-                if (opts.length > 0) {
-                    setOccurredAt(prev => (opts.some(o => o.value === prev) ? prev : opts[0].value));
-                } else {
-                    setOccurredAt("");
-                }
-            });
-        } else {
             setOccurredAtOptions([]);
             setOccurredAt("");
+            setIsIssueTypesLoading(false);
+            setIsPrioritiesLoading(false);
+            setIsOccurredAtLoading(false);
         }
-    }, [project, issueType, fetchOccurredAtOptions]);
+        return () => {
+            isActive = false;
+        };
+    }, [project, fetchIssueTypes]);
 
     useEffect(() => {
+        let isActive = true;
+        if (project && issueType) {
+            // Only fetch once issueTypes for the current project have loaded and include issueType
+            if (!issueTypes.some(it => it.value === issueType)) {
+                return;
+            }
+            setPriorities([]);
+            setPriority("");
+            setOccurredAtOptions([]);
+            setOccurredAt("");
+            setIsPrioritiesLoading(true);
+            setIsOccurredAtLoading(true);
+
+            fetchPriorities(project, issueType).then(opts => {
+                if (!isActive) return;
+                setPriorities(opts);
+                setPriority(opts.length > 0 ? opts[0].value : "");
+            }).catch(() => {
+                if (!isActive) return;
+                setPriorities([]);
+                setPriority("");
+            }).finally(() => {
+                if (!isActive) return;
+                setIsPrioritiesLoading(false);
+            });
+
+            fetchOccurredAtOptions(project, issueType).then(opts => {
+                if (!isActive) return;
+                setOccurredAtOptions(opts);
+                setOccurredAt(opts.length > 0 ? opts[0].value : "");
+            }).catch(() => {
+                if (!isActive) return;
+                setOccurredAtOptions([]);
+                setOccurredAt("");
+            }).finally(() => {
+                if (!isActive) return;
+                setIsOccurredAtLoading(false);
+            });
+        } else {
+            setPriorities([]);
+            setPriority("");
+            setOccurredAtOptions([]);
+            setOccurredAt("");
+            setIsPrioritiesLoading(false);
+            setIsOccurredAtLoading(false);
+        }
+        return () => {
+            isActive = false;
+        };
+    }, [project, issueType, issueTypes, fetchPriorities, fetchOccurredAtOptions]);
+
+    useEffect(() => {
+        let isActive = true;
         if (project) {
             const selectedProj = projects.find(p => p.value === project) as (Option & { key?: string; name?: string; label?: string }) | undefined;
             const projectName = selectedProj?.name || selectedProj?.label;
             const projectKey = selectedProj?.key;
             setIsHierarchyLoading(true);
             fetchProjectProductHierarchy(project, projectName, projectKey).then(res => {
+                if (!isActive) return;
                 if (res.hasProductHierarchy) {
                     setHasProductHierarchy(true);
                     setProductL1(res.l1 || "");
@@ -139,11 +254,13 @@ export const CreateLinkedRequestModal: React.FC<CreateLinkedRequestModalProps> =
                     setL2Options([]);
                 }
             }).catch(() => {
+                if (!isActive) return;
                 setHasProductHierarchy(false);
                 setProductL1("");
                 setProductL2("");
                 setL2Options([]);
             }).finally(() => {
+                if (!isActive) return;
                 setIsHierarchyLoading(false);
             });
         } else {
@@ -153,7 +270,40 @@ export const CreateLinkedRequestModal: React.FC<CreateLinkedRequestModalProps> =
             setL2Options([]);
             setIsHierarchyLoading(false);
         }
+        return () => {
+            isActive = false;
+        };
     }, [project, projects, fetchProjectProductHierarchy]);
+
+    const handleProjectChange = (newProject: string) => {
+        if (newProject !== project) {
+            setIssueTypes([]);
+            setIssueType("");
+            setPriorities([]);
+            setPriority("");
+            setOccurredAtOptions([]);
+            setOccurredAt("");
+            if (newProject) {
+                setIsIssueTypesLoading(true);
+                setIsHierarchyLoading(true);
+            }
+        }
+        setProject(newProject);
+    };
+
+    const handleIssueTypeChange = (newIssueType: string) => {
+        if (newIssueType !== issueType) {
+            setPriorities([]);
+            setPriority("");
+            setOccurredAtOptions([]);
+            setOccurredAt("");
+            if (newIssueType) {
+                setIsPrioritiesLoading(true);
+                setIsOccurredAtLoading(true);
+            }
+        }
+        setIssueType(newIssueType);
+    };
 
     const projectOptions: Option[] = projects.map(p => ({
         ...p,
@@ -188,12 +338,23 @@ export const CreateLinkedRequestModal: React.FC<CreateLinkedRequestModalProps> =
             return;
         }
 
-        if (isHierarchyLoading) {
+        if (isOptionsLoading) {
             return;
         }
 
-        if (hasProductHierarchy && !productL2) {
-            showToast("Please select Product L2", "error");
+        const missingFields: string[] = [];
+        if (!project) missingFields.push("Project");
+        if (!issueType) missingFields.push("Issue Type");
+        if (hasPriority && !priority) missingFields.push("Priority");
+        if (hasOccurredAt && !occurredAt) missingFields.push("Occurred At");
+        if (hasProductHierarchy) {
+            if (!productL1) missingFields.push("Product L1");
+            if (!productL2) missingFields.push("Product L2");
+        }
+        if (!summary.trim()) missingFields.push("Summary");
+
+        if (missingFields.length > 0) {
+            showToast(`Please fill in mandatory fields: ${missingFields.join(", ")}`, "error");
             return;
         }
 
@@ -204,11 +365,17 @@ export const CreateLinkedRequestModal: React.FC<CreateLinkedRequestModalProps> =
             const payload: any = {
                 projectId: project,
                 issueTypeId: issueType,
-                priorityId: priority,
                 summary: summary,
                 description: description,
-                occurredAt: occurredAt,
             };
+
+            if (hasPriority && priority) {
+                payload.priorityId = priority;
+            }
+
+            if (hasOccurredAt && occurredAt) {
+                payload.occurredAt = occurredAt;
+            }
 
             if (selectedProj?.name) {
                 payload.projectName = selectedProj.name;
@@ -230,12 +397,7 @@ export const CreateLinkedRequestModal: React.FC<CreateLinkedRequestModalProps> =
             const data = await response.json();
             if (data.success) {
                 showToast("Linked request created successfully", "success");
-                setSummary("");
-                setDescription("");
-                setOccurredAt("");
-                setProductL1("");
-                setProductL2("");
-                setHasProductHierarchy(false);
+                resetForm();
                 onClose();
                 if (onSuccess) onSuccess();
             } else {
@@ -259,8 +421,9 @@ export const CreateLinkedRequestModal: React.FC<CreateLinkedRequestModalProps> =
                             label="Project"
                             placeholder="Select project"
                             value={project}
-                            onValueChange={setProject}
+                            onValueChange={handleProjectChange}
                             options={projectOptions}
+                            clearable={false}
                             required
                         />
                         <Select
@@ -268,32 +431,41 @@ export const CreateLinkedRequestModal: React.FC<CreateLinkedRequestModalProps> =
                             placeholder="Select issue type"
                             searchable={false}
                             value={issueType}
-                            onValueChange={setIssueType}
+                            onValueChange={handleIssueTypeChange}
                             options={issueTypeOptions}
+                            clearable={false}
                             required
                         />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <Select
-                            label="Priority"
-                            placeholder="Select priority"
-                            searchable={false}
-                            value={priority}
-                            onValueChange={setPriority}
-                            options={priorityOptions}
-                            required
-                        />
-                        <Select
-                            label="Occurred At"
-                            placeholder="Select occurred at"
-                            searchable={false}
-                            value={occurredAt}
-                            onValueChange={setOccurredAt}
-                            options={occurredAtOptions}
-                            required
-                        />
-                    </div>
+                    {(hasPriority || hasOccurredAt) && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {hasPriority && (
+                                <Select
+                                    label="Priority"
+                                    placeholder="Select priority"
+                                    searchable={false}
+                                    value={priority}
+                                    onValueChange={setPriority}
+                                    options={priorityOptions}
+                                    clearable={false}
+                                    required
+                                />
+                            )}
+                            {hasOccurredAt && (
+                                <Select
+                                    label="Occurred At"
+                                    placeholder="Select occurred at"
+                                    searchable={false}
+                                    value={occurredAt}
+                                    onValueChange={setOccurredAt}
+                                    options={occurredAtOptions}
+                                    clearable={false}
+                                    required
+                                />
+                            )}
+                        </div>
+                    )}
 
                     {hasProductHierarchy && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -312,6 +484,7 @@ export const CreateLinkedRequestModal: React.FC<CreateLinkedRequestModalProps> =
                                 value={productL2}
                                 onValueChange={setProductL2}
                                 options={l2Options}
+                                clearable={false}
                                 required
                             />
                         </div>
@@ -368,14 +541,14 @@ export const CreateLinkedRequestModal: React.FC<CreateLinkedRequestModalProps> =
                                 e.stopPropagation();
                                 showToast("Read Only mode", "info");
                             } : undefined}
-                            disabled={!isReadOnly && (isLoading || isHierarchyLoading)}
+                            disabled={!isReadOnly && (isLoading || isOptionsLoading)}
                             className={`px-6 py-2.5 flex items-center justify-center gap-2 text-white bg-brand-primary text-sm font-bold rounded-xl transition-all shadow-lg min-w-[100px] ${isReadOnly
                                 ? "opacity-50 cursor-not-allowed hover:opacity-50 shadow-none active:scale-100"
                                 : "hover:opacity-90 shadow-brand-primary/20 disabled:opacity-50"
                                 }`}
                             aria-disabled={isReadOnly || undefined}
                         >
-                            {isLoading || isHierarchyLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create"}
+                            {isLoading || isOptionsLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create"}
                         </Button>
                     </div>
                 </div>

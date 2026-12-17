@@ -45,6 +45,11 @@ export const STATUS_EXPLANATIONS: Record<string, React.ReactNode> = {
     "pending product approval": <>The request is awaiting product management approval.{nr("Product Approver")}</>,
     "sent back to requestor for rework": <>The request has been sent back to the requester for rework or updates.{nr("Requester")}</>,
     "resubmitted for review": <>The request has been updated and resubmitted for review.{nr("Reviewer")}</>,
+
+    // Online Training Workflow Statuses
+    "pending online-training approval": <>The request is awaiting Online Training Business Unit review and approval.{nr("BU Approver")}</>,
+    "online-training approved": <>The Online Training request has been approved and access provisioning is underway.{nr("Customer Success Team / Operations")}</>,
+    "waiting for info": <>Additional information has been requested from the requester before proceeding.{nr("Requester")}</>,
 };
 
 /** Plain-text version of STATUS_EXPLANATIONS for use in non-JSX contexts (e.g. data models). */
@@ -82,6 +87,9 @@ export const STATUS_EXPLANATIONS_TEXT: Record<string, string> = {
     "pending product approval": "The request is awaiting product management approval. Next Response: Product Approver",
     "sent back to requestor for rework": "The request has been sent back to the requester for rework or updates. Next Response: Requester",
     "resubmitted for review": "The request has been updated and resubmitted for review. Next Response: Reviewer",
+    "pending online-training approval": "The request is awaiting Online Training Business Unit review and approval. Next Response: BU Approver",
+    "online-training approved": "The Online Training request has been approved and access provisioning is underway. Next Response: Customer Success Team / Operations",
+    "waiting for info": "Additional information has been requested from the requester before proceeding. Next Response: Requester",
 };
 
 function lookupByKey<T>(map: Record<string, T>, status: string): T | undefined {

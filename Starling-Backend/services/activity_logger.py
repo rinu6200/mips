@@ -1,4 +1,5 @@
 import asyncio
+import html
 import json
 import os
 import uuid
@@ -15,6 +16,7 @@ from config.constants import (
     PRODUCT_L1_CUSTOM_FIELD,
     ORGANIZATIONS_CUSTOM_FIELD,
     INTERNAL_CC_CUSTOM_FIELD,
+    PENDING_ONLINE_TRAINING_APPROVAL,
 )
 
 from services.dynamo_db_service import DynamoDbService
@@ -22,7 +24,7 @@ from services.email_template_service import RemoveImagesParser
 from services.notification_service import notify_activity_change_async, notify_comment_mention_async
 
 from utils.logger import logger
-from utils.jira_client import get_jira_client
+from utils.jira_client import extract_description_text, get_jira_client
 from utils.email_formatter import convert_adf_to_html, extract_media_ids_from_adf, is_image_attachment
 
 
@@ -65,6 +67,40 @@ def check_is_assignee(user_email: Optional[str], assignee_emails: List[str]) -> 
         return False
     target = user_email.strip().lower()
     return any(a and isinstance(a, str) and a.strip().lower() == target for a in (assignee_emails or []))
+
+
+async def log_comment_activity(
+    activity_logger: "ActivityLogger",
+    *,
+    ticket_id: str,
+    session_data: Dict[str, Any],
+    adf_body: Dict[str, Any],
+    public: bool,
+    mentions: List[str],
+    filenames: Optional[str] = None,
+    extra_metadata: Optional[Dict[str, Any]] = None,
+    skip_email: bool = False,
+):
+    summary = extract_description_text(adf_body)
+    if filenames:
+        summary = f"{summary} with file {filenames}"
+    metadata = {
+        "field": "comment",
+        "from": session_data.get("displayName"),
+        "comment": adf_body,
+        "public": public,
+        "summary": summary,
+        "mentions": mentions,
+    }
+    if extra_metadata:
+        metadata.update(extra_metadata)
+    return await activity_logger.log(
+        ticket_id=ticket_id,
+        session_data=session_data,
+        action="COMMENT_TICKET",
+        metadata=[metadata],
+        skip_email=skip_email,
+    )
 
 
 class ActivityLogger:
@@ -188,8 +224,11 @@ class ActivityLogger:
             }
 
         except Exception as e:
-            print(f"Failed to log activity: {str(e)}")
-            raise Exception(f"Activity logging failed: {str(e)}")
+            logger.error(
+                "Activity logging failed. ticket=%s action=%s error_type=%s",
+                ticket_id, action, type(e).__name__,
+            )
+            raise Exception("Activity logging failed") from e
     
     
 
@@ -432,7 +471,19 @@ class ActivityLogger:
                                 m["summary"] = rendered_html
 
                 # 2. Build activity summary string from metadata updates
-                if isinstance(metadata, list):
+                action = item.get("action")
+                if action == "TRAINING_REQUEST_CREATED":
+                    product_name = str(jira_ticket.get("trainingProduct") or "").strip()
+                    ticket_status = str(jira_ticket.get("status") or "").strip()
+                    training_summary_items = [
+                        f"<li>Online Training requested for {html.escape(product_name)}</li>"
+                        if product_name
+                        else "<li>Online Training Request created</li>"
+                    ]
+                    if ticket_status:
+                        training_summary_items.append(f"<li>Status: {html.escape(ticket_status)}</li>")
+                    summary = f"<ul>{''.join(training_summary_items)}</ul>"
+                elif isinstance(metadata, list):
                     has_comment = any(m.get("field") in ("comment", "description") for m in metadata)
                     if has_comment and len(metadata) == 1:
                         summary = metadata[0].get("summary", "")
@@ -447,7 +498,6 @@ class ActivityLogger:
                     summary = metadata.get("summary", "New Activity")
                 
                 metadata = item.get("metadata")
-                action = item.get("action")
 
                 # Resolve internal CC recipients list
                 internal_cc_recipients = item.get("internal_cc_recipients")
@@ -542,12 +592,17 @@ class ActivityLogger:
                 other_internal_ccs = exclude_user_email(internalCcRecipientsEmails, user_email)
 
                 # 6. Apply logic matrix based on field changes to populate recipients
+                if action == 'TRAINING_REQUEST_CREATED':
+                    from features.jira.services.training_service import get_online_bu_approval_users
+                    recipients_all.extend(list(reportersEmails))
+                    bcc_all.extend(get_online_bu_approval_users())
+
                 for item in metadata:
                     fieldName = item.get("field") 
                    
-                    # Skip per-field recipient logic for CREATED_TICKET — BCC was already
-                    # populated with CAE agents above; the metadata loop must not reset it.
-                    if action == 'CREATED_TICKET':
+                    # Skip per-field recipient logic for CREATED_TICKET / TRAINING_REQUEST_CREATED —
+                    # recipients were already populated above.
+                    if action in ('CREATED_TICKET', 'TRAINING_REQUEST_CREATED'):
                         continue
 
                     # Per-field temporary lists (reset per metadata item)
@@ -607,7 +662,13 @@ class ActivityLogger:
                             cc_recipients = watchersEmails
                             bcc_pool = assigneeEmails + internalCcRecipientsEmails + emailListRecipientsEmails
                             bcc_recipients = exclude_user_email(bcc_pool, user_email)
-                        recipients = reportersEmails
+                        recipients = list(reportersEmails)
+                        target_status = (item.get("to") or "").strip().lower()
+                        if target_status == PENDING_ONLINE_TRAINING_APPROVAL:
+                            from features.jira.services.training_service import get_online_bu_approval_users
+                            bcc_recipients = list(bcc_recipients) + exclude_user_email(
+                                get_online_bu_approval_users(), user_email
+                            )
 
                     # Case D: Description changed
                     elif fieldName == "description":
@@ -627,6 +688,13 @@ class ActivityLogger:
                     elif fieldName == "Watchers":
                         # Notify the assignee, email list, and the newly added/removed watchers
                         recipients = UpdatedWatchersEmails + assigneeEmails + emailListRecipientsEmails
+
+                    elif fieldName == "Email List":
+                        recipients = normalize_unique_emails(item.get("end_vl"))
+                        if is_assignee:
+                            recipients = exclude_user_email(recipients, user_email)
+                        else:
+                            recipients += assigneeEmails
 
                     # Case H: Comment added or modified
                     elif fieldName == "comment":
@@ -818,7 +886,9 @@ class ActivityLogger:
         """
         Determines an informative activity title (subject prefix) based on action and metadata fields.
         """
-        if action in ("CREATED_TICKET", "EVAL_REQUEST_CREATED"):
+        if action == "TRAINING_REQUEST_CREATED":
+            return "Online Training Request Created"
+        elif action in ("CREATED_TICKET", "EVAL_REQUEST_CREATED"):
             return "Ticket Created"
         elif action == "FILE_UPLOAD":
             return "Attachment Uploaded"

@@ -28,6 +28,11 @@ export interface AccessPermissionApproval {
   decidedAt: string;
 }
 
+export interface PendingApproverUser {
+  displayName: string;
+  email: string;
+}
+
 export interface AccessPermissionItem {
   requestId: string;
   permissionKey: AccessPermissionKey;
@@ -40,6 +45,8 @@ export interface AccessPermissionItem {
   currentStageLabel?: string | null;
   currentApproverGroupId: string | null;
   currentApproverGroupLabel: string | null;
+  /** Fixed point-of-contact(s) for whoever this is currently pending on. Empty once nothing is pending. */
+  pendingApproverUsers: PendingApproverUser[];
   approvals: AccessPermissionApproval[];
   executionOk: boolean | null;
   executionErrors?: string[];
@@ -65,12 +72,15 @@ export interface MyAccessPermissionsResponse {
 
 export interface AccessApprovalsResponse {
   approverGroupIds: string[];
+  /** False for read-only viewers: they can see everything here but cannot approve/decline/retry. */
+  canAct: boolean;
   pending: AccessPermissionItem[];
   failed: AccessPermissionItem[];
 }
 
 export interface AccessApprovalHistoryItem extends AccessPermissionItem {
-  myApprovals: AccessPermissionApproval[];
+  /** All approve/decline decisions recorded for this permission, by any approver. */
+  decisions: AccessPermissionApproval[];
 }
 
 export interface AccessApprovalHistoryResponse {

@@ -152,7 +152,7 @@ describe("api impersonation functions", () => {
 
       await fetchImpersonationAuditLogs({
         cae_email: "cae", customer_email: "@acme.com",
-        partial_match: true, limit: 100, next_key: cursor,
+        partial_match: true, sessions_only: true, limit: 20, next_key: cursor,
       });
 
       const [url, options] = jest.mocked(global.fetch).mock.calls[0];
@@ -160,6 +160,7 @@ describe("api impersonation functions", () => {
       expect(query.get("cae_email")).toBe("cae");
       expect(query.get("customer_email")).toBe("@acme.com");
       expect(query.get("partial_match")).toBe("true");
+      expect(query.get("sessions_only")).toBe("true");
       expect(query.get("next_key")).toBe(cursor);
       expect(options).toMatchObject({ credentials: "include", cache: "no-store" });
     });
@@ -175,6 +176,17 @@ describe("api impersonation functions", () => {
   });
 
   describe("fetchImpersonationSessionTimeline", () => {
+    it("continues timeline pages and bypasses cached responses", async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true, json: async () => ({ items: [], nextKey: null }),
+      });
+      await fetchImpersonationSessionTimeline("session-1", '{"pk":"next"}');
+      expect(global.fetch).toHaveBeenCalledWith(
+        '/api/admin/impersonation-audit/session-1?next_key=%7B%22pk%22%3A%22next%22%7D',
+        expect.objectContaining({ cache: "no-store", credentials: "include" }),
+      );
+    });
+
     it("fetches timeline for a given session ID", async () => {
       const mockTimeline = { sessionId: "s-456", items: [] };
       global.fetch = jest.fn().mockResolvedValue({

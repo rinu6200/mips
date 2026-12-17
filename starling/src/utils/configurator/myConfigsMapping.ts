@@ -23,6 +23,7 @@ export function mapConfigurationReadToMyConfigRow(
     id: c.configurationId,
     project: projectDisplayName,
     projectId: c.projectId,
+    logoId: c.logoId,
     ipId: c.ipId,
     ipDisplayName: c.ipDisplayName ?? getIpSocDisplayNameFromIpId(c.ipId),
     configName: c.name,

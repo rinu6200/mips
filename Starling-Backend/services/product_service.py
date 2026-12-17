@@ -177,3 +177,74 @@ class ProductSearchService:
             "features": items,
             "lastEvaluatedKey": result.get("last_evaluated_key")
         }
+    
+    def get_bof_features_by_material(self, material: str) -> dict:
+        """Return normalized, active BOF features for an exact Material ID."""
+        clean_material = str(material or "").strip()
+        if not clean_material:
+            return {
+                "success": False,
+                "material": "",
+                "count": 0,
+                "features": [],
+            }
+
+        raw_items = self.bof.get_features_by_material(clean_material)
+
+        deleted_values = {"Y", "YES", "TRUE", "1"}
+        features = []
+        seen = set()
+
+        for item in raw_items:
+            deleted = str(item.get("IsDeleted") or "").strip().upper()
+            if deleted in deleted_values:
+                continue
+
+            name = str(item.get("Feature_Name") or "").strip()
+            versions = str(item.get("Versions") or "").strip()
+            version_description = str(item.get("Version_Description") or "").strip()
+
+            status = (
+                item.get("Feature_Status")
+                or item.get("BOF_Status")
+                or item.get("Version_Status")
+                or item.get("Sa.Status")
+                or ""
+            )
+            primary_daemon = str(item.get("Primary_Daemon") or "").strip()
+            primary_feature = str(item.get("Primary_Fe") or "").strip()
+
+            feature = {
+                "name": name,
+                "versions": versions,
+                "versionDescription": version_description,
+                "status": str(status).strip(),
+                "primaryDaemon": primary_daemon,
+                "primaryFeature": primary_feature,
+            }
+
+            identity = (
+                name,
+                versions,
+                version_description,
+                feature["status"],
+                primary_daemon,
+                primary_feature,
+            )
+            if identity in seen:
+                continue
+            seen.add(identity)
+            features.append(feature)
+
+        features.sort(key=lambda feature: (
+            feature["name"].casefold(),
+            feature["versions"].casefold(),
+            feature["versionDescription"].casefold(),
+        ))
+
+        return {
+            "success": True,
+            "material": clean_material,
+            "count": len(features),
+            "features": features,
+        }

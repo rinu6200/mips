@@ -14,7 +14,7 @@ import { TicketLabelsCell } from "./TicketLabelsCell";
 import { Avatar } from "@/components/ui/Avatar/Avatar";
 import { Dropdown } from "@/components/ui/Dropdown/Dropdown";
 import { Button } from "@/components/ui/Button/Button";
-import { ChevronDown, AlertCircle, MoreVertical, Download, Plus, HelpCircle, Copy, Wrench, ShieldAlert, Pencil, ClipboardCheck, LifeBuoy, X, Headset, Mail, Search, Columns as ColumnsIcon, List, Save, ClipboardPlus, Origami, Link2 } from "lucide-react";
+import { ChevronDown, AlertCircle, MoreVertical, Download, Plus, HelpCircle, Copy, Wrench, ShieldAlert, Pencil, ClipboardCheck, LifeBuoy, X, Headset, Mail, Search, Columns as ColumnsIcon, List, Save, ClipboardPlus, Origami, Link2, GraduationCap } from "lucide-react";
 import { Title, Empty, Flex, Spin, Priority, ConfirmModal, useToast, Tooltip, Icon, Modal, Space, Text, Select as UISelect, Skeleton, Input, Checkbox } from "../ui";
 import { TicketsToolbar } from "./TicketsToolbar";
 import { useSavedFilters } from "@/hooks/useSavedFilters";
@@ -271,7 +271,12 @@ export function TicketsView() {
     } = useTicketService();
 
     const { user, loading: userLoading } = useUserSession();
-    const { fetchAccountType, fetchEvalEligibility } = useTicketOptions();
+    const {
+        fetchAccountType,
+        fetchEvalEligibility,
+        fetchBulkOptions,
+        fetchJiraConfig,
+    } = useTicketOptions();
     const [accountInfo, setAccountInfo] = useState<{ userCategory: string; isMapped?: boolean; accountType?: string } | null>(null);
     const [canCreateEval, setCanCreateEval] = useState(false);
     const [isAccountLoading, setIsAccountLoading] = useState(true);
@@ -1080,6 +1085,8 @@ export function TicketsView() {
     const [masterOrgs, setMasterOrgs] = useState<Set<string>>(new Set());
     const [masterProducts, setMasterProducts] = useState<Set<string>>(new Set());
     const [masterProductL2s, setMasterProductL2s] = useState<Set<string>>(new Set());
+    const [masterProductHierarchy, setMasterProductHierarchy] = useState<Record<string, string[]>>({});
+    const [productHierarchyLoaded, setProductHierarchyLoaded] = useState(false);
     const [masterAssignees, setMasterAssignees] = useState<Set<string>>(new Set());
     const [masterTypes, setMasterTypes] = useState<Set<string>>(new Set());
 
@@ -1107,6 +1114,55 @@ export function TicketsView() {
         };
         fetchMetadata();
     }, []);
+
+    useEffect(() => {
+        let isMounted = true;
+
+        const fetchProductHierarchy = async () => {
+            try {
+                const config = await fetchJiraConfig();
+                const requestTypeId = config?.support_request_type_id;
+                if (!requestTypeId) return;
+
+                const bulkOptions = await fetchBulkOptions(requestTypeId);
+                const hierarchyOptions = bulkOptions["product-hierarchy"] as Array<{
+                    value: string;
+                    label: string;
+                    children?: Array<{ value?: string; label?: string; name?: string }>;
+                }> | undefined;
+                if (!isMounted || !hierarchyOptions?.length) return;
+
+                const hierarchy: Record<string, string[]> = {};
+                hierarchyOptions.forEach(parent => {
+                    const productL1 = parent.label?.trim();
+                    if (!productL1) return;
+
+                    hierarchy[productL1] = Array.from(new Set(
+                        (parent.children || [])
+                            .map(child => (child.label || child.name || child.value || "").trim())
+                            .filter(Boolean)
+                    ));
+                });
+
+                if (Object.keys(hierarchy).length === 0) return;
+
+                setMasterProductHierarchy(hierarchy);
+                setMasterProducts(previous => new Set([...Array.from(previous), ...Object.keys(hierarchy)]));
+                setMasterProductL2s(previous => new Set([
+                    ...Array.from(previous),
+                    ...Object.values(hierarchy).flat(),
+                ]));
+                setProductHierarchyLoaded(true);
+            } catch (error) {
+                console.error("Failed to fetch Product L1/L2 filter options", error);
+            }
+        };
+
+        fetchProductHierarchy();
+        return () => {
+            isMounted = false;
+        };
+    }, [fetchBulkOptions, fetchJiraConfig]);
 
     useEffect(() => {
         if (normalizedTickets.length === 0) return;
@@ -1153,6 +1209,29 @@ export function TicketsView() {
         }
     }, [normalizedTickets]);
 
+    useEffect(() => {
+        if (normalizedTickets.length === 0) return;
+
+        setMasterProductHierarchy(previous => {
+            const next = { ...previous };
+            let changed = false;
+
+            normalizedTickets.forEach(ticket => {
+                const productL1 = ticket.productL1?.trim();
+                const productL2 = ticket.productL2?.trim();
+                if (!productL1 || !productL2) return;
+
+                const children = next[productL1] || [];
+                if (!children.includes(productL2)) {
+                    next[productL1] = [...children, productL2];
+                    changed = true;
+                }
+            });
+
+            return changed ? next : previous;
+        });
+    }, [normalizedTickets]);
+
     const availablePriorities = useMemo(() => {
         const PRIORITY_ORDER = ["Blocker", "Critical", "High", "Major", 'Medium', "Minor", 'Low', "Trivial"];
         const unique = new Set<string>();
@@ -1197,7 +1276,24 @@ export function TicketsView() {
     const availableStatuses = useMemo(() => Array.from(masterStatuses).sort(), [masterStatuses]);
     const availableOrganizations = useMemo(() => Array.from(masterOrgs).sort(), [masterOrgs]);
     const availableProductL1s = useMemo(() => Array.from(masterProducts).sort(), [masterProducts]);
-    const availableProductL2s = useMemo(() => Array.from(masterProductL2s).sort(), [masterProductL2s]);
+    const availableProductL2s = useMemo(() => {
+        if (!productHierarchyLoaded || productL1Filter.length === 0) {
+            return Array.from(masterProductL2s).sort();
+        }
+
+        const matchingProductL2s = productL1Filter.flatMap(productL1 => masterProductHierarchy[productL1] || []);
+        return Array.from(new Set(matchingProductL2s)).sort();
+    }, [masterProductL2s, masterProductHierarchy, productHierarchyLoaded, productL1Filter]);
+
+    useEffect(() => {
+        if (!productHierarchyLoaded || productL1Filter.length === 0) return;
+
+        const validProductL2s = new Set(availableProductL2s);
+        setProductL2Filter(current => {
+            const filtered = current.filter(productL2 => validProductL2s.has(productL2));
+            return filtered.length === current.length ? current : filtered;
+        });
+    }, [availableProductL2s, productHierarchyLoaded, productL1Filter]);
     const availableAssignees = useMemo(() => {
         const unique = new Map<string, string>(); // accountId -> name
 
@@ -1439,6 +1535,9 @@ export function TicketsView() {
         "Eval License Request": { icon: ClipboardCheck, variant: "success" },
         "GF Eval Request": { icon: Origami, variant: "danger" },
         "Support Request": { icon: LifeBuoy, variant: "info" },
+        "On-Line Training Request": { icon: GraduationCap, variant: "warning" },
+        "Online Training Request": { icon: GraduationCap, variant: "warning" },
+        "Training Request": { icon: GraduationCap, variant: "warning" },
         "Submit a request or incident": { icon: LifeBuoy, variant: "info" },
     };
 
@@ -1746,6 +1845,9 @@ export function TicketsView() {
                                     ...(canCreateEval ? [{
                                         label: "Create Eval Request",
                                         onClick: () => router.push("/tickets/new?type=eval"),
+                                    }, {
+                                        label: "Create On-Line Training Request",
+                                        onClick: () => router.push("/tickets/new?type=training"),
                                     }] : []),
                                     // ...(SHOW_GF_EVAL && (accountInfo?.accountType !== 'customer' || ["internal", "staff", "agent", "atlassian"].includes((accountInfo?.userCategory || "").toLowerCase())) ? [{
                                     //     label: "Create GF-initiated Eval Request",
@@ -1915,7 +2017,9 @@ export function TicketsView() {
                             availablePriorities={availablePriorities}
                             availableStatuses={
                                 activeTab === "Open Requests"
-                                    ? availableStatuses.filter((status) => status.toLowerCase() !== "declined")
+                                    ? availableStatuses.filter((status) =>
+                                        !["declined", "closed", "resolved"].includes(status.trim().toLowerCase())
+                                    )
                                     : availableStatuses
                             }
                             availableProductL1s={availableProductL1s}
@@ -1983,6 +2087,9 @@ export function TicketsView() {
                                                     ...(canCreateEval ? [{
                                                         label: "Create Eval Request",
                                                         onClick: () => router.push("/tickets/new?type=eval"),
+                                                    }, {
+                                                        label: "Create On-Line Training Request",
+                                                        onClick: () => router.push("/tickets/new?type=training"),
                                                     }] : []),
                                                     // ...(SHOW_GF_EVAL && (accountInfo?.accountType !== 'customer' || ["internal", "staff", "agent", "atlassian"].includes((accountInfo?.userCategory || "").toLowerCase())) ? [{
                                                     //     label: "Create GF-initiated Eval Request",

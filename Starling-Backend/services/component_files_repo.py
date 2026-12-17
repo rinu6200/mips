@@ -22,6 +22,33 @@ class ComponentFilesRepo(DynamoCrudTemplateRepo):
         keys = [{"componentId": cid} for cid in component_ids]
         return self.batch_get_items(keys)
 
+    def find_component_ids_by_name(self, query: str) -> List[str]:
+        """Return every component ID whose friendly name contains `query`.
+        Not truncated: callers that build DynamoDB FilterExpressions must batch
+        or post-filter when the match list is large. Not cached: renames and
+        new components match on the next call.
+        """
+        needle = (query or "").strip().lower()
+        if not needle:
+            return []
+        scan_kwargs: Dict[str, Any] = {
+            "ProjectionExpression": "componentId, component_friendly_name"
+        }
+        matches: List[str] = []
+        while True:
+            response = self.table.scan(**scan_kwargs)
+            matches.extend(
+                str(item["componentId"])
+                for item in response.get("Items", [])
+                if item.get("componentId") is not None
+                and needle in str(item.get("component_friendly_name") or "").lower()
+            )
+            cursor = response.get("LastEvaluatedKey")
+            if not cursor:
+                break
+            scan_kwargs["ExclusiveStartKey"] = cursor
+        return matches
+    
 
 _repo: Optional[ComponentFilesRepo] = None
 
@@ -31,3 +58,4 @@ def get_component_files_repo() -> ComponentFilesRepo:
     if _repo is None:
         _repo = ComponentFilesRepo()
     return _repo
+

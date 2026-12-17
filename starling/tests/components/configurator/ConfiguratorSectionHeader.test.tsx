@@ -2,8 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { ConfiguratorSectionHeader } from '@/components/configurator/header/ConfiguratorSectionHeader';
 import { useConfiguratorHeader } from '@/components/configurator/header/ConfiguratorHeaderContext';
-import { updateConfiguration } from '@/utils/configurator/api';
-import { http } from '@/lib/http';
+import { createConfiguratorProject, updateConfiguration } from '@/utils/configurator/api';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -45,13 +44,8 @@ jest.mock('@/components/configurator/header/ConfiguratorHeaderContext', () => ({
 }));
 
 jest.mock('@/utils/configurator/api', () => ({
+  createConfiguratorProject: jest.fn(),
   updateConfiguration: jest.fn(),
-}));
-
-jest.mock('@/lib/http', () => ({
-  http: {
-    post: jest.fn(),
-  },
 }));
 
 jest.mock('@/utils/configurator/projectSession', () => ({
@@ -141,7 +135,7 @@ jest.mock('@/components/configurator/dialog/CreateProjectDialog', () => ({
       <div role="dialog" aria-label="Create Project Dialog">
         <button
           onClick={() => {
-            onCreate({ title: 'Brand New Project', description: 'Desc', colorTag: '#123456' }).catch(() => {});
+            onCreate({ logoId: 'logo-1', title: 'Brand New Project', description: 'Desc', colorTag: '#123456' }).catch(() => {});
           }}
         >
           Submit Create Project
@@ -201,10 +195,10 @@ describe('ConfiguratorSectionHeader', () => {
       formHasUnsavedChanges: false,
     });
 
-    (http.post as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      status: 201,
-      json: async () => ({ projectId: 'proj-new', name: 'Brand New Project' }),
+    (createConfiguratorProject as jest.Mock).mockResolvedValueOnce({
+      projectId: 'proj-new',
+      logoId: 'logo-1',
+      name: 'Brand New Project',
     });
 
     render(<ConfiguratorSectionHeader />);
@@ -240,21 +234,17 @@ describe('ConfiguratorSectionHeader', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create New Project' }));
 
     // 1. Server returns error detail
-    (http.post as jest.Mock).mockResolvedValueOnce({
-      ok: false,
-      status: 400,
-      json: async () => ({ detail: 'Duplicate project name' }),
-    });
+    (createConfiguratorProject as jest.Mock).mockRejectedValueOnce(
+      new Error('Duplicate project name')
+    );
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Submit Create Project' }));
     });
 
     // 2. Server returns ok: true but missing projectId
-    (http.post as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({}),
-    });
+    (createConfiguratorProject as jest.Mock).mockRejectedValueOnce(
+      new Error('Project created, but response was missing required fields.')
+    );
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Submit Create Project' }));
     });

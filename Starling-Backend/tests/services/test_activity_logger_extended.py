@@ -371,6 +371,93 @@ async def test_send_email_notification_routes_update_fields_for_agents_and_custo
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "old_emails,new_emails,updater_email,expected",
+    [
+        (["existing@example.com", "removed@example.com"],
+         ["EXISTING@example.com", " new@example.com ", "NEW@example.com"],
+         "agent@mips.com", ["existing@example.com", "new@example.com", "assignee@mips.com"]),
+        (["existing@example.com", "removed@example.com"], ["existing@example.com"],
+         "agent@mips.com", ["existing@example.com", "assignee@mips.com"]),
+        (["removed@example.com"], [], "agent@mips.com", ["assignee@mips.com"]),
+        (["assignee@mips.com"], ["new@example.com"],
+         "agent@mips.com", ["new@example.com", "assignee@mips.com"]),
+        ([], ["reporter@client.com", "assignee@mips.com"],
+         "agent@mips.com", ["reporter@client.com", "assignee@mips.com"]),
+        (["existing@example.com"], ["existing@example.com", "new@example.com"],
+         "ASSIGNEE@MIPS.COM", ["existing@example.com", "new@example.com"]),
+        (["assignee@mips.com", "removed@example.com"], ["assignee@mips.com"],
+         "assignee@mips.com", []),
+        ([], ["assignee@mips.com"], "assignee@mips.com", []),
+    ],
+)
+async def test_email_list_update_recipient_routing(
+    mock_logger, old_emails, new_emails, updater_email, expected
+):
+    import asyncio
+
+    logger_inst, _ = mock_logger
+    jira_ticket = {
+        "key": "PROJ-201",
+        "summary": "Email list update",
+        "reporterAccountId": "reporter-1",
+        "attachments": [],
+        "organizations": [],
+    }
+    recipient_data = (
+        ["reporter@client.com"],
+        ["assignee@mips.com"],
+        ["watcher@client.com"],
+        [],
+        [],
+        ["internal@mips.com"],
+        old_emails + new_emails,
+    )
+
+    with patch("services.activity_logger.get_jira_client") as jira_getter, \
+         patch("services.activity_logger.DynamoDbService"), \
+         patch("services.activity_logger.notify_activity_change_async", new_callable=AsyncMock) as notify, \
+         patch.object(logger_inst, "extract_user_emails", new_callable=AsyncMock, return_value=recipient_data):
+        jira = MagicMock()
+        jira.get_ticket_full_details = AsyncMock(return_value=jira_ticket)
+        jira.get_user_organizations = AsyncMock(return_value={"values": []})
+        jira_getter.return_value = jira
+
+        changes = [{
+            "field": "Email List",
+            "from": old_emails or None,
+            "to": new_emails or None,
+            "from_lbl": ", ".join(old_emails) or None,
+            "to_lbl": ", ".join(new_emails) or None,
+        }]
+        await logger_inst.send_email_notification(
+            ticket_id="PROJ-201",
+            item={
+                "action": "UPDATE_TICKET",
+                "username": "Agent User",
+                "timestamp": "2026-11-04T12:00:00Z",
+                "metadata": logger_inst.format_changes(changes),
+            },
+            session_data={
+                "email": updater_email,
+                "accountType": "atlassian",
+                "accountId": "agent-1",
+            },
+            internal_cc_recipients=[],
+            email_list_recipients=["list@external.com"],
+        )
+        await asyncio.sleep(0)
+
+    if expected:
+        assert notify.await_count == 1
+        assert notify.await_args.args[0] == expected
+        assert notify.await_args.args[8] == []
+        assert notify.await_args.args[9] == []
+    else:
+        notify.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_send_email_notification_renders_realtime_inline_attachments(mock_logger):
     import asyncio
 

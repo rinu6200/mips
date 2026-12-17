@@ -66,7 +66,8 @@ export function AccountSettingsPage() {
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
 
-    const { user } = useUserSession();
+    const { user, loading: sessionLoading } = useUserSession();
+    const isReadOnly = sessionLoading || Boolean(user?.isImpersonating);
     const [siteIds, setSiteIds] = useState<string[]>([]);
     const [siteNames, setSiteNames] = useState<Record<string, string>>({});
     const [siteLoading, setSiteLoading] = useState(false);
@@ -374,6 +375,10 @@ export function AccountSettingsPage() {
         });
     };
     const handleSave = async () => {
+        if (isReadOnly) {
+            setError('Account settings cannot be changed in Customer View.');
+            return;
+        }
         /* istanbul ignore next */
         if (saving) {
             return;
@@ -447,9 +452,15 @@ export function AccountSettingsPage() {
           <PageContent className="w-full px-4 md:px-8 py-4 md:py-8">
                 <Card className="w-full p-0 overflow-hidden">
                     <SettingsTabs activeTab={activeTab} setActiveTab={setActiveTab} />
+                    {user?.isImpersonating && (
+                        <p role="status" className="px-6 pt-4 text-sm text-muted-foreground">
+                            Account settings are read-only in Customer View.
+                        </p>
+                    )}
 
                     <div className="min-h-[200px]">
                         {activeTab === 'general' && (
+                            <fieldset aria-label="Account settings" disabled={isReadOnly} className="min-w-0">
                             <Flex direction="column">
                                 <div className="p-6 md:p-8 flex flex-col gap-6">
                                     {error && (
@@ -470,7 +481,7 @@ export function AccountSettingsPage() {
                                     <div className="rounded-2xl border border-neutral-200 p-5 md:p-6">
                                         <Title level={3}>Profile Information</Title>
                                         <Text size="sm" color="neutral-500" className="mt-1 mb-5">
-                                            You can edit all fields except your email id.
+                                            {user?.isImpersonating ? 'Profile details cannot be edited in Customer View.' : 'You can edit all fields except your email id.'}
                                         </Text>
 
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -606,6 +617,7 @@ export function AccountSettingsPage() {
                                                     options={productParentOptions}
                                                     value={selectedProductL1s}
                                                     onChange={handleProductL1Change}
+                                                    disabled={isReadOnly}
                                                 />
 
                                                 {selectedProductL1s.map((l1Id) => {
@@ -621,6 +633,7 @@ export function AccountSettingsPage() {
                                                             placeholder={`Select ${ parentLabel } Product L2`}
                                                             options={productChildOptions[l1Id] || []}
                                                             value={selectedProductL2s[l1Id] || []}
+                                                            disabled={isReadOnly}
                                                             onChange={(values) =>
                                                                 setSelectedProductL2s((prev) => ({
                                                                     ...prev,
@@ -644,6 +657,7 @@ export function AccountSettingsPage() {
 
                                     <Button onClick={handleSave} size="md" disabled={
                                         loading ||
+                                        isReadOnly ||
                                         saving ||
                                         (!isDirty && !notificationPreferencesDirty)
                                     }>
@@ -651,6 +665,7 @@ export function AccountSettingsPage() {
                                     </Button>
                                 </Flex>
                             </Flex>
+                            </fieldset>
                         )}
 
                         {activeTab === 'site_id' && (
@@ -692,7 +707,9 @@ export function AccountSettingsPage() {
                             </Flex>
                         )}
                         {user?.accountType !== ACCOUNT_TYPE_CUSTOMER && activeTab === 'download_hub' && (
-                            <ArtifactoryTokensTabContent />
+                            user?.isImpersonating
+                                ? <Text>Token management is unavailable in Customer View.</Text>
+                                : <ArtifactoryTokensTabContent />
                         )}
                     </div>
                 </Card>

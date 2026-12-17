@@ -1,3 +1,4 @@
+import hmac
 from typing import List, Optional
 
 from fastapi import (
@@ -12,14 +13,14 @@ from fastapi import (
     Request,
     UploadFile,
 )
+from fastapi.responses import JSONResponse
 
 from features.jira.schemas import (
     CreateEvalRequest,
+    CreateTrainingRequest,
     CreateGFEvalTicketRequest,
     EvalLicenseApprovedRequest,
-    ResubmitEvalIntakeRequest,
-    RouteEvalQuestionnaireRequest,
-    SaveEvalDraftRequest,
+    OnlineTrainingApprovedRequest,
     SetArtifactoryPermissionsRequest,
     CreateAccessRequestTicketRequest,
     CreateServiceDeskTicketRequest,
@@ -28,6 +29,10 @@ from features.jira.schemas import (
     UpdateEvalFormRequest,
     UpdateTicketLabelsRequest,
     TicketSearchRequest,
+    UpdateTicketRequest,
+    IssueTransitionRequest,
+    CreateLinkedRequest,
+    LinkExistingIssuesRequest,
 )
 from features.jira.services.ticket_query_service import (
     count_search_tickets,
@@ -36,6 +41,12 @@ from features.jira.services.ticket_query_service import (
     search_tickets,
 )
 from features.jira.services.approval_service import build_approval_links, process_approval_action
+from features.jira.services.training_service import (
+    create_training_request,
+    fetch_training_nda_agreement,
+    fetch_training_request_products,
+    run_asip_designer_training_approved,
+)
 from features.jira.services.eval_service import (
     create_eval_license_request,
     fetch_eval_license_products,
@@ -51,7 +62,6 @@ from features.jira.services.gf_eval_service import (
     create_gf_eval_ticket,
     fetch_gf_eval_product_options,
 )
-from features.jira.services.evaluation import intake_service
 from config.settings import settings
 from utils.logger import logger
 from utils.session import get_user_session_data, validate_user_session
@@ -70,6 +80,23 @@ from features.jira.services.ticket_label_service import (
     fetch_ticket_custom_labels,
     update_ticket_custom_labels,
 )
+from features.jira.services.ticket_update_service import (
+    get_ticket_transitions as get_ticket_transitions_service,
+    transition_ticket_status as transition_ticket_status_service,
+    update_ticket as update_ticket_service,
+)
+from features.jira.services.linked_issue_service import (
+    create_linked_request as create_linked_request_service,
+    get_all_linked_requests as get_all_linked_requests_service,
+    get_linked_requests as get_linked_requests_service,
+    jira_webhook as jira_webhook_service,
+    link_existing_issues as link_existing_issues_service,
+    reconcile_issue_fields as reconcile_issue_fields_service,
+    search_linkable_issues as search_linkable_issues_service,
+    unlink_request as unlink_request_service,
+)
+from config.jira_mapping import is_jira_enabled
+from utils.jira_client import get_jira_client
 
 router = APIRouter()
 
@@ -130,6 +157,19 @@ async def get_eval_license_products(
     return await fetch_eval_license_products(request_type_id)
 
 
+@router.get("/jira/requesttype/{request_type_id}/field/training-request-products/options")
+async def get_training_request_products(
+    request_type_id: str,
+    user_session: Optional[str] = Cookie(None),
+):
+    """
+    Fetch the list of available Training Request Products from the
+    Jira custom field configured in JIRA_TRAINING_REQUEST_PRODUCT_CUSTOM_FIELD.
+    """
+    validate_user_session(user_session)
+    return await fetch_training_request_products(request_type_id)
+
+
 @router.get("/jira/requesttype/{request_type_id}/field/gf-eval-license-products/options")
 async def get_gf_eval_product_options(
     request_type_id: str,
@@ -164,6 +204,34 @@ async def get_evaluation_agreement(
     if not session_data:
         raise HTTPException(status_code=401, detail="Invalid or expired session")
     return await fetch_evaluation_agreement(version)
+
+
+@router.get("/jira/training-nda-agreement")
+async def get_training_nda_agreement(
+    version: Optional[str] = Query(None),
+    user_session: Optional[str] = Cookie(None),
+):
+    """
+    Get Non-Disclosure Agreement content (latest or specific version)
+    """
+    session_data = get_user_session_data(user_session)
+    if not session_data:
+        raise HTTPException(status_code=401, detail="Invalid or expired session")
+    return await fetch_training_nda_agreement(version)
+
+
+@router.post("/jira/training-request")
+async def create_training_ticket(
+    request: CreateTrainingRequest,
+    user_session: Optional[str] = Cookie(None),
+):
+    """
+    Create a new Training Request in JIRA
+    """
+    session_data = get_user_session_data(user_session)
+    if not session_data:
+        raise HTTPException(status_code=401, detail="Invalid or expired session")
+    return await create_training_request(request=request, session_data=session_data)
 
 
 @router.post("/jira/eval-request")
@@ -208,85 +276,6 @@ async def get_eval_submissions(
         raise HTTPException(status_code=404, detail="Ticket not found")
 
     return await list_eval_submissions(ticket_key, session_data)
-
-
-def _require_session(user_session: Optional[str]) -> dict:
-    session_data = get_user_session_data(user_session)
-    if not session_data:
-        raise HTTPException(status_code=401, detail="Invalid or expired session")
-    return session_data
-
-
-@router.get("/jira/eval-request/questionnaires/{template_id}")
-async def get_eval_questionnaire(template_id: str, user_session: Optional[str] = Cookie(None)):
-    """Versioned APINTAKE-49 questionnaire definition (U.S.-person v0.0 or full v4.0)."""
-    _require_session(user_session)
-    return await intake_service.get_questionnaire_template(template_id)
-
-
-@router.post("/jira/eval-request/questionnaire-route")
-async def route_eval_questionnaire(body: RouteEvalQuestionnaireRequest, user_session: Optional[str] = Cookie(None)):
-    """Apply the EAR routing rules to the organization country, IP country and U.S.-person answer."""
-    _require_session(user_session)
-    return await intake_service.route_questionnaire(body)
-
-
-@router.get("/jira/eval-request/secondary-template")
-async def get_eval_secondary_template(user_session: Optional[str] = Cookie(None)):
-    """Download link for the questionnaire a secondary customer completes outside Atlas."""
-    _require_session(user_session)
-    return await intake_service.get_secondary_template_url()
-
-
-@router.get("/jira/eval-request/drafts/{draft_key}")
-async def get_eval_draft(draft_key: str, user_session: Optional[str] = Cookie(None)):
-    return await intake_service.get_draft(_require_session(user_session), draft_key)
-
-
-@router.put("/jira/eval-request/drafts/{draft_key}")
-async def save_eval_draft(draft_key: str, body: SaveEvalDraftRequest, user_session: Optional[str] = Cookie(None)):
-    return await intake_service.save_draft(_require_session(user_session), draft_key, body.draft)
-
-
-@router.delete("/jira/eval-request/drafts/{draft_key}")
-async def delete_eval_draft(draft_key: str, user_session: Optional[str] = Cookie(None)):
-    return await intake_service.delete_draft(_require_session(user_session), draft_key)
-
-
-@router.post("/jira/eval-request/drafts/{draft_key}/document")
-async def upload_eval_draft_document(
-    draft_key: str,
-    file: UploadFile = File(...),
-    user_session: Optional[str] = Cookie(None),
-):
-    """Stage the receiving organization's completed questionnaire PDF with the draft."""
-    return await intake_service.upload_draft_document(_require_session(user_session), draft_key, file)
-
-
-@router.get("/jira/eval-request/draft-document")
-async def get_eval_draft_document(objectKey: str = Query(...), user_session: Optional[str] = Cookie(None)):
-    return await intake_service.get_draft_document_url(_require_session(user_session), objectKey)
-
-
-@router.delete("/jira/eval-request/draft-document")
-async def delete_eval_draft_document(objectKey: str = Query(...), user_session: Optional[str] = Cookie(None)):
-    return await intake_service.delete_draft_document(_require_session(user_session), objectKey)
-
-
-@router.get("/jira/tickets/{ticket_key}/eval-intake")
-async def get_eval_intake(ticket_key: str, user_session: Optional[str] = Cookie(None)):
-    """Customer, end-user, questionnaire and document details for Eval Details."""
-    return await intake_service.get_ticket_intake(ticket_key, _require_session(user_session))
-
-
-@router.put("/jira/tickets/{ticket_key}/eval-intake")
-async def resubmit_eval_intake(
-    ticket_key: str,
-    body: ResubmitEvalIntakeRequest,
-    user_session: Optional[str] = Cookie(None),
-):
-    """Amend the intake while the request is sent back to the requestor for rework."""
-    return await intake_service.resubmit_ticket_intake(ticket_key, body, _require_session(user_session))
 
 
 @router.post("/jira/gf-eval-request")
@@ -360,12 +349,32 @@ async def eval_license_trade_compliance_approved(
     Authentication: X-Internal-Secret header must match INTERNAL_API_SECRET.
     """
     if not settings.INTERNAL_API_SECRET or x_internal_secret != settings.INTERNAL_API_SECRET:
-        from utils.logger import logger
         logger.warning(
             f"[routes] [eval_license_trade_compliance_approved][{payload.issue_key}] unauthorized trade-compliance request"
         )
         raise HTTPException(status_code=403, detail="Forbidden: Invalid or missing secret")
     return await run_trade_compliance_approved(payload)
+
+
+@router.post("/jira/online-training/asip-designer-training-approved")
+async def online_training_asip_designer_approved(
+    payload: OnlineTrainingApprovedRequest,
+    x_internal_secret: str = Header(None, alias="X-Internal-Secret"),
+):
+    """
+    Called by a JIRA Automation Rule when an Online Training Request transitions
+    from 'Pending Online-Training Approval' to 'Online-Training Approved'.
+
+    Authentication: X-Internal-Secret header must match INTERNAL_API_SECRET.
+    """
+    if not settings.INTERNAL_API_SECRET or not hmac.compare_digest(
+        x_internal_secret or "", settings.INTERNAL_API_SECRET
+    ):
+        logger.warning(
+            f"[routes] [online_training_asip_designer_approved][{payload.issue_key}] unauthorized request"
+        )
+        raise HTTPException(status_code=403, detail="Forbidden: Invalid or missing secret")
+    return await run_asip_designer_training_approved(payload)
 
 
 @router.post("/jira/eval-license/set-artifactory-permissions")
@@ -383,7 +392,6 @@ async def eval_license_set_artifactory_permissions(
     Authentication: X-Internal-Secret header must match INTERNAL_API_SECRET.
     """
     if not settings.INTERNAL_API_SECRET or x_internal_secret != settings.INTERNAL_API_SECRET:
-        from utils.logger import logger
         logger.warning(
             f"[routes] [eval_license_set_artifactory_permissions][{payload.issue_key}] unauthorized set-artifactory-permissions"
         )
@@ -483,6 +491,237 @@ async def update_ticket_labels(
         request=request,
         session_data=session_data,
     )
+
+
+@router.put("/jira/tickets/{ticket_key}")
+async def update_ticket(
+    ticket_key: str,
+    request: UpdateTicketRequest,
+    raw_request: Request,
+    user_session: Optional[str] = Cookie(None),
+    authorization: Optional[str] = Header(None),
+):
+    """Update an existing JIRA ticket and manage participants."""
+    session_data = get_user_session_data(user_session, authorization)
+    if not session_data:
+        return JSONResponse(
+            status_code=401,
+            content={"status": "error", "message": "Not authenticated or session expired"}
+        )
+
+    if not is_jira_enabled():
+        return JSONResponse(
+            status_code=503,
+            content={"status": "error", "message": "JIRA is not configured"}
+        )
+
+    jira_client = get_jira_client()
+    if not jira_client:
+        return JSONResponse(
+            status_code=500,
+            content={"status": "error", "message": "JIRA client not available"}
+        )
+
+    return await update_ticket_service(ticket_key, request, raw_request, session_data, jira_client)
+
+
+@router.post("/jira/tickets/{ticket_key}/transitions")
+async def transition_ticket_status(
+    ticket_key: str,
+    request: IssueTransitionRequest,
+    user_session: Optional[str] = Cookie(None),
+):
+    """Update the status of a JIRA ticket."""
+    session_data = validate_user_session(user_session)
+
+    if not is_jira_enabled():
+        return JSONResponse(
+            status_code=503,
+            content={"success": False, "message": "JIRA is not configured"}
+        )
+
+    jira_client = get_jira_client()
+    if not jira_client:
+        raise HTTPException(status_code=500, detail="JIRA client not available")
+
+    return await transition_ticket_status_service(ticket_key, request, session_data, jira_client)
+
+
+@router.get("/jira/tickets/{ticket_key}/transitions")
+async def get_ticket_transitions(
+    ticket_key: str,
+    user_session: Optional[str] = Cookie(None),
+):
+    """Get available transitions for a JIRA ticket."""
+    validate_user_session(user_session)
+
+    if not is_jira_enabled():
+        return JSONResponse(
+            status_code=503,
+            content={"success": False, "message": "JIRA is not configured"}
+        )
+
+    jira_client = get_jira_client()
+    if not jira_client:
+        raise HTTPException(status_code=500, detail="JIRA client not available")
+
+    return await get_ticket_transitions_service(ticket_key, jira_client)
+
+
+@router.get("/jira/linked-requests")
+async def get_all_linked_requests(
+    ticket_key: Optional[str] = None,
+    site_id: Optional[str] = None,
+    filter: Optional[str] = None,
+    user_session: Optional[str] = Cookie(None)
+):
+    """Get all linked issues for the current user context."""
+    session_data = validate_user_session(user_session)
+
+    if not is_jira_enabled():
+        return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
+
+    jira_client = get_jira_client()
+    if not jira_client:
+        raise HTTPException(status_code=500, detail="JIRA client not available")
+
+    return await get_all_linked_requests_service(ticket_key, site_id, filter, session_data, jira_client)
+
+
+@router.get("/jira/tickets/{ticket_key}/linked-requests")
+async def get_linked_requests(
+    ticket_key: str,
+    user_session: Optional[str] = Cookie(None)
+):
+    """Get all linked issues for a given ticket key."""
+    session_data = validate_user_session(user_session)
+
+    if not is_jira_enabled():
+        return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
+
+    jira_client = get_jira_client()
+    if not jira_client:
+        raise HTTPException(status_code=500, detail="JIRA client not available")
+
+    return await get_linked_requests_service(ticket_key, session_data, jira_client)
+
+
+@router.post("/jira/tickets/{ticket_key}/linked-requests")
+async def create_linked_request(
+    ticket_key: str,
+    request_data: CreateLinkedRequest,
+    user_session: Optional[str] = Cookie(None)
+):
+    """Create a new issue and link it to an existing ticket."""
+    session_data = validate_user_session(user_session)
+
+    if not is_jira_enabled():
+        return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
+
+    jira_client = get_jira_client()
+    if not jira_client:
+        raise HTTPException(status_code=500, detail="JIRA client not available")
+
+    return await create_linked_request_service(ticket_key, request_data, session_data, jira_client)
+
+
+@router.get("/jira/tickets/{ticket_key}/search-linkable-issues")
+async def search_linkable_issues(
+    ticket_key: str,
+    query: Optional[str] = "",
+    project: Optional[str] = None,
+    organization: Optional[str] = None,
+    limit: Optional[int] = 20,
+    user_session: Optional[str] = Cookie(None)
+):
+    """Search for Jira issues that can be linked to the current ticket."""
+    session_data = validate_user_session(user_session)
+
+    if not is_jira_enabled():
+        return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
+
+    jira_client = get_jira_client()
+    if not jira_client:
+        raise HTTPException(status_code=500, detail="JIRA client not available")
+
+    return await search_linkable_issues_service(
+        ticket_key, query, project, organization, limit, session_data, jira_client
+    )
+
+
+@router.post("/jira/tickets/{ticket_key}/link-existing")
+async def link_existing_issues(
+    ticket_key: str,
+    request_data: LinkExistingIssuesRequest,
+    user_session: Optional[str] = Cookie(None)
+):
+    """Link one or multiple existing Jira issues to the given ticket key."""
+    session_data = validate_user_session(user_session)
+
+    if not is_jira_enabled():
+        return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
+
+    jira_client = get_jira_client()
+    if not jira_client:
+        raise HTTPException(status_code=500, detail="JIRA client not available")
+
+    return await link_existing_issues_service(ticket_key, request_data, session_data, jira_client)
+
+
+@router.delete("/jira/tickets/{ticket_key}/unlink/{target_key}")
+async def unlink_request(
+    ticket_key: str,
+    target_key: str,
+    user_session: Optional[str] = Cookie(None)
+):
+    """Unlink a linked request from a ticket."""
+    session_data = validate_user_session(user_session)
+
+    if not is_jira_enabled():
+        return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
+
+    jira_client = get_jira_client()
+    if not jira_client:
+        raise HTTPException(status_code=500, detail="JIRA client not available")
+
+    return await unlink_request_service(ticket_key, target_key, session_data, jira_client)
+
+
+@router.post("/jira/webhook")
+async def jira_webhook(
+    request: Request,
+    x_internal_secret: Optional[str] = Header(None, alias="X-Internal-Secret"),
+):
+    """Reconcile Customer Logo and Support Case fields after a Jira issue link change."""
+    if not settings.INTERNAL_API_SECRET or x_internal_secret != settings.INTERNAL_API_SECRET:
+        logger.warning("[routes] [jira_webhook] Unauthorized webhook request: missing or invalid X-Internal-Secret")
+        raise HTTPException(status_code=403, detail="Forbidden: Invalid or missing secret")
+
+    if not is_jira_enabled():
+        return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
+
+    jira_client = get_jira_client()
+    if not jira_client:
+        raise HTTPException(status_code=500, detail="JIRA client not available")
+
+    return await jira_webhook_service(request, jira_client)
+
+
+@router.post("/jira/issues/{issue_key}/reconcile-linked-fields")
+async def reconcile_issue_fields(
+    issue_key: str,
+    user_session: Optional[str] = Cookie(None)
+):
+    """Manually reconcile Customer Logo and Support Case custom fields on an R&D Jira issue."""
+    validate_user_session(user_session)
+    if not is_jira_enabled():
+        return JSONResponse(status_code=503, content={"success": False, "error": "JIRA is not configured"})
+
+    jira_client = get_jira_client()
+    if not jira_client:
+        raise HTTPException(status_code=500, detail="JIRA client not available")
+
+    return await reconcile_issue_fields_service(issue_key, jira_client)
 
 
 @router.post("/jira/tickets/{ticket_key}/comment")

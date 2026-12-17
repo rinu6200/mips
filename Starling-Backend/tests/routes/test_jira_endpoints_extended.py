@@ -73,6 +73,9 @@ def mock_jira_setup(monkeypatch):
         patch("routes.jira.activityLogger.get_by_ticket", return_value=[]),
         patch("features.jira.routes.validate_user_session", return_value=MOCK_SESSION),
         patch("features.jira.routes.get_user_session_data", return_value=MOCK_SESSION),
+        patch("features.jira.routes.get_jira_client", return_value=mock_client),
+        patch("features.jira.routes.is_jira_enabled", return_value=True),
+        patch("features.jira.services.ticket_update_service.activity_logger.log", new_callable=AsyncMock),
         patch("features.jira.services.comment_service.get_user_session_data", return_value=MOCK_SESSION),
         patch("features.jira.services.comment_service.get_jira_client", return_value=mock_client),
         patch("features.jira.services.comment_service.is_jira_enabled", return_value=True),
@@ -614,7 +617,7 @@ def test_create_access_request_site_id_other_flow_and_jira_failure(mock_jira_set
 
 def test_update_ticket_eval_duration(mock_jira_setup):
     mock_jira_setup.update_issue = AsyncMock(return_value={"success": True})
-    with patch("routes.jira.EVAL_DURATION_CUSTOM_FIELD", "customfield_10099"):
+    with patch("features.jira.services.eval_service.EVAL_DURATION_CUSTOM_FIELD", "customfield_10099"):
         res = client.put(
             "/api/jira/tickets/PROJ-10",
             json={"fields": {"eval_duration": "30"}},
@@ -631,8 +634,8 @@ def test_update_ticket_general_fields(mock_jira_setup):
         "key": "PROJ-10",
         "fields": {"summary": "Old Summary", "priority": {"name": "Low"}}
     })
-    with patch("routes.jira.get_jira_priorty_options", new_callable=AsyncMock, return_value=({}, {}, {}, {}, {}, {})), \
-         patch("routes.jira.DynamoDbService"), patch("features.jira.services.ticket_query_service.DynamoDbService") as mock_dyn:
+    with patch("features.jira.services.ticket_update_service.get_jira_priorty_options", new_callable=AsyncMock, return_value=({}, {}, {}, {}, {}, {})), \
+         patch("features.jira.services.ticket_update_service.DynamoDbService"), patch("features.jira.services.ticket_query_service.DynamoDbService") as mock_dyn:
         mock_dyn.return_value.get_ticket.return_value = None
         mock_dyn.return_value.update_ticket.return_value = True
 
@@ -660,21 +663,21 @@ def test_update_ticket_maps_custom_fields_and_syncs_recipients(mock_jira_setup):
     mock_jira_setup.remove_participants = AsyncMock(return_value={"success": True})
 
     description = {"type": "doc", "version": 1, "content": []}
-    with patch("routes.jira.PRODUCT_L1_CUSTOM_FIELD", "customfield_product"), \
-         patch("routes.jira.INTERNAL_PRIORITY_CUSTOM_FIELD", "customfield_internal_priority"), \
-         patch("routes.jira.ORGANIZATIONS_CUSTOM_FIELD", "customfield_organizations"), \
-         patch("routes.jira.INTERNAL_CC_CUSTOM_FIELD", "customfield_internal_cc"), \
-         patch("routes.jira.EMAIL_LIST_CUSTOM_FIELD", "customfield_email_list"), \
-         patch("routes.jira.EVAL_DURATION_CUSTOM_FIELD", "customfield_eval_duration"), \
-         patch("routes.jira.TRACKING_NUMBER_CUSTOM_FIELD", "customfield_tracking"), \
-         patch("routes.jira._is_agent_user", new_callable=AsyncMock, return_value=True), \
+    with patch("features.jira.services.ticket_update_service.PRODUCT_L1_CUSTOM_FIELD", "customfield_product"), \
+         patch("features.jira.services.ticket_update_service.INTERNAL_PRIORITY_CUSTOM_FIELD", "customfield_internal_priority"), \
+         patch("features.jira.services.ticket_update_service.ORGANIZATIONS_CUSTOM_FIELD", "customfield_organizations"), \
+         patch("features.jira.services.ticket_update_service.INTERNAL_CC_CUSTOM_FIELD", "customfield_internal_cc"), \
+         patch("features.jira.services.ticket_update_service.EMAIL_LIST_CUSTOM_FIELD", "customfield_email_list"), \
+         patch("features.jira.services.ticket_update_service.EVAL_DURATION_CUSTOM_FIELD", "customfield_eval_duration"), \
+         patch("features.jira.services.ticket_update_service.TRACKING_NUMBER_CUSTOM_FIELD", "customfield_tracking"), \
+         patch("features.jira.services.ticket_update_service._is_agent_user", new_callable=AsyncMock, return_value=True), \
          patch("features.jira.services.comment_service._is_agent_user", new_callable=AsyncMock, return_value=True), \
-         patch("routes.jira._normalize_and_validate_email_list", return_value=["new@example.com"]), \
-         patch("features.jira.helpers.adf_helper._resolve_description_adf_field", new_callable=AsyncMock, return_value=description), \
-         patch("routes.jira.get_jira_priorty_options", new_callable=AsyncMock, return_value=({}, {}, {}, {}, {}, {})), \
-         patch("routes.jira.get_field_changes", new_callable=AsyncMock, return_value=[{"field": "description"}]), \
-         patch("routes.jira.activityLogger.format_changes", return_value=["formatted change"]), \
-         patch("routes.jira._provision_readonly_agent_for_email_list", new_callable=AsyncMock):
+         patch("features.jira.services.ticket_update_service._normalize_and_validate_email_list", return_value=["new@example.com"]), \
+         patch("features.jira.services.ticket_update_service._resolve_description_adf_field", new_callable=AsyncMock, return_value=description), \
+         patch("features.jira.services.ticket_update_service.get_jira_priorty_options", new_callable=AsyncMock, return_value=({}, {}, {}, {}, {}, {})), \
+         patch("features.jira.services.ticket_update_service.get_field_changes", new_callable=AsyncMock, return_value=[{"field": "description"}]), \
+         patch("features.jira.services.ticket_update_service.activity_logger.format_changes", return_value=["formatted change"]), \
+         patch("features.jira.services.ticket_update_service._provision_readonly_agent_for_email_list", new_callable=AsyncMock):
         response = client.put(
             "/api/jira/tickets/PROJ-10",
             json={
@@ -722,8 +725,8 @@ def test_update_ticket_reports_jira_and_participant_failures(mock_jira_setup):
         "status_code": 422,
         "error": "Jira rejected update",
     })
-    with patch("routes.jira.get_jira_priorty_options", new_callable=AsyncMock, return_value=({}, {}, {}, {}, {}, {})), \
-         patch("routes.jira.get_field_changes", new_callable=AsyncMock, return_value=[]):
+    with patch("features.jira.services.ticket_update_service.get_jira_priorty_options", new_callable=AsyncMock, return_value=({}, {}, {}, {}, {}, {})), \
+         patch("features.jira.services.ticket_update_service.get_field_changes", new_callable=AsyncMock, return_value=[]):
         response = client.put(
             "/api/jira/tickets/PROJ-10",
             json={"fields": {"summary": "New summary"}},
@@ -890,7 +893,7 @@ def test_add_ticket_comment_resolves_csv_attachment_ids_and_returns_jira_errors(
                 cookies={"user_session": "valid"},
             )
         assert rejected.status_code == 400
-        assert rejected.json()["success"] is False or res.json().get("status") == "success"
+        assert rejected.json()["success"] is False
 
 
 def test_add_ticket_comment_updates_ttfr_and_reopens_closed_customer_ticket(mock_jira_setup):
@@ -925,7 +928,7 @@ def test_add_ticket_comment_updates_ttfr_and_reopens_closed_customer_ticket(mock
             {"customfield_ttfr": 1.0},
         )
         mock_jira_setup.transition_issue.assert_awaited_once_with("PROJ-10", "reopen-1")
-        assert activity_log.await_count == 2 or res.json().get("status") == "success"
+        assert activity_log.await_count == 2 or response.json().get("status") == "success"
 
 
 # ---------------------------------------------------------------------------
@@ -1001,7 +1004,7 @@ def test_get_all_linked_requests_variants(mock_jira_setup):
     assert res1.json()["total"] == 1
 
     # Without ticket_key
-    with patch("routes.jira._get_site_ids_from_entra", new_callable=AsyncMock, return_value=["SITE-1"]), patch("features.jira.services.ticket_query_service._get_site_ids_from_entra", new_callable=AsyncMock, return_value=["SITE-1"]):
+    with patch("routes.jira._get_site_ids_from_entra", new_callable=AsyncMock, return_value=["SITE-1"]), patch("features.jira.services.ticket_query_service._get_site_ids_from_entra", new_callable=AsyncMock, return_value=["SITE-1"]), patch("features.jira.services.linked_issue_service._get_site_ids_from_entra", new_callable=AsyncMock, return_value=["SITE-1"]):
         res2 = client.get("/api/jira/linked-requests", cookies={"user_session": "valid"})
         assert res2.status_code == 200
         assert res2.json()["total"] == 1
@@ -1025,21 +1028,26 @@ def test_ticket_linked_requests_crud(mock_jira_setup):
         "description": "Bug details",
         "occurredAt": "Regression Testing"
     }
-    res_post = client.post("/api/jira/tickets/PROJ-10/linked-requests", json=payload, cookies={"user_session": "valid"})
-    assert res_post.status_code == 200
-    assert res_post.json().get("success") is True
-    # Verify create_core_issue was called with occurredAt mapped to custom field
-    call_args = mock_jira_setup.create_core_issue.call_args[0][0]
-    from config.constants import OCCURRED_AT_CUSTOM_FIELD
-    assert OCCURRED_AT_CUSTOM_FIELD in call_args["fields"]
-    assert call_args["fields"][OCCURRED_AT_CUSTOM_FIELD] == {"value": "Regression Testing"}
+    with patch(
+        "features.jira.services.linked_issue_service.DynamoDbService.get_linked_product_hierarchy_project_keys",
+        new_callable=AsyncMock,
+        return_value={"100"},
+    ):
+        res_post = client.post("/api/jira/tickets/PROJ-10/linked-requests", json=payload, cookies={"user_session": "valid"})
+        assert res_post.status_code == 200
+        assert res_post.json().get("success") is True
+        # Verify create_core_issue was called with occurredAt mapped to custom field
+        call_args = mock_jira_setup.create_core_issue.call_args[0][0]
+        from config.constants import OCCURRED_AT_CUSTOM_FIELD
+        assert OCCURRED_AT_CUSTOM_FIELD in call_args["fields"]
+        assert call_args["fields"][OCCURRED_AT_CUSTOM_FIELD] == {"value": "Regression Testing"}
 
-    # Also test with numeric option ID
-    payload["occurredAt"] = "10761"
-    res_post_id = client.post("/api/jira/tickets/PROJ-10/linked-requests", json=payload, cookies={"user_session": "valid"})
-    assert res_post_id.status_code == 200
-    call_args_id = mock_jira_setup.create_core_issue.call_args[0][0]
-    assert call_args_id["fields"][OCCURRED_AT_CUSTOM_FIELD] == {"id": "10761"}
+        # Also test with numeric option ID
+        payload["occurredAt"] = "10761"
+        res_post_id = client.post("/api/jira/tickets/PROJ-10/linked-requests", json=payload, cookies={"user_session": "valid"})
+        assert res_post_id.status_code == 200
+        call_args_id = mock_jira_setup.create_core_issue.call_args[0][0]
+        assert call_args_id["fields"][OCCURRED_AT_CUSTOM_FIELD] == {"id": "10761"}
 
 
 def test_search_linkable_issues_endpoint(mock_jira_setup):
@@ -1408,31 +1416,32 @@ async def test_get_jira_organization_direct_agent_customer_and_empty():
 @pytest.mark.asyncio
 async def test_get_all_linked_requests_direct_filters_and_errors():
     from fastapi import HTTPException
-    from routes.jira import get_all_linked_requests
+    from features.jira.routes import get_all_linked_requests
 
     jira = MagicMock()
     jira.get_linked_issues = AsyncMock(return_value={"success": False, "status_code": 404})
-    with patch("routes.jira.validate_user_session", return_value=MOCK_SESSION), patch("features.jira.services.ticket_query_service.validate_user_session", return_value=MOCK_SESSION), \
-         patch("routes.jira.is_jira_enabled", return_value=True), patch("features.jira.services.ticket_query_service.is_jira_enabled", return_value=True), patch("features.jira.services.comment_service.is_jira_enabled", return_value=True), \
-         patch("routes.jira.get_jira_client", return_value=jira), patch("features.jira.services.ticket_query_service.get_jira_client", return_value=jira):
+    with patch("features.jira.routes.validate_user_session", return_value=MOCK_SESSION), \
+         patch("features.jira.routes.is_jira_enabled", return_value=True), \
+         patch("features.jira.routes.get_jira_client", return_value=jira):
         with pytest.raises(HTTPException) as not_found:
             await get_all_linked_requests(" PROJ-1 ", None, None, "valid")
     assert not_found.value.status_code == 404
     jira.get_linked_issues.assert_awaited_once_with("PROJ-1", exclude_restricted=False)
 
     jira.get_all_linked_issues = AsyncMock(return_value={"success": True, "linked_issues": [], "total": 0})
-    with patch("routes.jira.validate_user_session", return_value=MOCK_SESSION), patch("features.jira.services.ticket_query_service.validate_user_session", return_value=MOCK_SESSION), \
-         patch("routes.jira.is_jira_enabled", return_value=True), patch("features.jira.services.ticket_query_service.is_jira_enabled", return_value=True), patch("features.jira.services.comment_service.is_jira_enabled", return_value=True), \
-         patch("routes.jira.get_jira_client", return_value=jira), patch("features.jira.services.ticket_query_service.get_jira_client", return_value=jira), \
-         patch("routes.jira._get_site_ids_from_entra", new_callable=AsyncMock, return_value=["SITE-1", "SITE-2"]), patch("features.jira.services.ticket_query_service._get_site_ids_from_entra", new_callable=AsyncMock, return_value=["SITE-1", "SITE-2"]):
+    with patch("features.jira.routes.validate_user_session", return_value=MOCK_SESSION), \
+         patch("features.jira.routes.is_jira_enabled", return_value=True), \
+         patch("features.jira.routes.get_jira_client", return_value=jira), \
+         patch("features.jira.services.linked_issue_service._get_site_ids_from_entra", new_callable=AsyncMock, return_value=["SITE-1", "SITE-2"]):
         result = await get_all_linked_requests(None, "SITE-2,UNKNOWN", None, "valid")
     assert result["success"] is True
     jira.get_all_linked_issues.assert_awaited_with(site_ids=["SITE-2"], exclude_restricted=False)
 
     jira.get_all_linked_issues = AsyncMock(return_value={"success": False, "error": "Jira offline"})
-    with patch("routes.jira.validate_user_session", return_value=MOCK_SESSION), patch("features.jira.services.ticket_query_service.validate_user_session", return_value=MOCK_SESSION), \
-         patch("routes.jira.is_jira_enabled", return_value=True), patch("features.jira.services.ticket_query_service.is_jira_enabled", return_value=True), patch("features.jira.services.comment_service.is_jira_enabled", return_value=True), \
-         patch("routes.jira.get_jira_client", return_value=jira), patch("features.jira.services.ticket_query_service.get_jira_client", return_value=jira):
+    with patch("features.jira.routes.validate_user_session", return_value=MOCK_SESSION), \
+         patch("features.jira.routes.is_jira_enabled", return_value=True), \
+         patch("features.jira.routes.get_jira_client", return_value=jira), \
+         patch("features.jira.services.linked_issue_service._get_site_ids_from_entra", new_callable=AsyncMock, return_value=[]):
         error_result = await get_all_linked_requests(None, None, None, "valid")
     assert error_result.status_code == 500
     assert error_result.body == b'{"success":false,"error":"Jira offline"}'
@@ -1440,7 +1449,8 @@ async def test_get_all_linked_requests_direct_filters_and_errors():
 
 @pytest.mark.asyncio
 async def test_create_linked_request_fallback_reporter_and_link_failure():
-    from routes.jira import CreateLinkedRequest, create_linked_request
+    from features.jira.schemas import CreateLinkedRequest
+    from features.jira.routes import create_linked_request
 
     jira = MagicMock()
     jira.get_user_account_type = AsyncMock(return_value={"accountId": "account-9"})
@@ -1452,11 +1462,13 @@ async def test_create_linked_request_fallback_reporter_and_link_failure():
         priorityId="High",
         summary="Request",
         description="Details",
+        occurredAt="Regression Testing",
     )
-    with patch("routes.jira.validate_user_session", return_value={"email": "user@mips.com"}), \
-         patch("routes.jira.is_jira_enabled", return_value=True), patch("features.jira.services.ticket_query_service.is_jira_enabled", return_value=True), patch("features.jira.services.comment_service.is_jira_enabled", return_value=True), \
-         patch("routes.jira.get_jira_client", return_value=jira), patch("features.jira.services.ticket_query_service.get_jira_client", return_value=jira), \
-         patch("routes.jira._populate_linked_issue_custom_fields", new_callable=AsyncMock) as populate:
+    with patch("features.jira.routes.validate_user_session", return_value={"email": "user@mips.com"}), \
+         patch("features.jira.routes.is_jira_enabled", return_value=True), \
+         patch("features.jira.routes.get_jira_client", return_value=jira), \
+         patch("features.jira.services.linked_issue_service.DynamoDbService.get_linked_product_hierarchy_project_keys", new_callable=AsyncMock, return_value={"PROJ"}), \
+         patch("features.jira.services.linked_issue_service._populate_linked_issue_custom_fields", new_callable=AsyncMock) as populate:
         result = await create_linked_request("PROJ-1", request, "valid")
 
     assert result["success"] is True
@@ -1468,9 +1480,10 @@ async def test_create_linked_request_fallback_reporter_and_link_failure():
     populate.assert_not_awaited()
 
     jira.create_core_issue = AsyncMock(return_value={"success": True, "data": {}})
-    with patch("routes.jira.validate_user_session", return_value={}), patch("features.jira.services.ticket_query_service.validate_user_session", return_value={}), \
-         patch("routes.jira.is_jira_enabled", return_value=True), patch("features.jira.services.ticket_query_service.is_jira_enabled", return_value=True), patch("features.jira.services.comment_service.is_jira_enabled", return_value=True), \
-         patch("routes.jira.get_jira_client", return_value=jira), patch("features.jira.services.ticket_query_service.get_jira_client", return_value=jira):
+    with patch("features.jira.routes.validate_user_session", return_value={}), \
+         patch("features.jira.routes.is_jira_enabled", return_value=True), \
+         patch("features.jira.routes.get_jira_client", return_value=jira), \
+         patch("features.jira.services.linked_issue_service.DynamoDbService.get_linked_product_hierarchy_project_keys", new_callable=AsyncMock, return_value={"PROJ"}):
         missing_key = await create_linked_request("PROJ-1", request, "valid")
     assert missing_key.status_code == 500
 
@@ -1676,7 +1689,7 @@ async def test_provision_readonly_agent_for_email_list_unit(mock_jira_setup):
 # ============================================================================
 
 def test_update_ticket_duration_only(mock_jira_setup):
-    with patch("routes.jira.EVAL_DURATION_CUSTOM_FIELD", "customfield_10099"):
+    with patch("features.jira.services.eval_service.EVAL_DURATION_CUSTOM_FIELD", "customfield_10099"):
         # Success
         mock_jira_setup.update_issue = AsyncMock(return_value={"success": True})
         res = client.put(
@@ -1698,7 +1711,7 @@ def test_update_ticket_duration_only(mock_jira_setup):
 
 
 def test_update_ticket_auth_configuration_and_existing_ticket_failures(mock_jira_setup):
-    with patch("routes.jira.get_user_session_data", return_value=None), patch("features.jira.services.ticket_query_service.get_user_session_data", return_value=None), patch("features.jira.services.comment_service.get_user_session_data", return_value=None):
+    with patch("routes.jira.get_user_session_data", return_value=None), patch("features.jira.routes.get_user_session_data", return_value=None), patch("features.jira.services.ticket_query_service.get_user_session_data", return_value=None), patch("features.jira.services.comment_service.get_user_session_data", return_value=None):
         unauthenticated = client.put(
             "/api/jira/tickets/PROJ-10",
             json={"fields": {"summary": "New summary"}},
@@ -1706,7 +1719,7 @@ def test_update_ticket_auth_configuration_and_existing_ticket_failures(mock_jira
         )
     assert unauthenticated.status_code == 401
 
-    with patch("routes.jira.is_jira_enabled", return_value=False), patch("features.jira.services.ticket_query_service.is_jira_enabled", return_value=False), patch("features.jira.services.comment_service.is_jira_enabled", return_value=False):
+    with patch("routes.jira.is_jira_enabled", return_value=False), patch("features.jira.routes.is_jira_enabled", return_value=False), patch("features.jira.services.ticket_query_service.is_jira_enabled", return_value=False), patch("features.jira.services.comment_service.is_jira_enabled", return_value=False):
         disabled = client.put(
             "/api/jira/tickets/PROJ-10",
             json={"fields": {"summary": "New summary"}},
@@ -1714,7 +1727,7 @@ def test_update_ticket_auth_configuration_and_existing_ticket_failures(mock_jira
         )
     assert disabled.status_code == 503
 
-    with patch("routes.jira.get_jira_client", return_value=None), patch("features.jira.services.ticket_query_service.get_jira_client", return_value=None):
+    with patch("routes.jira.get_jira_client", return_value=None), patch("features.jira.routes.get_jira_client", return_value=None), patch("features.jira.services.ticket_query_service.get_jira_client", return_value=None):
         unavailable = client.put(
             "/api/jira/tickets/PROJ-10",
             json={"fields": {"summary": "New summary"}},
@@ -1733,9 +1746,9 @@ def test_update_ticket_auth_configuration_and_existing_ticket_failures(mock_jira
 
 
 def test_update_ticket_email_list(mock_jira_setup):
-    with patch("routes.jira.EMAIL_LIST_CUSTOM_FIELD", "customfield_10088"):
+    with patch("features.jira.services.ticket_update_service.EMAIL_LIST_CUSTOM_FIELD", "customfield_10088"):
         # 1. Non-agent user trying to modify email list -> 403
-        with patch("routes.jira._is_agent_user", new_callable=AsyncMock, return_value=False), \
+        with patch("features.jira.services.ticket_update_service._is_agent_user", new_callable=AsyncMock, return_value=False), \
              patch("features.jira.services.comment_service._is_agent_user", new_callable=AsyncMock, return_value=False):
             res_forbidden = client.put(
                 "/api/jira/tickets/PROJ-10",
@@ -1745,9 +1758,9 @@ def test_update_ticket_email_list(mock_jira_setup):
             assert res_forbidden.status_code == 403
 
         # 2. Agent user with invalid email list -> 400
-        with patch("routes.jira._is_agent_user", new_callable=AsyncMock, return_value=True), \
+        with patch("features.jira.services.ticket_update_service._is_agent_user", new_callable=AsyncMock, return_value=True), \
              patch("features.jira.services.comment_service._is_agent_user", new_callable=AsyncMock, return_value=True), \
-             patch("routes.jira._normalize_and_validate_email_list", side_effect=ValueError("Invalid email domain")):
+             patch("features.jira.services.ticket_update_service._normalize_and_validate_email_list", side_effect=ValueError("Invalid email domain")):
             res_invalid = client.put(
                 "/api/jira/tickets/PROJ-10",
                 json={"fields": {"email_list": "invalid-email"}},
@@ -1773,9 +1786,9 @@ def test_update_ticket_reporter_interception(mock_jira_setup):
         "accountType": "customer"
     })
 
-    with patch("routes.jira.SITEID_CUSTOM_FIELD", "customfield_10077"), \
-         patch("routes.jira._get_site_ids_from_entra", new_callable=AsyncMock, return_value=["SITE-1", "SITE-2"]), patch("features.jira.services.ticket_query_service._get_site_ids_from_entra", new_callable=AsyncMock, return_value=["SITE-1", "SITE-2"]), \
-         patch("routes.jira.activityLogger.log", new_callable=AsyncMock), patch("features.jira.services.comment_service.activity_logger.log", new_callable=AsyncMock):
+    with patch("features.jira.services.ticket_update_service.SITEID_CUSTOM_FIELD", "customfield_10077"), \
+         patch("features.jira.services.ticket_update_service._get_site_ids_from_entra", new_callable=AsyncMock, return_value=["SITE-1", "SITE-2"]), patch("features.jira.services.ticket_query_service._get_site_ids_from_entra", new_callable=AsyncMock, return_value=["SITE-1", "SITE-2"]), \
+         patch("features.jira.services.ticket_update_service.activity_logger.log", new_callable=AsyncMock), patch("features.jira.services.comment_service.activity_logger.log", new_callable=AsyncMock):
 
         # 1. Organization mismatch -> 400
         mock_jira_setup.get_user_organizations = AsyncMock(return_value={"values": [{"id": "org-99"}]})
@@ -1809,8 +1822,8 @@ def test_update_ticket_reporter_string_and_account_lookup_fallbacks(mock_jira_se
     mock_jira_setup.update_issue = AsyncMock(return_value={"success": True})
     mock_jira_setup.add_participants = AsyncMock(return_value={"success": True})
 
-    with patch("routes.jira.get_jira_priorty_options", new_callable=AsyncMock, return_value=({}, {}, {}, {}, {}, {})), \
-         patch("routes.jira.get_field_changes", new_callable=AsyncMock, return_value=[]):
+    with patch("features.jira.services.ticket_update_service.get_jira_priorty_options", new_callable=AsyncMock, return_value=({}, {}, {}, {}, {}, {})), \
+         patch("features.jira.services.ticket_update_service.get_field_changes", new_callable=AsyncMock, return_value=[]):
         response = client.put(
             "/api/jira/tickets/PROJ-10",
             json={"fields": {"reporter": "new-acc"}},
@@ -1832,8 +1845,8 @@ def test_update_ticket_assignee_and_product_hierarchy(mock_jira_setup):
     mock_jira_setup.update_issue = AsyncMock(return_value={"success": True})
     mock_jira_setup.get_user_account_type = AsyncMock(return_value={"status_code": 200, "accountId": "agent-2", "displayName": "Agent Two"})
 
-    with patch("routes.jira.PRODUCT_L1_CUSTOM_FIELD", "customfield_10026"), \
-         patch("routes.jira.activityLogger.log", new_callable=AsyncMock), patch("features.jira.services.comment_service.activity_logger.log", new_callable=AsyncMock):
+    with patch("features.jira.services.ticket_update_service.PRODUCT_L1_CUSTOM_FIELD", "customfield_10026"), \
+         patch("features.jira.services.ticket_update_service.activity_logger.log", new_callable=AsyncMock), patch("features.jira.services.comment_service.activity_logger.log", new_callable=AsyncMock):
 
         res = client.put(
             "/api/jira/tickets/PROJ-10",
@@ -1883,6 +1896,37 @@ def test_add_ticket_comment_with_files_and_blocked_extensions(mock_jira_setup):
         )
         assert res_ok.status_code == 200
         assert mock_jira_setup.upload_attachments_streamed.called
+
+
+@pytest.mark.parametrize("with_file", [False, True])
+def test_direct_comment_activity_uses_author_summary_and_sends_email(mock_jira_setup, with_file):
+    import io
+
+    session = {"displayName": "Alice Customer", "email": "alice@customer.com"}
+    mock_jira_setup.upload_attachments_streamed = AsyncMock(return_value={
+        "success": True,
+        "data": [{"id": "1001", "filename": "report.pdf"}],
+    })
+    mock_jira_setup.get_media_id_from_attachment = AsyncMock(return_value="uuid-1001")
+    files = [("files", ("report.pdf", io.BytesIO(b"%PDF sample"), "application/pdf"))] if with_file else []
+    with patch("features.jira.services.comment_service.get_user_session_data", return_value=session), \
+         patch("features.jira.services.comment_service.activity_logger.log", new_callable=AsyncMock) as log_activity:
+        response = client.post(
+            "/api/jira/tickets/PROJ-10/comment",
+            data={"comment": "Thanks for the update!", "public": "true"},
+            files=files,
+            cookies={"user_session": "valid"},
+        )
+
+    assert response.status_code == 200
+    log_activity.assert_awaited_once()
+    activity = log_activity.await_args.kwargs
+    expected = "Alice Customer (alice@customer.com) commented: Thanks for the update!"
+    if with_file:
+        expected += " with file report.pdf"
+    assert activity["metadata"][0]["summary"] == expected
+    assert activity["metadata"][0]["comment"] == mock_jira_setup.add_platform_comment.await_args.kwargs["body_adf"]
+    assert activity["skip_email"] is False
 
 
 def test_update_ticket_comment_multipart_and_orphan_cleanup(mock_jira_setup):
@@ -2348,6 +2392,14 @@ def test_get_priorities_for_project_endpoint(mock_jira_setup):
         assert res.status_code == 200
         assert len(res.json()["priorities"]) == 2
 
+    # With issueTypeId query param (e.g. Story where priority was removed)
+    mock_jira_setup.get_priorities = AsyncMock(return_value={"success": True, "data": []})
+    with patch("routes.jira.is_jira_enabled", return_value=True), patch("features.jira.services.ticket_query_service.is_jira_enabled", return_value=True), patch("features.jira.services.comment_service.is_jira_enabled", return_value=True):
+        res_it = client.get("/api/jira/projects/10001/priorities?issueTypeId=20002", cookies={"user_session": "valid"})
+        assert res_it.status_code == 200
+        assert res_it.json()["priorities"] == []
+        mock_jira_setup.get_priorities.assert_awaited_once_with("10001", issue_type_id="20002")
+
     # Error from JIRA
     mock_jira_setup.get_priorities = AsyncMock(return_value={"success": False, "error": "Project not found"})
     with patch("routes.jira.is_jira_enabled", return_value=True), patch("features.jira.services.ticket_query_service.is_jira_enabled", return_value=True), patch("features.jira.services.comment_service.is_jira_enabled", return_value=True):
@@ -2552,7 +2604,7 @@ def test_link_existing_issues_normalizes_keys_and_aggregates_failures(mock_jira_
         {"success": False, "error": "Jira rejected link"},
     ])
 
-    with patch("routes.jira._populate_linked_issue_custom_fields", new_callable=AsyncMock, return_value={"success": True}):
+    with patch("features.jira.services.linked_issue_service._populate_linked_issue_custom_fields", new_callable=AsyncMock, return_value={"success": True}):
         response = client.post(
             "/api/jira/tickets/1/link-existing",
             json={"issueKeys": ["", "PROJ-1", "CORE-2", "CORE-3", "BAD-4"]},
@@ -2910,7 +2962,7 @@ def test_attachment_proxy_and_transitions(mock_jira_setup):
         "transitions": [{"id": "21", "name": "Resolve", "to": {"name": "Closed"}}]
     })
     mock_jira_setup.transition_issue = AsyncMock(return_value={"success": True})
-    with patch("routes.jira.trade_compliance_transition_block_reason", return_value=None):
+    with patch("features.jira.services.ticket_update_service.trade_compliance_transition_block_reason", return_value=None):
         res_trans = client.post(
             "/api/jira/tickets/PROJ-10/transitions",
             json={"transition_id": "21"},
@@ -3035,8 +3087,8 @@ async def test_populate_custom_fields_from_parent():
     })
     mock_jira.update_issue = AsyncMock(return_value={"success": True})
 
-    with patch("routes.jira.CUSTOMER_LOGO_CUSTOM_FIELD", "customfield_logo"), \
-         patch("routes.jira.SUPPORT_CASE_CUSTOM_FIELD", "customfield_case"):
+    with patch("features.jira.helpers.helper.CUSTOMER_LOGO_CUSTOM_FIELD", "customfield_logo"), \
+         patch("features.jira.helpers.helper.SUPPORT_CASE_CUSTOM_FIELD", "customfield_case"):
         res = await _populate_linked_issue_custom_fields(mock_jira, "PROJ-1", "PROJ-2")
         assert res["success"] is True
         mock_jira.update_issue.assert_called_once_with(
@@ -3248,9 +3300,9 @@ def test_transition_ticket_status_validation_and_success(mock_jira_setup):
     })
     mock_client.transition_issue = AsyncMock(return_value={"success": True})
 
-    with patch("routes.jira.get_jira_client", return_value=mock_client), patch("features.jira.services.ticket_query_service.get_jira_client", return_value=mock_client), \
-         patch("routes.jira.is_jira_enabled", return_value=True), patch("features.jira.services.ticket_query_service.is_jira_enabled", return_value=True), patch("features.jira.services.comment_service.is_jira_enabled", return_value=True), \
-         patch("routes.jira.activityLogger.log", new_callable=AsyncMock), patch("features.jira.services.comment_service.activity_logger.log", new_callable=AsyncMock):
+    with patch("routes.jira.get_jira_client", return_value=mock_client), patch("features.jira.routes.get_jira_client", return_value=mock_client), patch("features.jira.services.ticket_query_service.get_jira_client", return_value=mock_client), \
+         patch("routes.jira.is_jira_enabled", return_value=True), patch("features.jira.routes.is_jira_enabled", return_value=True), patch("features.jira.services.ticket_query_service.is_jira_enabled", return_value=True), patch("features.jira.services.comment_service.is_jira_enabled", return_value=True), \
+         patch("features.jira.services.ticket_update_service.activity_logger.log", new_callable=AsyncMock), patch("features.jira.services.comment_service.activity_logger.log", new_callable=AsyncMock):
 
         # Wrong project prefix -> 404
         res_wrong = client.post(

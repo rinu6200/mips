@@ -2,8 +2,12 @@
 
 import { MyConfigsSection } from "@/components/configurator/landingPage/MyConfigsSection";
 import { MyProjectsSection } from "@/components/configurator/landingPage/MyProjectsSection";
+import { Select } from "@/components/ui/Select/Select";
 import { rememberConfiguratorProjectInSession } from "@/utils/configurator/projectSession";
 import { useConfiguratorHeader } from "@/components/configurator/header/ConfiguratorHeaderContext";
+import { configuratorStudioCrumbs } from "@/components/configurator/header/configuratorHeaderDefaults";
+import { listLogos } from "@/utils/configurator/logoAccess";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
   ConfiguratorProject,
@@ -15,6 +19,7 @@ import { buildProjectCardMeta } from "@/utils/configurator/projectCardMeta";
 import {
   fetchConfiguratorConfigurations,
   fetchConfiguratorProjects,
+  fetchIpAccess,
 } from "@/utils/configurator/api";
 import type { ConfigurationRead } from "@/types/configurator/configuratorApiSchemas";
 
@@ -23,7 +28,24 @@ const debugConfiguratorEmptyProjects = false;
 const CREATE_CONFIG_REQUIRES_PROJECT =
   'Create a project to enable configuration creation.';
 
+const ALL_LOGOS = '';
+const ALL_LOGOS_LABEL = 'All customers';
+
+function buildLogoOptions(logos: { logoId: string; logoName: string }[]) {
+  return [
+    { value: ALL_LOGOS, label: ALL_LOGOS_LABEL },
+    ...logos.map((logo) => ({ value: logo.logoId, label: logo.logoName })),
+  ];
+}
+
 export default function ConfiguratorClient() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const selectedLogoId =
+    (searchParams.get('customer') ?? searchParams.get('logo'))?.trim() ?? ALL_LOGOS;
+  const [logosLoaded, setLogosLoaded] = useState(false);
+  const [logoOptions, setLogoOptions] = useState([{ value: ALL_LOGOS, label: ALL_LOGOS_LABEL }]);
   const [projects, setProjects] = useState<ConfiguratorProject[] | null>(null);
   const [projectsError, setProjectsError] = useState<string | null>(null);
 
@@ -44,13 +66,60 @@ export default function ConfiguratorClient() {
     [setHeader]
   );
 
+  const selectLogo = useCallback((logoId: string) => {
+    const next = new URLSearchParams(searchParams.toString());
+    next.delete('logo');
+    const trimmed = logoId.trim();
+    if (trimmed) next.set('customer', trimmed);
+    else next.delete('customer');
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [pathname, router, searchParams]);
+
+  useEffect(() => {
+    if (!searchParams.has('logo')) return;
+    selectLogo(searchParams.get('customer') ?? searchParams.get('logo') ?? '');
+  }, [searchParams, selectLogo]);
+
   useEffect(() => {
     let cancelled = false;
 
+    fetchIpAccess()
+      .then((access) => {
+        if (cancelled) return;
+        setLogoOptions(buildLogoOptions(listLogos(access)));
+      })
+      .catch(() => {
+        if (!cancelled) setLogoOptions([{ value: ALL_LOGOS, label: ALL_LOGOS_LABEL }]);
+      })
+      .finally(() => {
+        if (!cancelled) setLogosLoaded(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!logosLoaded || !selectedLogoId) return;
+    if (logoOptions.some((option) => option.value === selectedLogoId)) return;
+    selectLogo(ALL_LOGOS);
+  }, [logoOptions, logosLoaded, selectLogo, selectedLogoId]);
+
+  useEffect(() => {
+    setHeader({ breadcrumbs: configuratorStudioCrumbs(selectedLogoId) });
+  }, [selectedLogoId, setHeader]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const logoIds = selectedLogoId ? [selectedLogoId] : undefined;
+
     async function loadProjects() {
       try {
+        setProjects(null);
         setProjectsError(null);
-        const apiProjects = await fetchConfiguratorProjects();
+        const apiProjects = await fetchConfiguratorProjects(logoIds);
         const mapped = apiProjects.map(mapProjectReadToConfiguratorProject);
 
         if (!cancelled) {
@@ -73,17 +142,19 @@ export default function ConfiguratorClient() {
     return () => {
       cancelled = true;
     };
-  }, [applyCreateConfigAvailability, setHeader]);
+  }, [applyCreateConfigAvailability, selectedLogoId, setHeader]);
 
   useEffect(() => {
     let cancelled = false;
+    const logoIds = selectedLogoId ? [selectedLogoId] : undefined;
 
     async function loadConfigs() {
+      setApiConfigs(null);
       setConfigsLoading(true);
       setConfigsError(null);
 
       try {
-        const configurations = await fetchConfiguratorConfigurations();
+        const configurations = await fetchConfiguratorConfigurations(logoIds);
         if (!cancelled) setApiConfigs(configurations);
       } catch (err: any) {
         if (cancelled) return;
@@ -98,7 +169,7 @@ export default function ConfiguratorClient() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [selectedLogoId]);
 
   const projectNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -119,10 +190,26 @@ export default function ConfiguratorClient() {
     () => buildProjectCardMeta(projects ?? [], apiConfigs),
     [apiConfigs, projects]
   );
-  
+
+  const sectionScope = selectedLogoId
+    ? (logoOptions.find((option) => option.value === selectedLogoId)?.label ?? selectedLogoId)
+    : 'All';
+
   return (
     <>
+      <div className="-mt-4 mb-3 flex items-center gap-3">
+        <span className="text-sm font-medium text-neutral-500">Customer</span>
+        <Select
+          options={logoOptions}
+          value={selectedLogoId}
+          onValueChange={selectLogo}
+          clearable={false}
+          searchable={logoOptions.length > 8}
+          additionalClassName="inline-block w-64"
+        />
+      </div>
       <MyConfigsSection
+        sectionTitle={`${sectionScope} Configs`}
         configs={configs}
         loading={configsLoading && apiConfigs === null}
         error={configsError}
@@ -151,6 +238,7 @@ export default function ConfiguratorClient() {
         </div>
       ) : null}
       <MyProjectsSection
+        sectionTitle={`${sectionScope} Projects`}
         projects={projects ?? []}
         loading={projects === null}
         metaByProjectId={metaByProjectId}

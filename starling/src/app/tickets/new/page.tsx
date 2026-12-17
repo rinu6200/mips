@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/auth-server";
 import { isFullAccessAgentAccount, isReadOnlyAgentAccount } from "@/lib/accountRole";
 import CreateTicketClient from "@/components/tickets/CreateTicketClient";
-import EvalRequestEntry from "@/components/tickets/evaluation/EvalRequestEntry";
+import CreateEvalTicketClient from "@/components/tickets/CreateEvalTicketClient";
 import CreateGFEvalTicketClient from "@/components/tickets/CreateGFEvalTicketClient";
+import CreateTrainingTicketClient from "@/components/tickets/CreateTrainingTicketClient";
 import type { Metadata } from 'next';
 
 export async function generateMetadata({
@@ -15,6 +16,9 @@ export async function generateMetadata({
   const params = await searchParams;
   if (params?.type === "eval") {
     return { title: "Atlas Portal Create Eval Request" };
+  }
+  if (params?.type === "training") {
+    return { title: "Atlas Portal Create On-Line Training Request" };
   }
   if (params?.type === "gf-eval" || params?.type === "gf_eval") {
     return { title: "Atlas Portal Create GF-initiated Eval Request" };
@@ -125,7 +129,7 @@ async function checkSupportAccess(
 export default async function CreateTicketPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; amend?: string }>;
+  searchParams: Promise<{ type?: string }>;
 }) {
   const session = await getServerSession("/tickets/new");
   const params = await searchParams;
@@ -162,8 +166,17 @@ export default async function CreateTicketPage({
       redirect("/unauthorized?reason=submit_request");
     }
 
-    const amendTicketKey = params?.amend && /^[A-Z][A-Z0-9_]*-\d+$/.test(params.amend) ? params.amend : undefined;
-    return <EvalRequestEntry amendTicketKey={amendTicketKey} />;
+    return <CreateEvalTicketClient />;
+  }
+
+  if (params?.type === "training") {
+    const hasEntraGroups = Array.isArray(session.groups) && session.groups.length > 0;
+
+    if (!hasEntraGroups) {
+      redirect("/unauthorized?reason=submit_request");
+    }
+
+    return <CreateTrainingTicketClient />;
   }
 
   // Support ticket guard:

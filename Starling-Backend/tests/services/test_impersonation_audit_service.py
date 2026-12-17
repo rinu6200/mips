@@ -310,6 +310,7 @@ def test_get_session_timeline():
         assert next_key is None
         kwargs = mock_table.query.call_args[1]
         assert kwargs["ScanIndexForward"] is True
+        assert kwargs["ConsistentRead"] is True
         assert kwargs["Limit"] == 50
         assert kwargs["ExclusiveStartKey"] == {"pk": "start"}
 
@@ -323,9 +324,65 @@ def test_get_session_timeline_handles_exception():
         service = ImpersonationAuditService()
         service.table = mock_table
 
-        items, next_key = service.get_session_timeline(session_id="err-sess")
-        assert items == []
-        assert next_key is None
+        with pytest.raises(Exception, match="Query error"):
+            service.get_session_timeline(session_id="err-sess")
+
+
+@patch("boto3.resource")
+def test_session_listing_queries_newest_starts_and_preserves_caller_scope(mock_boto):
+    table = mock_boto.return_value.Table.return_value
+    table.query.return_value = {"Items": []}
+    service = ImpersonationAuditService()
+
+    service.list_sessions(
+        session_starts_only=True, cae_email=" CAE@MIPS.COM ",
+        customer_email_search="@acme.com", limit=20,
+    )
+
+    table.scan.assert_not_called()
+    kwargs = table.query.call_args.kwargs
+    assert kwargs["IndexName"] == "event-type-index"
+    assert kwargs["KeyConditionExpression"].get_expression()["values"][1] == EVENT_SESSION_START
+    assert kwargs["ScanIndexForward"] is False
+    assert kwargs["Limit"] == 20
+    assert kwargs["ExpressionAttributeValues"][":cae"] == "cae@mips.com"
+    assert "#cae = :cae" in kwargs["FilterExpression"]
+    assert "contains(#customer_search, :customer_search)" in kwargs["FilterExpression"]
+
+
+@patch("boto3.resource")
+def test_session_summaries_fill_pages_and_read_complete_timelines(mock_boto):
+    service = ImpersonationAuditService()
+    starts = [
+        {"sessionId": "new", "eventType": EVENT_SESSION_START, "timestamp": "2026-12-01T10:00:00Z"},
+        {"sessionId": "old", "eventType": EVENT_SESSION_START, "timestamp": "2026-11-30T10:00:00Z"},
+    ]
+    service.list_sessions = MagicMock(side_effect=[
+        ([], {"pk": "filtered"}),
+        ([starts[0]], {"pk": "more-starts"}),
+        ([starts[1]], {"pk": "next-page"}),
+    ])
+    service.get_session_timeline = MagicMock(side_effect=[
+        ([starts[0], {"eventType": EVENT_PAGE_VIEW}], {"pk": "more-events"}),
+        ([
+            {"eventType": EVENT_ACCESS_DENIED, "urlPath": "/api/admin/context"},
+            {"eventType": EVENT_WRITE_BLOCKED},
+            {"eventType": EVENT_SESSION_END, "timestamp": "2026-12-01T10:05:00Z"},
+        ], None),
+        ([starts[1]], None),
+    ])
+
+    items, cursor = service.list_session_summaries(limit=2, cae_email="cae@mips.com")
+
+    assert [item["sessionId"] for item in items] == ["new", "old"]
+    assert cursor == {"pk": "next-page"}
+    assert items[0]["summary"] == {
+        "endedAt": "2026-12-01T10:05:00Z", "pageCount": 1, "blockedCount": 1,
+    }
+    assert items[1]["summary"]["endedAt"] is None
+    assert service.list_sessions.call_args.kwargs["limit"] == 1
+    assert service.list_sessions.call_args.kwargs["session_starts_only"] is True
+    assert service.get_session_timeline.call_args_list[1].kwargs["next_key"] == {"pk": "more-events"}
 
 
 def test_get_impersonation_audit_service_singleton():

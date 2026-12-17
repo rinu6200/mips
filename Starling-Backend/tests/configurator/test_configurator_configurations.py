@@ -17,11 +17,14 @@ def client():
 
 
 def _user(logo_id: str | None = "acme") -> dict:
+    logos = {}
+    if logo_id:
+        logos = {logo_id: frozenset({"ip2401"})}
     return {
         "userId": "user-1",
         "email": "test@example.com",
         "displayName": "Test User",
-        "logoId": logo_id,
+        "logos": logos,
         "allowedIpIds": frozenset({"ip2401"}),
     }
 
@@ -63,6 +66,17 @@ def test_list_configurations(client: TestClient):
     r = client.get("/api/configurator/configurations")
     assert r.status_code == 200
     assert len(r.json()["configurations"]) == 1
+    mock_svc.list_configurations.assert_called_once()
+    assert mock_svc.list_configurations.call_args[0][0] == "acme"
+
+
+def test_list_configurations_rejects_logo_outside_membership(client: TestClient):
+    mock_svc = MagicMock()
+    app.dependency_overrides[get_configurator_service] = lambda: mock_svc
+
+    r = client.get("/api/configurator/configurations", params={"logoIds": ["other"]})
+    assert r.status_code == 403
+    mock_svc.list_configurations.assert_not_called()
 
 
 def test_get_configuration(client: TestClient):
@@ -93,8 +107,8 @@ def test_create_configuration(client: TestClient):
     assert r.status_code == 201
     mock_svc.create_configuration.assert_called_once()
     args = mock_svc.create_configuration.call_args[0]
-    assert args[4] == "ip2401"
-    assert args[5] == 7
+    assert args[3] == "ip2401"
+    assert args[4] == 7
 
 
 def test_duplicate_configuration_no_body(client: TestClient):
@@ -106,7 +120,7 @@ def test_duplicate_configuration_no_body(client: TestClient):
     r = client.post("/api/configurator/configurations/c1/duplicate", json={})
     assert r.status_code == 201
     mock_svc.duplicate_configuration.assert_called_once()
-    assert mock_svc.duplicate_configuration.call_args[0][3] is None
+    assert mock_svc.duplicate_configuration.call_args[0][2] is None
 
 
 def test_patch_configuration(client: TestClient):

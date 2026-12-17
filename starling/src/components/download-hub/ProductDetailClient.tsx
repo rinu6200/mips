@@ -1,6 +1,8 @@
 "use client";
 
 import { useProgressiveProductDetail } from "@/data/downloadHub/useProgressiveProductDetail";
+import { getPackageCount } from "@/data/downloadHub/fetchers";
+import { finishSiteLoad } from "@/data/downloadHub/siteLoadMonitoring";
 import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { Card, useToast } from "../ui";
@@ -8,6 +10,8 @@ import ProductDetailCard from "./ProductDetail";
 import FolderComponent from "./FolderComponent";
 import { DownloadHubSkeleton } from "./DownloadHubSkeleton";
 import { Loader2 } from "lucide-react";
+import { useUserSession } from "@/hooks/useUserSession";
+import { isCustomerAccount } from "@/lib/accountRole";
 
 type Props = {
   productId: string;
@@ -19,16 +23,27 @@ export default function ProductDetailClient({ productId }: Props) {
 
   const targetId = productId || siteId || "";
 
-  const { data, isLoading, isStreaming, error } =
+  const { data, isLoading, isStreaming, error, isCurrentTarget } =
     useProgressiveProductDetail(targetId, siteId);
 
   const { showToast } = useToast();
+  const { user } = useUserSession();
+  const isCustomer = isCustomerAccount(user?.accountType);
 
   useEffect(() => {
     if (error) {
       showToast("Error while fetching product Details", "error");
     }
   }, [error]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!siteId || targetId !== siteId || !isCurrentTarget || isLoading) return;
+    if (error) {
+      finishSiteLoad(siteId, "error");
+    } else if (data && (getPackageCount(data) > 0 || !isStreaming)) {
+      finishSiteLoad(siteId, "success");
+    }
+  }, [siteId, targetId, isCurrentTarget, isLoading, isStreaming, error, data]);
 
   // Skeleton only shows while Page 1 is loading! Unmounts as soon as Page 1 arrives.
   if (isLoading) {
@@ -82,7 +97,7 @@ export default function ProductDetailClient({ productId }: Props) {
           <span className="text-blue-500 text-[11px]">You can explore loaded packages now</span>
         </div>
       )}
-      <ProductDetailCard product={data} />
+      <ProductDetailCard product={data} isCustomer={isCustomer} />
     </div>
   );
 }

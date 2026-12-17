@@ -17,11 +17,14 @@ def client():
 
 
 def _user_with_logo(logo_id: str | None) -> dict:
+    logos = {}
+    if logo_id:
+        logos = {logo_id: frozenset({"ip2401"})}
     return {
         "userId": "user-1",
         "email": "test@example.com",
         "displayName": "Test User",
-        "logoId": logo_id,
+        "logos": logos,
         "allowedIpIds": frozenset({"ip2401"}),
     }
 
@@ -106,7 +109,7 @@ def test_create_project(client: TestClient):
 
     r = client.post(
         "/api/configurator/projects",
-        json={"name": "New", "description": "d", "color": "blue"},
+        json={"logoId": "acme", "name": "New", "description": "d", "color": "blue"},
     )
     assert r.status_code == 201
     assert r.json()["projectId"] == "new-id"
@@ -172,3 +175,63 @@ def test_delete_project_no_content(client: TestClient):
     r = client.delete("/api/configurator/projects/p1")
     assert r.status_code == 204
     assert r.content == b""
+
+
+def _project(project_id: str, logo_id: str, updated_at: str) -> ProjectRead:
+    return ProjectRead(
+        projectId=project_id,
+        logoId=logo_id,
+        name=project_id,
+        description=None,
+        color=None,
+        ownerUserId="user-1",
+        ownerEmail="test@example.com",
+        ownerDisplayName="Test User",
+        configurationCount=0,
+        createdAt=updated_at,
+        updatedAt=updated_at,
+        createdByUserId="user-1",
+        updatedByUserId="user-1",
+    )
+
+
+def test_list_projects_merges_memberships_by_updated_at(client: TestClient):
+    app.dependency_overrides[get_current_user] = lambda: {
+        **_user_with_logo(None),
+        "logos": {
+            "older": frozenset(),
+            "newer": frozenset(),
+        },
+    }
+    mock_svc = MagicMock()
+    mock_svc.list_projects.side_effect = lambda logo_id: [
+        _project(
+            "old" if logo_id == "older" else "new",
+            logo_id,
+            "2026-01-01T00:00:00.000Z" if logo_id == "older" else "2026-02-01T00:00:00.000Z",
+        )
+    ]
+    app.dependency_overrides[get_configurator_service] = lambda: mock_svc
+
+    r = client.get("/api/configurator/projects")
+    assert r.status_code == 200
+    assert [project["projectId"] for project in r.json()["projects"]] == ["new", "old"]
+
+
+def test_list_projects_rejects_logo_outside_membership(client: TestClient):
+    mock_svc = MagicMock()
+    app.dependency_overrides[get_configurator_service] = lambda: mock_svc
+
+    r = client.get("/api/configurator/projects", params={"logoIds": ["other"]})
+    assert r.status_code == 403
+    mock_svc.list_projects.assert_not_called()
+
+
+def test_get_project_loads_by_id(client: TestClient):
+    mock_svc = MagicMock()
+    mock_svc.get_project_detail.return_value = (_project("p1", "acme", "2026-01-01T00:00:00.000Z"), [])
+    app.dependency_overrides[get_configurator_service] = lambda: mock_svc
+
+    r = client.get("/api/configurator/projects/p1")
+    assert r.status_code == 200
+    assert mock_svc.get_project_detail.call_args[0][1] == "p1"

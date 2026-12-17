@@ -1,8 +1,14 @@
 import { http, httpRequest } from "@/lib/http";
 import { clearSessionCache } from "@/hooks/useUserSession";
+import { navigateTo } from "@/lib/registrationGate";
 
 jest.mock("@/hooks/useUserSession", () => ({
   clearSessionCache: jest.fn(),
+}));
+
+jest.mock("@/lib/registrationGate", () => ({
+  ...jest.requireActual("@/lib/registrationGate"),
+  navigateTo: jest.fn(),
 }));
 
 describe("lib/http", () => {
@@ -148,5 +154,66 @@ describe("lib/http", () => {
       "/api/items/1",
       expect.objectContaining({ method: "DELETE" })
     );
+  });
+});
+
+describe("lib/http registration gate", () => {
+  const originalFetch = global.fetch;
+  const mockNavigate = navigateTo as jest.Mock;
+
+  function setLocation(pathname: string, search = "") {
+    window.history.pushState({}, "", pathname + search);
+  }
+
+  function forbidden(body: unknown) {
+    const res = {
+      status: 403,
+      ok: false,
+      headers: new Headers({ "Content-Type": "application/json" }),
+      json: async () => body,
+      clone: () => res,
+    };
+    return res as any;
+  }
+
+  beforeEach(() => {
+    mockNavigate.mockReset();
+    setLocation("/tickets", "?tab=open");
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  test("redirects to /complete-registration when registration is incomplete", async () => {
+    const res = forbidden({ code: "REGISTRATION_INCOMPLETE", detail: "Registration incomplete" });
+    global.fetch = jest.fn().mockResolvedValue(res);
+
+    expect(await httpRequest("/api/jira/organization")).toBe(res);
+    expect(mockNavigate).toHaveBeenCalledWith(`/complete-registration?returnUrl=${encodeURIComponent("/tickets?tab=open")}`);
+  });
+
+  test("leaves other 403 responses to the caller", async () => {
+    const res = forbidden({ detail: "Access denied: insufficient permissions" });
+    global.fetch = jest.fn().mockResolvedValue(res);
+
+    expect(await httpRequest("/api/admin/context")).toBe(res);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  test("does not redirect again while on the registration page", async () => {
+    setLocation("/complete-registration");
+    global.fetch = jest.fn().mockResolvedValue(forbidden({ code: "REGISTRATION_INCOMPLETE" }));
+
+    await httpRequest("/api/jira/organization");
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  test("ignores 403 responses that are not JSON", async () => {
+    const res = { status: 403, ok: false, headers: new Headers({ "Content-Type": "text/html" }) } as any;
+    global.fetch = jest.fn().mockResolvedValue(res);
+
+    expect(await httpRequest("/api/x")).toBe(res);
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });

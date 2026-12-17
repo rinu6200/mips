@@ -1,12 +1,10 @@
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MyProjectsSection } from "@/components/configurator/landingPage/MyProjectsSection";
-import { http } from "@/lib/http";
+import { createConfiguratorProject } from "@/utils/configurator/api";
 
-jest.mock("@/lib/http", () => ({
-  http: {
-    post: jest.fn(),
-  },
+jest.mock("@/utils/configurator/api", () => ({
+  createConfiguratorProject: jest.fn(),
 }));
 
 jest.mock("@/components/configurator/dialog/CreateProjectDialog", () => ({
@@ -15,7 +13,7 @@ jest.mock("@/components/configurator/dialog/CreateProjectDialog", () => ({
       <div data-testid="create-proj-dialog">
         <button
           onClick={() =>
-            onCreate({ title: "New P", description: "Desc", colorTag: "blue" }).catch(() => {})
+          onCreate({ logoId: "logo-1", title: "New P", description: "Desc", colorTag: "blue" }).catch(() => {})
           }
         >
           Submit Create
@@ -77,18 +75,16 @@ describe("MyProjectsSection", () => {
 
   it("creates project via dialog and handles API error / missing fields", async () => {
     const onProjectCreated = jest.fn();
-    (http.post as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        projectId: "p-99",
-        name: "New P",
-        description: "Desc",
-        color: "blue",
-        configurationCount: 0,
-        createdAt: "2026-11-10T00:00:00Z",
-        updatedAt: "2026-11-10T00:00:00Z",
-        ownerDisplayName: "Alice",
-      }),
+    (createConfiguratorProject as jest.Mock).mockResolvedValueOnce({
+      projectId: "p-99",
+      logoId: "logo-1",
+      name: "New P",
+      description: "Desc",
+      color: "blue",
+      configurationCount: 0,
+      createdAt: "2026-11-10T00:00:00Z",
+      updatedAt: "2026-11-10T00:00:00Z",
+      ownerDisplayName: "Alice",
     });
 
     render(<MyProjectsSection projects={[]} onProjectCreated={onProjectCreated} />);
@@ -101,19 +97,13 @@ describe("MyProjectsSection", () => {
       );
     });
 
-    // Non-ok error & missing fields
-    (http.post as jest.Mock).mockResolvedValueOnce({
-      ok: false,
-      status: 400,
-      json: async () => ({ detail: "Duplicate name" }),
-    });
+    (createConfiguratorProject as jest.Mock).mockRejectedValueOnce(new Error("Duplicate name"));
     fireEvent.click(screen.getByText("Submit Create"));
 
-    (http.post as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({}),
+    await waitFor(() => {
+      expect(createConfiguratorProject).toHaveBeenCalledTimes(2);
+      expect(onProjectCreated).toHaveBeenCalledTimes(1);
     });
-    fireEvent.click(screen.getByText("Submit Create"));
     fireEvent.click(screen.getByText("Close Dialog"));
   });
 });

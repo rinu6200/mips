@@ -1,7 +1,8 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { AccountSettingsPage } from '../../../src/components/settings/AccountSettingsPage';
+import type { SessionUser } from '@/hooks/useUserSession';
 
 // Mock Next.js navigation
 jest.mock('next/navigation', () => ({
@@ -9,7 +10,7 @@ jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
 }));
 
-const defaultUser = { name: 'Matt Johnson', username: 'matt@mips.com', email: 'matt@mips.com', groups: ['group-1'], accountId: 'acc-123' };
+const defaultUser: SessionUser = { name: 'Matt Johnson', username: 'matt@mips.com', email: 'matt@mips.com', groups: ['group-1'], accountId: 'acc-123', initials: 'MJ', profileImage: null };
 const defaultProfile = {
     displayName: 'Matt Johnson',
     firstName: 'Matt',
@@ -105,11 +106,33 @@ jest.mock('@/lib/http', () => ({
 describe('Account Settings Page', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        mockUseUserSession.mockReturnValue({ user: defaultUser, loading: false });
     });
 
     it('renders the Account Settings title', () => {
         render(<AccountSettingsPage />);
         expect(screen.getByText('Account Settings')).toBeInTheDocument();
+    });
+
+    it('disables profile and preference changes and token management in Customer View', async () => {
+        const { http } = require('@/lib/http');
+        mockUseUserSession.mockReturnValue({
+            user: { ...defaultUser, isImpersonating: true }, loading: false,
+        });
+        render(<AccountSettingsPage />);
+        await screen.findByDisplayValue('Matt Johnson');
+
+        for (const input of within(screen.getByRole('group', { name: 'Account settings' })).getAllByRole('textbox')) {
+            expect(input).toBeDisabled();
+        }
+        expect(screen.getByText('Account settings are read-only in Customer View.')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+        fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+        expect(http.put).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: /Download Hub/i }));
+        expect(screen.queryByTestId('artifactory-tokens-tab')).not.toBeInTheDocument();
+        expect(screen.getByText('Token management is unavailable in Customer View.')).toBeInTheDocument();
     });
 
     it('renders the General tab by default with profile information', async () => {

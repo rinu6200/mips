@@ -12,6 +12,7 @@ import {
 import { ConfiguratorStudioWorkspace } from '@/components/configurator/ConfiguratorStudioWorkspace';
 import { ConfiguratorStudioSkeleton } from '@/components/configurator/ConfiguratorSkeleton';
 import { fetchConfiguratorProjectDetail, fetchIpAccess } from '@/utils/configurator/api';
+import { ipGrantedByAnyLogo } from '@/utils/configurator/logoAccess';
 import { configuratorEmbedNewConfigUrl } from '@/utils/configurator/urls';
 import {
   getFormIdFromIpId,
@@ -112,7 +113,7 @@ function EmbedNewConfigEditor({
         ]);
         if (cancelled) return;
 
-        const hasAccess = access.allowedIpTypes.some((entry) => entry.ipId === ipId);
+        const hasAccess = ipGrantedByAnyLogo(access, ipId);
         if (!hasAccess) {
           setDraft({ status: 'error', message: 'You do not have access to this IP type.' });
           return;

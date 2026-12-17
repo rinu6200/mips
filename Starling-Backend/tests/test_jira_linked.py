@@ -209,7 +209,9 @@ def test_get_all_linked_issues_exclude_restricted(jira_client):
 
 
 from config.settings import Settings
-from routes.jira import _populate_linked_issue_custom_fields, LinkExistingIssuesRequest, link_existing_issues
+from features.jira.helpers.helper import _populate_linked_issue_custom_fields
+from features.jira.schemas import LinkExistingIssuesRequest
+from features.jira.routes import link_existing_issues
 
 def test_environment_aware_field_ids(monkeypatch):
     """Test environment-aware field resolution for Staging vs Production"""
@@ -294,7 +296,7 @@ def test_link_existing_issues_success_and_error_handling():
         mock_jira.link_issues = AsyncMock(return_value={"success": True})
         mock_jira.update_issue = AsyncMock(return_value={"success": True, "data": {}})
 
-        with patch("routes.jira.get_jira_client", return_value=mock_jira),              patch("routes.jira.validate_user_session", return_value={"accountType": "atlassian"}):
+        with patch("features.jira.routes.get_jira_client", return_value=mock_jira),              patch("features.jira.routes.validate_user_session", return_value={"accountType": "atlassian"}):
 
             # 1. Successful linking with custom field update
             req = LinkExistingIssuesRequest(
@@ -333,7 +335,8 @@ def test_link_existing_issues_success_and_error_handling():
     asyncio.run(run())
 
 from config.constants import CUSTOMER_LOGO_CUSTOM_FIELD, SUPPORT_CASE_CUSTOM_FIELD
-from routes.jira import _sync_linked_issue_custom_fields_on_unlink, unlink_request
+from features.jira.helpers.helper import _sync_linked_issue_custom_fields_on_unlink
+from features.jira.routes import unlink_request
 
 
 @pytest.mark.asyncio
@@ -460,8 +463,8 @@ def test_unlink_request_endpoint_success():
         })
         mock_jira.update_issue = AsyncMock(return_value={"success": True, "data": {}})
 
-        with patch("routes.jira.get_jira_client", return_value=mock_jira), \
-             patch("routes.jira.validate_user_session", return_value={"accountType": "atlassian"}):
+        with patch("features.jira.routes.get_jira_client", return_value=mock_jira), \
+             patch("features.jira.routes.validate_user_session", return_value={"accountType": "atlassian"}):
 
             resp = await unlink_request(ticket_key="UN-4317", target_key="NEWSCRUM-74")
             assert resp["success"] is True
@@ -474,7 +477,8 @@ def test_unlink_request_endpoint_success():
     asyncio.run(run())
 
 import json
-from routes.jira import reconcile_linked_issue_custom_fields, jira_webhook, reconcile_issue_fields
+from features.jira.helpers.helper import reconcile_linked_issue_custom_fields
+from features.jira.routes import jira_webhook, reconcile_issue_fields
 from fastapi import Request, HTTPException
 
 
@@ -555,8 +559,8 @@ def test_jira_webhook_handles_issuelink_deleted():
         mock_req.body = AsyncMock(return_value=webhook_payload)
 
         _secret = "test-webhook-secret"
-        with patch("routes.jira.get_jira_client", return_value=mock_jira), \
-             patch("routes.jira.settings") as mock_settings:
+        with patch("features.jira.routes.get_jira_client", return_value=mock_jira), \
+             patch("features.jira.routes.settings") as mock_settings:
             mock_settings.INTERNAL_API_SECRET = _secret
             mock_settings.JIRA_ENABLED = True
             mock_settings.JIRA_PROJECT_KEY = "UN"
@@ -576,7 +580,7 @@ def test_jira_webhook_rejects_missing_secret():
     async def run() -> None:
         mock_req = AsyncMock(spec=Request)
         mock_req.body = AsyncMock(return_value=b"{}")
-        with patch("routes.jira.settings") as mock_settings:
+        with patch("features.jira.routes.settings") as mock_settings:
             mock_settings.INTERNAL_API_SECRET = "real-secret"
             # No secret provided
             try:
@@ -747,7 +751,8 @@ def test_link_portal_to_portal_ticket_success():
     Ensures portal tickets are in allowed projects and R&D custom field updates are safely skipped.
     """
     async def run() -> None:
-        from routes.jira import link_existing_issues, LinkExistingIssuesRequest
+        from features.jira.routes import link_existing_issues
+        from features.jira.schemas import LinkExistingIssuesRequest
 
         mock_jira = AsyncMock()
         mock_jira.get_all_projects = AsyncMock(return_value={
@@ -767,9 +772,9 @@ def test_link_portal_to_portal_ticket_success():
             organization="Customer Org"
         )
 
-        with patch("routes.jira.get_jira_client", return_value=mock_jira), \
-             patch("routes.jira.is_jira_enabled", return_value=True), \
-             patch("routes.jira.validate_user_session", return_value={"accountType": "agent", "email": "agent@mips.com", "groups": []}):
+        with patch("features.jira.routes.get_jira_client", return_value=mock_jira), \
+             patch("features.jira.routes.is_jira_enabled", return_value=True), \
+             patch("features.jira.routes.validate_user_session", return_value={"accountType": "agent", "email": "agent@mips.com", "groups": []}):
 
             resp = await link_existing_issues(ticket_key="ATLPORTAL-100", request_data=req)
             assert resp["success"] is True
@@ -983,7 +988,8 @@ def test_link_portal_to_portal_ticket_blocks_different_organization():
     STARLINGEX-697: Test that link_existing_issues rejects linking portal tickets from another organization.
     """
     async def run() -> None:
-        from routes.jira import link_existing_issues, LinkExistingIssuesRequest
+        from features.jira.routes import link_existing_issues
+        from features.jira.schemas import LinkExistingIssuesRequest
 
         mock_jira = AsyncMock()
         mock_jira.get_all_projects = AsyncMock(return_value={
@@ -1003,9 +1009,9 @@ def test_link_portal_to_portal_ticket_blocks_different_organization():
             organization="UniTestJSM2-org"
         )
 
-        with patch("routes.jira.get_jira_client", return_value=mock_jira), \
-             patch("routes.jira.is_jira_enabled", return_value=True), \
-             patch("routes.jira.validate_user_session", return_value={"accountType": "agent", "email": "agent@mips.com", "groups": []}):
+        with patch("features.jira.routes.get_jira_client", return_value=mock_jira), \
+             patch("features.jira.routes.is_jira_enabled", return_value=True), \
+             patch("features.jira.routes.validate_user_session", return_value={"accountType": "agent", "email": "agent@mips.com", "groups": []}):
 
             resp = await link_existing_issues(ticket_key="UN-4063", request_data=req)
             assert resp["success"] is False
@@ -1123,7 +1129,8 @@ def test_link_portal_ticket_blocks_non_support_request_types():
     STARLINGEX-697: Test that link_existing_issues rejects linking an Eval or Access portal ticket.
     """
     async def run() -> None:
-        from routes.jira import link_existing_issues, LinkExistingIssuesRequest
+        from features.jira.routes import link_existing_issues
+        from features.jira.schemas import LinkExistingIssuesRequest
 
         mock_jira = AsyncMock()
         mock_jira.get_all_projects = AsyncMock(return_value={
@@ -1146,9 +1153,9 @@ def test_link_portal_ticket_blocks_non_support_request_types():
             organization="UniTestJSM2-org"
         )
 
-        with patch("routes.jira.get_jira_client", return_value=mock_jira), \
-             patch("routes.jira.is_jira_enabled", return_value=True), \
-             patch("routes.jira.validate_user_session", return_value={"accountType": "agent", "email": "agent@mips.com", "groups": []}):
+        with patch("features.jira.routes.get_jira_client", return_value=mock_jira), \
+             patch("features.jira.routes.is_jira_enabled", return_value=True), \
+             patch("features.jira.routes.validate_user_session", return_value={"accountType": "agent", "email": "agent@mips.com", "groups": []}):
 
             resp = await link_existing_issues(ticket_key="UN-4063", request_data=req)
             assert resp["success"] is False
@@ -1182,7 +1189,8 @@ def test_link_portal_ticket_target_fetch_failure_handled_gracefully():
     Test that link_existing_issues handles target ticket retrieval failure without UnboundLocalError.
     """
     async def run() -> None:
-        from routes.jira import link_existing_issues, LinkExistingIssuesRequest
+        from features.jira.routes import link_existing_issues
+        from features.jira.schemas import LinkExistingIssuesRequest
 
         mock_jira = AsyncMock()
         mock_jira.get_all_projects = AsyncMock(return_value={
@@ -1199,9 +1207,9 @@ def test_link_portal_ticket_target_fetch_failure_handled_gracefully():
             organization="UniTestJSM2-org"
         )
 
-        with patch("routes.jira.get_jira_client", return_value=mock_jira), \
-             patch("routes.jira.is_jira_enabled", return_value=True), \
-             patch("routes.jira.validate_user_session", return_value={"accountType": "agent", "email": "agent@mips.com", "groups": []}):
+        with patch("features.jira.routes.get_jira_client", return_value=mock_jira), \
+             patch("features.jira.routes.is_jira_enabled", return_value=True), \
+             patch("features.jira.routes.validate_user_session", return_value={"accountType": "agent", "email": "agent@mips.com", "groups": []}):
 
             resp = await link_existing_issues(ticket_key="UN-4063", request_data=req)
             assert resp["success"] is False
@@ -1377,7 +1385,7 @@ def test_get_linked_requests_endpoints_filter_for_customer():
     - Agent account sees all linked tickets including cross-org portal tickets.
     """
     async def run() -> None:
-        from routes.jira import get_linked_requests, get_all_linked_requests
+        from features.jira.routes import get_linked_requests, get_all_linked_requests
 
         mock_jira = AsyncMock()
         mock_jira.get_linked_issues = AsyncMock(return_value={
@@ -1402,9 +1410,9 @@ def test_get_linked_requests_endpoints_filter_for_customer():
         }
 
         # 1. Customer calling get_linked_requests
-        with patch("routes.jira.get_jira_client", return_value=mock_jira), \
-             patch("routes.jira.is_jira_enabled", return_value=True), \
-             patch("routes.jira.validate_user_session", return_value=customer_session):
+        with patch("features.jira.routes.get_jira_client", return_value=mock_jira), \
+             patch("features.jira.routes.is_jira_enabled", return_value=True), \
+             patch("features.jira.routes.validate_user_session", return_value=customer_session):
 
             res = await get_linked_requests("ATLPORTAL-1", user_session="dummy")
             assert res["success"] is True
@@ -1421,9 +1429,9 @@ def test_get_linked_requests_endpoints_filter_for_customer():
             "jiraAccountId": "acc-agent-456",
             "groups": []
         }
-        with patch("routes.jira.get_jira_client", return_value=mock_jira), \
-             patch("routes.jira.is_jira_enabled", return_value=True), \
-             patch("routes.jira.validate_user_session", return_value=agent_session):
+        with patch("features.jira.routes.get_jira_client", return_value=mock_jira), \
+             patch("features.jira.routes.is_jira_enabled", return_value=True), \
+             patch("features.jira.routes.validate_user_session", return_value=agent_session):
 
             res_agent = await get_linked_requests("ATLPORTAL-1", user_session="dummy")
             assert res_agent["success"] is True
@@ -1432,9 +1440,9 @@ def test_get_linked_requests_endpoints_filter_for_customer():
             assert len(keys_agent) == 3
 
         # 3. Customer calling get_all_linked_requests with ticket_key
-        with patch("routes.jira.get_jira_client", return_value=mock_jira), \
-             patch("routes.jira.is_jira_enabled", return_value=True), \
-             patch("routes.jira.validate_user_session", return_value=customer_session):
+        with patch("features.jira.routes.get_jira_client", return_value=mock_jira), \
+             patch("features.jira.routes.is_jira_enabled", return_value=True), \
+             patch("features.jira.routes.validate_user_session", return_value=customer_session):
 
             res_all = await get_all_linked_requests(ticket_key="ATLPORTAL-1", user_session="dummy")
             assert res_all["success"] is True
@@ -1452,13 +1460,12 @@ def test_readonly_agent_cannot_create_or_link_or_unlink():
     when trying to create linked requests, link existing issues, or unlink requests.
     """
     async def run() -> None:
-        from routes.jira import (
+        from features.jira.routes import (
             create_linked_request,
             link_existing_issues,
             unlink_request,
-            CreateLinkedRequest,
-            LinkExistingIssuesRequest,
         )
+        from features.jira.schemas import CreateLinkedRequest, LinkExistingIssuesRequest
 
         mock_jira = AsyncMock()
         readonly_session = {
@@ -1468,9 +1475,9 @@ def test_readonly_agent_cannot_create_or_link_or_unlink():
             "groups": [],
         }
 
-        with patch("routes.jira.get_jira_client", return_value=mock_jira), \
-             patch("routes.jira.is_jira_enabled", return_value=True), \
-             patch("routes.jira.validate_user_session", return_value=readonly_session):
+        with patch("features.jira.routes.get_jira_client", return_value=mock_jira), \
+             patch("features.jira.routes.is_jira_enabled", return_value=True), \
+             patch("features.jira.routes.validate_user_session", return_value=readonly_session):
 
             # 1. Create linked request -> 403
             req_data = CreateLinkedRequest(

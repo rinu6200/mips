@@ -61,7 +61,7 @@ interface MyConfigsSectionProps {
   sectionTitle?: string;
   /** `aria-labelledby` id for the heading */
   sectionHeadingId?: string;
-  /** When true, hide project filter and Project column (e.g. project hub page). */
+  /** When true, hide the project and logo filters and columns (e.g. project hub page). */
   hideProjectFilter?: boolean;
   /** Override empty table copy */
   emptyState?: { heading: string; message: string };
@@ -90,6 +90,7 @@ export function MyConfigsSection({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
+  const [selectedLogos, setSelectedLogos] = useState<string[]>([]);
   const [selectedIpIds, setSelectedIpIds] = useState<string[]>([]);
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
   const [selectedAuthors, setSelectedAuthors] = useState<string[]>([]);
@@ -111,6 +112,20 @@ export function MyConfigsSection({
   const projectOptions = useMemo(
     () => projects.map((p) => ({ value: p, label: p })),
     [projects]
+  );
+
+  const logos = useMemo(() => {
+    const s = new Set<string>();
+    configs.forEach((c) => {
+      const logoId = c.logoId?.trim();
+      if (logoId) s.add(logoId);
+    });
+    return Array.from(s).sort((a, b) => a.localeCompare(b));
+  }, [configs]);
+
+  const logoOptions = useMemo(
+    () => logos.map((logo) => ({ value: logo, label: logo })),
+    [logos]
   );
 
   const ipIds = useMemo(() => {
@@ -151,7 +166,7 @@ export function MyConfigsSection({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedProjects, selectedIpIds, selectedStatuses, selectedAuthors]);
+  }, [searchQuery, selectedProjects, selectedLogos, selectedIpIds, selectedStatuses, selectedAuthors]);
 
   const filtered = useMemo(() => {
     let rows = [...configs];
@@ -161,6 +176,7 @@ export function MyConfigsSection({
       rows = rows.filter(
         (r) =>
           r.project.toLowerCase().includes(q) ||
+          (r.logoId?.toLowerCase().includes(q) ?? false) ||
           r.ipDisplayName.toLowerCase().includes(q) ||
           (r.ipId?.toLowerCase().includes(q) ?? false) ||
           r.configName.toLowerCase().includes(q) ||
@@ -172,6 +188,9 @@ export function MyConfigsSection({
 
     if (!hideProjectFilter && selectedProjects.length > 0) {
       rows = rows.filter((r) => selectedProjects.includes(r.project));
+    }
+    if (!hideProjectFilter && selectedLogos.length > 0) {
+      rows = rows.filter((r) => selectedLogos.includes(r.logoId ?? ''));
     }
     if (selectedIpIds.length > 0) {
       rows = rows.filter((r) => {
@@ -206,6 +225,7 @@ export function MyConfigsSection({
     configs,
     searchQuery,
     selectedProjects,
+    selectedLogos,
     selectedIpIds,
     selectedStatuses,
     selectedAuthors,
@@ -229,6 +249,7 @@ export function MyConfigsSection({
   const hasFilters =
     Boolean(searchQuery.trim()) ||
     (!hideProjectFilter && selectedProjects.length > 0) ||
+    (!hideProjectFilter && selectedLogos.length > 0) ||
     selectedIpIds.length > 0 ||
     selectedStatuses.length > 0 ||
     selectedAuthors.length > 0;
@@ -237,6 +258,7 @@ export function MyConfigsSection({
     setSearchQuery('');
     if (!hideProjectFilter) {
       setSelectedProjects([]);
+      setSelectedLogos([]);
     }
     setSelectedIpIds([]);
     setSelectedStatuses([]);
@@ -245,7 +267,7 @@ export function MyConfigsSection({
 
   const filterGridClass = hideProjectFilter
     ? 'grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:flex-1'
-    : 'grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 xl:flex-1';
+    : 'grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5 xl:flex-1';
 
   const filterMultiSelects = useMemo(() => {
     const rows: {
@@ -256,6 +278,13 @@ export function MyConfigsSection({
       onChange: (v: string[]) => void;
     }[] = [];
     if (!hideProjectFilter) {
+      rows.push({
+        key: 'logo',
+        placeholder: 'All customers',
+        options: logoOptions,
+        value: selectedLogos,
+        onChange: setSelectedLogos,
+      });
       rows.push({
         key: 'project',
         placeholder: 'All projects',
@@ -292,6 +321,8 @@ export function MyConfigsSection({
     hideProjectFilter,
     projectOptions,
     selectedProjects,
+    logoOptions,
+    selectedLogos,
     ipFilterOptions,
     selectedIpIds,
     statusOptions,
@@ -318,6 +349,12 @@ export function MyConfigsSection({
     ...(hideProjectFilter
       ? []
       : [
+          {
+            label: 'Customer',
+            key: 'logoId',
+            sortable: true,
+            render: (r: MyConfigRow) => r.logoId?.trim() || '—',
+          },
           {
             label: 'Project',
             key: 'project',
@@ -397,9 +434,9 @@ export function MyConfigsSection({
         </div>
       ) : null}
 
-      {/* Below lg: search full width, filters on next row. lg+: search beside filters. Four filters in a responsive grid. */}
-      <div className="mb-4 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="w-full min-w-0 lg:max-w-sm lg:shrink-0">
+      {/* Search sits on its own row above the filters until the row is wide enough for both. */}
+      <div className="mb-4 flex flex-col gap-4 2xl:flex-row 2xl:items-end 2xl:justify-between">
+        <div className="w-full min-w-0 2xl:max-w-sm 2xl:shrink-0">
           <Input
             icon={Search}
             placeholder="Search configs"
@@ -410,7 +447,7 @@ export function MyConfigsSection({
           />
         </div>
 
-        <div className="flex w-full min-w-0 flex-col gap-3 xl:flex-row xl:items-end xl:justify-end xl:gap-3 lg:flex-1">
+        <div className="flex w-full min-w-0 flex-col gap-3 xl:flex-row xl:items-end xl:justify-end xl:gap-3 2xl:flex-1">
           <div className={filterGridClass}>
             {filterMultiSelects.map(({ key: filterKey, placeholder, options, value, onChange }) => (
               <div key={filterKey} className="min-w-0">
@@ -460,6 +497,7 @@ export function MyConfigsSection({
               projectDisplayName: row.project,
               configurationId: isConfiguratorConfigIdSegment(row.id) ? row.id : null,
               configurationName: row.configName,
+              logoId: row.logoId ?? null,
               ipDisplayName: row.ipDisplayName || null,
               configurationStatus: row.backendStatus ?? row.status,
               authorEmail: row.authorEmail ?? null,

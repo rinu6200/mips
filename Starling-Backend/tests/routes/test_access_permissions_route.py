@@ -249,6 +249,72 @@ async def test_get_fresh_group_ids():
         assert res2 == ["grp-old"]
 
 
+# ============================================================================
+# Read-only viewer group (Access Approvals)
+# ============================================================================
+
+MOCK_VIEWER_SESSION = {
+    "email": "viewer@mips.com",
+    "displayName": "Viewer User",
+    "groups": ["viewer-group-id"],
+}
+
+
+def test_viewer_sees_all_pending_but_cannot_act():
+    mock_repo = MagicMock()
+    mock_repo.list_by_status.return_value = [
+        {
+            "pk": "REQUEST#r1", "sk": "PERMISSION#view_entitlements", "requestId": "r1",
+            "permissionKey": "view_entitlements", "requesterEmail": "someone-else@mips.com",
+            "status": "pending", "currentStage": "A", "currentApproverGroupId": "approver-group-id",
+            "requiredStages": ["A"], "createdAt": "2026-11-01T00:00:00Z", "updatedAt": "2026-11-01T00:00:00Z",
+            "approvals": [],
+        },
+    ]
+
+    with patch("routes.access_permissions.validate_user_session", return_value=MOCK_VIEWER_SESSION), \
+         patch("routes.access_permissions._get_fresh_group_ids", new_callable=AsyncMock, return_value=["viewer-group-id"]), \
+         patch("routes.access_permissions.configured_approver_group_ids", return_value={"approver-group-id"}), \
+         patch("routes.access_permissions.configured_viewer_group_ids", return_value=["viewer-group-id"]), \
+         patch("routes.access_permissions.get_access_permission_approvals_repo", return_value=mock_repo):
+
+        res = client.get("/api/access-permissions/approvals", cookies={"user_session": "valid"})
+        assert res.status_code == 200
+        data = res.json()
+        assert data["canAct"] is False
+        assert data["approverGroupIds"] == []
+        assert len(data["pending"]) == 1
+        assert data["pending"][0]["requesterEmail"] == "someone-else@mips.com"
+        # Fixed point-of-contact for stage A, not a live group-membership lookup.
+        assert data["pending"][0]["pendingApproverUsers"] == [
+            {"displayName": "Raza Malik", "email": "raza.malik@globalfoundries.com"},
+        ]
+
+        # A viewer can decline/approve nothing: the decision endpoint still requires a real approver group.
+        decision_res = client.post(
+            "/api/access-permissions/approvals/decision",
+            json={"requestId": "r1", "permissionKey": "view_entitlements", "decision": "approve"},
+            cookies={"user_session": "valid"},
+        )
+        assert decision_res.status_code == 403
+
+        # A viewer can still read approval history.
+        mock_repo.list_all_decided_by_page.return_value = ([], None)
+        history_res = client.get("/api/access-permissions/approvals/history", cookies={"user_session": "valid"})
+        assert history_res.status_code == 200
+
+
+def test_non_approver_non_viewer_is_denied():
+    with patch("routes.access_permissions.validate_user_session", return_value=MOCK_MIPS_SESSION), \
+         patch("routes.access_permissions._get_fresh_group_ids", new_callable=AsyncMock, return_value=["site-support-core"]), \
+         patch("routes.access_permissions.configured_approver_group_ids", return_value={"approver-group-id"}), \
+         patch("routes.access_permissions.configured_viewer_group_ids", return_value=["viewer-group-id"]):
+
+        res = client.get("/api/access-permissions/approvals", cookies={"user_session": "valid"})
+        assert res.status_code == 403
+
+
+
 def test_access_permission_history():
     # 1. Invalid cursor raises 400
     with patch("routes.access_permissions.validate_user_session", return_value=MOCK_APPROVER_SESSION), \
@@ -264,7 +330,7 @@ def test_access_permission_history():
     # 2. Valid cursor and history returned
     mock_repo = MagicMock()
     valid_cursor = base64.urlsafe_b64encode(json.dumps({"pk": "REQUEST#1", "sk": "META"}).encode()).decode()
-    mock_repo.list_approved_by_page.return_value = (
+    mock_repo.list_all_decided_by_page.return_value = (
         [
             {
                 "requestId": "req-1",

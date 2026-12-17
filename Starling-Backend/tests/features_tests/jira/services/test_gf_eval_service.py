@@ -99,7 +99,7 @@ async def test_update_gf_eval_success_and_site_id_updated():
     mock_jira = MagicMock()
     mock_jira.update_issue = AsyncMock(return_value={"success": True})
 
-    with patch("services.eval_license_automation.run", new_callable=AsyncMock) as mock_run, \
+    with patch("features.jira.services.gf_eval_service.run", new_callable=AsyncMock) as mock_run, \
          patch("features.jira.services.gf_eval_service.settings") as mock_settings:
         mock_settings.JIRA_SITEID_CUSTOM_FIELD = "customfield_10001"
         mock_run.return_value = {
@@ -116,7 +116,7 @@ async def test_update_gf_eval_with_failed_step_skips_site_id():
     mock_jira = MagicMock()
     mock_jira.update_issue = AsyncMock()
 
-    with patch("services.eval_license_automation.run", new_callable=AsyncMock) as mock_run, \
+    with patch("features.jira.services.gf_eval_service.run", new_callable=AsyncMock) as mock_run, \
          patch("features.jira.services.gf_eval_service.settings") as mock_settings:
         mock_settings.JIRA_SITEID_CUSTOM_FIELD = "customfield_10001"
         mock_run.return_value = {
@@ -131,7 +131,7 @@ async def test_update_gf_eval_with_failed_step_skips_site_id():
 @pytest.mark.asyncio
 async def test_update_gf_eval_exception_logged():
     mock_jira = MagicMock()
-    with patch("services.eval_license_automation.run", new_callable=AsyncMock, side_effect=RuntimeError("Auto failed")):
+    with patch("features.jira.services.gf_eval_service.run", new_callable=AsyncMock, side_effect=RuntimeError("Auto failed")):
         # Should not raise
         await _update_gf_eval("ATLPORTAL-1", "user@gf.com", mock_jira)
 
@@ -213,7 +213,7 @@ async def test_create_gf_eval_ticket_success():
 async def test_update_gf_eval_success_and_site_id_update():
     mock_jira = MagicMock()
     mock_jira.update_issue = AsyncMock(return_value={"success": True})
-    with patch("services.eval_license_automation.run", new_callable=AsyncMock) as mock_run, \
+    with patch("features.jira.services.gf_eval_service.run", new_callable=AsyncMock) as mock_run, \
          patch("features.jira.services.gf_eval_service.settings") as mock_settings:
         mock_settings.JIRA_SITEID_CUSTOM_FIELD = "customfield_site"
         mock_run.return_value = {
@@ -228,7 +228,7 @@ async def test_update_gf_eval_success_and_site_id_update():
 async def test_update_gf_eval_failed_step_skips_site_id():
     mock_jira = MagicMock()
     mock_jira.update_issue = AsyncMock()
-    with patch("services.eval_license_automation.run", new_callable=AsyncMock) as mock_run, \
+    with patch("features.jira.services.gf_eval_service.run", new_callable=AsyncMock) as mock_run, \
          patch("features.jira.services.gf_eval_service.settings") as mock_settings:
         mock_settings.JIRA_SITEID_CUSTOM_FIELD = "customfield_site"
         mock_run.return_value = {
@@ -242,7 +242,7 @@ async def test_update_gf_eval_failed_step_skips_site_id():
 @pytest.mark.asyncio
 async def test_update_gf_eval_exception_handled():
     mock_jira = MagicMock()
-    with patch("services.eval_license_automation.run", side_effect=Exception("Automation crashed")):
+    with patch("features.jira.services.gf_eval_service.run", side_effect=Exception("Automation crashed")):
         await _update_gf_eval("STAR-555", "cust@example.com", mock_jira)
         # Should not raise exception
 

@@ -188,6 +188,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
     const [evalRequestTypeId, setEvalRequestTypeId] = useState("");
     const [gfEvalRequestTypeId, setGfEvalRequestTypeId] = useState("");
     const [accessRequestTypeId, setAccessRequestTypeId] = useState("");
+    const [trainingRequestTypeId, setTrainingRequestTypeId] = useState("");
 
     useEffect(() => {
         const loadConfig = async () => {
@@ -197,6 +198,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                 if (config.eval_request_type_id) setEvalRequestTypeId(config.eval_request_type_id);
                 if (config.gf_eval_request_type_id) setGfEvalRequestTypeId(config.gf_eval_request_type_id);
                 if (config.access_request_type_id) setAccessRequestTypeId(config.access_request_type_id);
+                if (config.training_request_type_id) setTrainingRequestTypeId(config.training_request_type_id);
                 if (config.custom_fields?.tracking_number) setTrackingNumberFieldId(config.custom_fields.tracking_number);
             }
         };
@@ -646,21 +648,29 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
     const isEvalRequest = ticket.requestTypeId === evalRequestTypeId || ticket.requestTypeId === gfEvalRequestTypeId;
     const isGfEvalRequest = ticket.requestTypeId === gfEvalRequestTypeId;
     const isGtc = isGtcUser(localUser?.email);
-    const requesterDisplayName = isEvalRequest
+    const isAccessRequest = ticket.requestTypeId === accessRequestTypeId;
+    const isTrainingRequest = trainingRequestTypeId
+        ? ticket.requestTypeId === trainingRequestTypeId
+        : Boolean(ticket.requestType?.toLowerCase().includes("training"));
+    const isEvalOrTraining = isEvalRequest || isTrainingRequest;
+    const requesterDisplayName = isEvalOrTraining
         ? (activities?.find(a => a.action === 'CREATE_TICKET' || a.action === 'Ticket created' || a.action?.toLowerCase().includes('create'))?.username || ticket.requester || '')
         : '';
     const { firstName: requesterFirstName, lastName: requesterLastName } = splitRequesterName(requesterDisplayName);
-    const isAccessRequest = ticket.requestTypeId === accessRequestTypeId;
-    const isSupportRequest = !isEvalRequest && !isAccessRequest && (
+    const isSupportRequest = !isEvalRequest && !isAccessRequest && !isTrainingRequest && (
         !requestTypeId || !ticket.requestTypeId || ticket.requestTypeId === requestTypeId || ticket.requestType === "Support Request" || ticket.requestType === "Submit a request or incident"
     );
-    const canEdit = (isFullAccessAgentAccount(user?.accountType) || isRequester || isAssignee) && !isEvalRequest;
+    const canEdit = (isFullAccessAgentAccount(user?.accountType) || isRequester || isAssignee) && !isEvalRequest && !isTrainingRequest;
     const canEditInternalCc = (isFullAccessAgentAccount(user?.accountType) || isRequester || isAssignee) && !isAccessRequest;
     const canEditEmailList = isFullAccessAgentAccount(user?.accountType);
     const canEditReporter = canEdit && !!ticket.organization && ticket.organization !== "—";
     const TRACKING_NUMBER_MAX_LENGTH = 255;
 
     const handleEdit = () => {
+        setTrackingNumberDraft(ticket.trackingNumber || "");
+        setEmailList(ticket.emailList || []);
+        setEmailListErrors([]);
+        setInlineEditField(null);
         setIsEditing(true);
         setErrors({});
     };
@@ -736,15 +746,20 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
         setEmailListErrors([]);
     };
 
-    const handleSaveEmailList = async () => {
+    const validateEmailListDraft = () => {
         if (emailList.length > 0) {
             const validation = validateEmailList(emailList.join(", "));
             if (!validation.valid) {
                 setEmailListErrors(validation.errors);
                 showToast(validation.errors[0], "error");
-                return;
+                return false;
             }
         }
+        return true;
+    };
+
+    const handleSaveEmailList = async () => {
+        if (!validateEmailListDraft()) return;
 
         setIsSaving(true);
         try {
@@ -843,6 +858,13 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
 
     const handleSave = async () => {
         if (!validate()) return;
+        if (isInternalUser && canEditEmailList && !validateEmailListDraft()) return;
+
+        const nextTrackingNumber = trackingNumberDraft.trim();
+        if (trackingNumberFieldId && nextTrackingNumber.length > TRACKING_NUMBER_MAX_LENGTH) {
+            showToast(`Tracking Number can't exceed ${TRACKING_NUMBER_MAX_LENGTH} characters.`, "error");
+            return;
+        }
 
         setIsSaving(true);
 
@@ -883,6 +905,10 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                 }
                 : {}),
             ...(isInternalUser ? { internalCc: editValues.internalCc.map(id => ({ accountId: id })) } : {}),
+            ...(trackingNumberFieldId ? { tracking_number: nextTrackingNumber || null } : {}),
+            ...(isInternalUser && canEditEmailList
+                ? { email_list: emailList.length > 0 ? formatEmailListForJira(emailList) : null }
+                : {}),
             ...(canEditReporter && editValues.requesterAccountId !== (ticket.requesterId || ticket.requester)
                 ? (() => {
                     const opt = userOptions.find(o => o.value === editValues.requesterAccountId || o.name === editValues.requesterAccountId);
@@ -993,12 +1019,15 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                     internalPriorityId: editValues.internalPriorityId,
                     productL1: productParentOptions.find(o => o.value === editValues.productL1)?.label || editValues.productL1,
                     productL2: (productChildOptions[editValues.productL1] || []).find(o => o.value === editValues.productL2)?.label || editValues.productL2,
-                    emailList: emailList,
+                    ...(trackingNumberFieldId ? { trackingNumber: nextTrackingNumber || null } : {}),
+                    ...(isInternalUser && canEditEmailList ? { emailList } : {}),
                 };
 
                 setTicket(updatedTicket);
                 onUpdateTicket(updatedTicket);
                 setIsEditing(false);
+                setInlineEditField(null);
+                setTrackingNumberDraft(updatedTicket.trackingNumber || "");
                 if (labelWarning) {
                     showToast(`Ticket updated, but ${labelWarning}`, 'warning');
                 } else {
@@ -1259,7 +1288,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                     )}
 
                     {/* Priority */}
-                    {!isEvalRequest && (
+                    {!isEvalRequest && !isTrainingRequest && (
                         <>
                             <Flex direction="column" gap="xs" className={itemBorderClass}>
                                 <Flex direction='column' gap='xs'>
@@ -1368,7 +1397,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                     )}
 
                     {/* Product L1 & L2 (Editable for Agents Only, read-only for customers) */}
-                    {!isEvalRequest && !isAccessRequest && (
+                    {!isEvalRequest && !isAccessRequest && !isTrainingRequest && (
                         <>
                             <Flex direction="column" gap="xs" className={itemBorderClass}>
                                 <Flex direction='column' gap='xs'>
@@ -1434,7 +1463,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                     <Space direction="vertical" size={isEditing ? "lg" : "md"} className="w-full">
                         {!isGfEvalRequest && (
                             <Flex direction='column' gap='xs' className={`${itemBorderClass} group`}>
-                                <Text size="xs" color="neutral-400" weight="bold" uppercase leading='none' tracking="wider">{isEvalRequest ? "Requester Email" : "Requester"}</Text>
+                                <Text size="xs" color="neutral-400" weight="bold" uppercase leading='none' tracking="wider">{isEvalOrTraining ? "Requester Email" : "Requester"}</Text>
                                 {(!isEditing || !canEditReporter) && inlineEditField !== 'requesterAccountId' ? (
                                     <Flex
                                         align="center"
@@ -1442,7 +1471,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                                         className={canEditReporter ? "cursor-pointer" : ""}
                                         onClick={canEditReporter ? () => setInlineEditField('requesterAccountId') : undefined}
                                     >
-                                        {!isEvalRequest && (
+                                        {!isEvalOrTraining && (
                                             <Avatar
                                                 size="sm"
                                                 name={ticket.requester || ticket.requesterEmail || ''}
@@ -1452,14 +1481,14 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                                         {ticket.requesterEmail ? (
                                             <Tooltip content={ticket.requesterEmail}>
                                                 <Text size="sm" weight="normal" className="break-all">
-                                                    {isEvalRequest
+                                                    {isEvalOrTraining
                                                         ? (ticket.requesterEmail || ticket.requester)
                                                         : (ticket.requester || ticket.requesterEmail || "—")}
                                                 </Text>
                                             </Tooltip>
                                         ) : (
                                             <Text size="sm" weight="normal" className="break-all">
-                                                {isEvalRequest
+                                                {isEvalOrTraining
                                                     ? (ticket.requesterEmail || ticket.requester)
                                                     : (ticket.requester || ticket.requesterEmail || "—")}
                                             </Text>
@@ -1490,7 +1519,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                                 )}
                             </Flex>
                         )}
-                        {isEvalRequest && (
+                        {isEvalOrTraining && (
                             <>
                                 <Flex direction='column' gap='xs' className={itemBorderClass}>
                                     <Text size="xs" color="neutral-400" weight="bold" uppercase leading='none' tracking="wider">Requester First Name</Text>
@@ -1502,7 +1531,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                                 </Flex>
                             </>
                         )}
-                        {ticket.supportRequestType && (
+                        {ticket.supportRequestType && !isTrainingRequest && (
                             <Flex direction='column' gap='xs' className={itemBorderClass}>
                                 <Text size="xs" color="neutral-400" weight="bold" uppercase leading='none' tracking="wider">Request Type</Text>
                                 <Text size="sm" weight="normal" className="break-all">{ticket.supportRequestType}</Text>
@@ -1523,7 +1552,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
 
 
                     {/* Watchers */}
-                    {!isEvalRequest && !isAccessRequest && (
+                    {!isEvalRequest && !isAccessRequest && !isTrainingRequest && (
                         <Flex direction="column" gap="xs" className={itemBorderClass}>
                             <Flex direction='column' gap='sm'>
                                 <Text size="xs" color="neutral-400" weight="bold" uppercase leading='none' tracking="wider">Watchers</Text>
@@ -1597,7 +1626,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                     )}
 
                     {/* Internal CC */}
-                    {isInternalUser && !isAccessRequest && (
+                    {isInternalUser && !isAccessRequest && !isTrainingRequest && (
                         <Flex direction="column" gap="xs" className={itemBorderClass}>
                             <Flex direction='column' gap='sm'>
                                 <Text size="xs" color="neutral-400" weight="bold" uppercase leading='none' tracking="wider">Internal CC</Text>
@@ -1652,7 +1681,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                     )}
 
                     {/* Email List (Agent-only) */}
-                    {isInternalUser && (
+                    {isInternalUser && !isTrainingRequest && (
                         <Flex direction="column" gap="xs" className={itemBorderClass}>
                             <Flex direction='column' gap='sm'>
                                 <Text size="xs" color="neutral-400" weight="bold" uppercase leading='none' tracking="wider">Email List</Text>
@@ -1713,7 +1742,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                     )}
 
                     {/* Site ID */}
-                    {ticket.siteId && (
+                    {ticket.siteId && !isTrainingRequest && (
                         <Flex direction='column' gap='xs' className={itemBorderClass}>
                             <Text size="xs" color="neutral-400" weight="bold" uppercase leading='none' tracking="wider">Site ID</Text>
                             <Text size="sm" weight="normal" className="break-all">{ticket.siteId}</Text>
@@ -1784,10 +1813,10 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                     )}
 
                     {/* Tracking Number */}
-                    {trackingNumberFieldId && (
+                    {trackingNumberFieldId && !isTrainingRequest && (
                         <Flex direction='column' gap='xs'>
                             <Text size="xs" color="neutral-400" weight="bold" uppercase leading='none' tracking="wider">Tracking Number</Text>
-                            {inlineEditField !== 'trackingNumber' ? (
+                            {!isEditing && inlineEditField !== 'trackingNumber' ? (
                                 <Flex align="center" gap="sm">
                                     {ticket.trackingNumber && (
                                         <Text size="sm" weight="medium" className="break-all">
@@ -1821,7 +1850,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                                         disabled={isSaving}
                                         error={trackingNumberDraft.length > TRACKING_NUMBER_MAX_LENGTH ? `Tracking Number can't exceed ${TRACKING_NUMBER_MAX_LENGTH} characters.` : undefined}
                                     />
-                                    <Flex gap="sm" justify="end" className="mt-2">
+                                    {!isEditing && <Flex gap="sm" justify="end" className="mt-2">
                                         <Button size="xs" variant="ghost" onClick={() => handleInlineCancel('trackingNumber')} disabled={isSaving}>Cancel</Button>
                                         <Button
                                             size="xs"
@@ -1832,7 +1861,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                                         >
                                             Save
                                         </Button>
-                                    </Flex>
+                                    </Flex>}
                                 </FormItem>
                             )}
                         </Flex>
@@ -1847,7 +1876,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                     )}
 
                     {/* ECCN — Eval requests only, GTC-authorized viewers only */}
-                    {isGtc && !isGfEvalRequest && ticket.eccn && (
+                    {isGtc && !isGfEvalRequest && !isTrainingRequest && ticket.eccn && (
                         <Flex direction='column' gap='xs' className={itemBorderClass}>
                             <Text size="xs" color="neutral-400" weight="bold" uppercase leading='none' tracking="wider">Eval Product ECCN</Text>
                             <Text size="sm" weight="normal" className="break-all">{ticket.eccn.eccn || "N/A"}</Text>

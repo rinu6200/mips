@@ -57,6 +57,7 @@ export interface UseTicketServiceReturn {
   createTicket: (data: CreateTicketRequest) => Promise<Ticket | null>;
   createEvalRequest: (data: any) => Promise<any | null>;
   createGFEvalRequest: (data: any) => Promise<any | null>;
+  createTrainingRequest: (data: any) => Promise<any | null>;
 
   addComment: (ticketId: string, content: string, attachments?: File[], isPublic?: boolean, existingFiles?: string[], standardFileNames?: string[]) => Promise<{ success: boolean; message?: string }>;
   updateComment: (ticketId: string, commentId: string, content: string, attachments?: File[], existingFiles?: string[], keptAttachmentIds?: string[], standardFileNames?: string[], deletedAttachmentIds?: string[]) => Promise<{ success: boolean; message?: string }>;
@@ -106,15 +107,15 @@ export function useTicketService(): UseTicketServiceReturn {
         throw new Error("Not authenticated");
       }
       if (response.status === 403) {
-        const data = await response.json();
-        throw new Error(data.detail || data.message || "No organization access");
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || data.message || data.error || "No organization access");
       }
       if (response.status === 404) {
         throw new Error("Ticket not found");
       }
       if (response.status === 503) {
-        const data = await response.json();
-        throw new Error(data.message || "Not configured");
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.message || data.error || data.detail || "Not configured");
       }
       const errorData = await response.json().catch(() => ({}));
       logger.error(`--- [API ERROR] ${response.status} ${response.url}:`, errorData);
@@ -298,6 +299,35 @@ export function useTicketService(): UseTicketServiceReturn {
       } catch (err: any) {
         setError(err.message || "Failed to create GF eval request");
         return null;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [fetchTickets],
+  );
+
+  const createTrainingRequest = useCallback(
+    async (trainingData: any): Promise<any | null> => {
+      setLoading(true);
+      setError(null);
+
+      try {
+        const response = await http.post("/api/jira/training-request", trainingData);
+
+        const data = await handleResponse<any>(response, 'create');
+
+        if (data.success) {
+          await fetchTickets();
+          return data;
+        } else {
+          const message = data.error || data.message || "Failed to create training request";
+          setError(message);
+          return { success: false, error: message };
+        }
+      } catch (err: any) {
+        const message = err.message || "Failed to create training request";
+        setError(message);
+        return { success: false, error: message };
       } finally {
         setLoading(false);
       }
@@ -1109,6 +1139,7 @@ export function useTicketService(): UseTicketServiceReturn {
     createTicket,
     createEvalRequest,
     createGFEvalRequest,
+    createTrainingRequest,
 
     updateTicket,
     addComment,

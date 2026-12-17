@@ -1,3 +1,6 @@
+from email import policy
+from email.parser import BytesParser
+
 import pytest
 from unittest.mock import MagicMock, patch
 from services.ses_service import (
@@ -86,6 +89,58 @@ def test_send_email_sync_standard_email_without_inline():
 
         assert len(responses) == 1
         assert responses[0]["MessageId"] == "STD-RAW-MSG"
+
+def test_send_email_sync_uses_configured_from_and_reply_to_headers(monkeypatch):
+    sender = "no-reply@atlasportal.mips.com"
+    reply_to = "local-case-replies@atlasportal.mips.com"
+    monkeypatch.setenv("SES_VERIFIED_EMAIL", sender)
+    monkeypatch.setenv("SES_REPLY_TO_EMAIL", reply_to)
+
+    with patch("services.ses_service.ses_client") as mock_ses:
+        mock_ses.send_raw_email.return_value = {"MessageId": "RAW-MSG"}
+
+        send_email_sync(
+            to_email=["to@example.com"],
+            subject="Plain email",
+            html_body="<p>Body</p>",
+        )
+        send_email_sync(
+            to_email=["to@example.com"],
+            subject="Email with inline image",
+            html_body="<p><img src='cid:logo'></p>",
+            inline_images={"logo": (b"image-bytes", "image/png", "logo.png")},
+        )
+
+        assert mock_ses.send_raw_email.call_count == 2
+        for call in mock_ses.send_raw_email.call_args_list:
+            message = BytesParser(policy=policy.default).parsebytes(
+                call.kwargs["RawMessage"]["Data"]
+            )
+            assert message["From"] == sender
+            assert message["Reply-To"] == reply_to
+            assert call.kwargs["Source"] == sender
+
+def test_send_email_sync_fallback_uses_configured_from_and_reply_to(monkeypatch):
+    sender = "no-reply@atlasportal.mips.com"
+    reply_to = "local-case-replies@atlasportal.mips.com"
+    monkeypatch.setenv("SES_VERIFIED_EMAIL", sender)
+    monkeypatch.setenv("SES_REPLY_TO_EMAIL", reply_to)
+
+    with patch("services.ses_service.ses_client") as mock_ses:
+        mock_ses.send_raw_email.side_effect = RuntimeError("raw send unavailable")
+        mock_ses.send_email.return_value = {"MessageId": "FALLBACK-MSG"}
+
+        responses = send_email_sync(
+            to_email=["to@example.com"],
+            subject="Fallback email",
+            html_body="<p>Body</p>",
+            inline_images={"logo": (b"image-bytes", "image/png", "logo.png")},
+        )
+
+        assert responses == [{"MessageId": "FALLBACK-MSG"}]
+        fallback_call = mock_ses.send_email.call_args.kwargs
+        assert fallback_call["Source"] == sender
+        assert fallback_call["ReplyToAddresses"] == [reply_to]
 
 def test_send_email_sync_batch_exception():
     with patch("services.ses_service.ses_client") as mock_ses:

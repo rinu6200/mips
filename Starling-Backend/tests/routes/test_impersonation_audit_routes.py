@@ -158,6 +158,30 @@ def test_partial_email_search_and_cursor_for_super_admin():
         assert kwargs["limit"] == 100
 
 
+def test_session_listing_uses_summaries_and_preserves_caller_scope():
+    app.dependency_overrides[_require_admin] = lambda: {
+        "mail": "cae@mips.com", "role": "group_admin",
+    }
+    with patch("routes.impersonation_audit.get_impersonation_audit_service") as mock_get_svc:
+        service = mock_get_svc.return_value
+        summary = {
+            "sessionId": "newest-session", "eventType": EVENT_SESSION_START,
+            "summary": {"endedAt": "2026-12-01T10:05:00Z", "pageCount": 100, "blockedCount": 0},
+        }
+        service.list_session_summaries.return_value = ([summary], {"pk": "next-session"})
+        response = client.get("/api/admin/impersonation-audit", params={
+            "sessions_only": "true", "partial_match": "true", "limit": 20,
+            "cae_email": "other", "customer_email": "@acme.com",
+        })
+        assert response.status_code == 200
+        assert response.json()["items"] == [summary]
+        kwargs = service.list_session_summaries.call_args.kwargs
+        assert kwargs["limit"] == 20
+        assert kwargs["cae_email"] == "cae@mips.com"
+        assert kwargs["customer_email_search"] == "@acme.com"
+        service.list_sessions.assert_not_called()
+
+
 def test_partial_email_search_cannot_override_caller_scoping():
     app.dependency_overrides[_require_admin] = lambda: {
         "mail": "cae@mips.com", "role": "group_admin",

@@ -1,6 +1,8 @@
 import React from "react";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { TicketHeader } from "@/components/tickets/TicketHeader";
+import { getCustomerStatusExplanationText } from "@/components/tickets/CustomerStatusInfoIcon";
+import { getTicketStatusVariant } from "@/utils/ticketStatus";
 import { useTicketService } from "@/hooks/useTicketService";
 import { useUserSession } from "@/hooks/useUserSession";
 import { useToast } from "@/components/ui";
@@ -295,5 +297,50 @@ describe("TicketHeader", () => {
 
     const statusBadge = screen.getByText("In Progress");
     expect(statusBadge).toHaveClass("cursor-not-allowed");
+  });
+
+  it("restricts Pending Online-Training Approval status transitions using canApproveOnlineTraining from backend config", async () => {
+    mockFetchTransitions.mockResolvedValue([
+      { id: "21", name: "Approve", to: { name: "Online-Training Approved" } },
+      { id: "22", name: "Decline", to: { name: "Declined" } },
+    ]);
+
+    const trainingTicket = {
+      ...mockTicket,
+      id: "TEST-TRN-1",
+      requestType: "Training Request",
+      requestTypeId: "999",
+      status: "Pending Online-Training Approval",
+    };
+
+    (useUserSession as jest.Mock).mockReturnValue({
+      user: { username: "agent@example.com", email: "agent@example.com", accountType: "atlassian" },
+    });
+
+    // Non-approver agent: dropdown is disabled
+    let r1: any;
+    await act(async () => {
+      r1 = render(<TicketHeader ticket={trainingTicket} trainingRequestTypeId="999" canApproveOnlineTraining={false} />);
+    });
+    expect(screen.getByText("Pending Online-Training Approval")).toHaveClass("cursor-not-allowed");
+    r1.unmount();
+
+    // Authorized BU approver: dropdown is enabled
+    let r2: any;
+    await act(async () => {
+      r2 = render(<TicketHeader ticket={trainingTicket} trainingRequestTypeId="999" canApproveOnlineTraining={true} />);
+    });
+    expect(screen.getByText("Pending Online-Training Approval")).not.toHaveClass("cursor-not-allowed");
+    r2.unmount();
+  });
+
+  it("maps Online Training workflow statuses to badge variants and customer status explanations", () => {
+    expect(getTicketStatusVariant("Pending Online-Training Approval")).toBe("amber-light");
+    expect(getTicketStatusVariant("Waiting for Info")).toBe("info-light");
+    expect(getTicketStatusVariant("Online-Training Approved")).toBe("success-light");
+
+    expect(getCustomerStatusExplanationText("Pending Online-Training Approval")).toMatch(/Online Training Business Unit/i);
+    expect(getCustomerStatusExplanationText("Waiting for Info")).toMatch(/Additional information/i);
+    expect(getCustomerStatusExplanationText("Online-Training Approved")).toMatch(/approved/i);
   });
 });

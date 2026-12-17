@@ -13,18 +13,18 @@ export function ConfiguratorConfigsSkeleton({
 }: {
   hideProjectFilter?: boolean;
 }) {
-  const filterCount = hideProjectFilter ? 3 : 4;
+  const filterCount = hideProjectFilter ? 3 : 5;
   const filterGridClass = hideProjectFilter
     ? 'grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:flex-1'
-    : 'grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 xl:flex-1';
+    : 'grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5 xl:flex-1';
 
   return (
     <div className="animate-pulse" role="status" aria-label="Loading configurations">
-      <div className="mb-4 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="w-full min-w-0 lg:max-w-sm lg:shrink-0">
+      <div className="mb-4 flex flex-col gap-4 2xl:flex-row 2xl:items-end 2xl:justify-between">
+        <div className="w-full min-w-0 2xl:max-w-sm 2xl:shrink-0">
           <ConfiguratorSkeletonBar className="h-10 w-full" />
         </div>
-        <div className="flex w-full min-w-0 flex-col gap-3 xl:flex-row xl:items-end xl:justify-end xl:gap-3 lg:flex-1">
+        <div className="flex w-full min-w-0 flex-col gap-3 xl:flex-row xl:items-end xl:justify-end xl:gap-3 2xl:flex-1">
           <div className={filterGridClass}>
             {Array.from({ length: filterCount }).map((_, i) => (
               <ConfiguratorSkeletonBar key={i} className="h-10 w-full" />
@@ -104,25 +104,6 @@ export function ConfiguratorCompareConfigsSkeleton({ count = 8 }: { count?: numb
               <ConfiguratorSkeletonBar className="h-5 w-14 shrink-0 rounded-full" />
             </div>
             <ConfiguratorSkeletonBar className="mt-2 h-3 w-44 max-w-[75%]" />
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Row list placeholder for Open Another Config dialog. */
-export function ConfiguratorDialogListSkeleton({ rows = 5 }: { rows?: number }) {
-  return (
-    <ul className="flex flex-col gap-2 pt-2" role="status" aria-label="Loading configurations">
-      {Array.from({ length: rows }).map((_, i) => (
-        <li key={i} className="rounded-lg border border-border px-3 py-2.5">
-          <div className="flex animate-pulse gap-3">
-            <ConfiguratorSkeletonBar className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" />
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <ConfiguratorSkeletonBar className="h-4 w-40 max-w-full" />
-              <ConfiguratorSkeletonBar className="h-3 w-56 max-w-full" />
-            </div>
           </div>
         </li>
       ))}

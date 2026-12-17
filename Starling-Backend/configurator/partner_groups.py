@@ -1,11 +1,12 @@
 """
 Parse Entra security group display names for configurator access.
 
-Expected shape (no hyphens inside logoName or ipId):
+Expected shape (no hyphens inside any segment):
 
-    partner-{logoName}-{ipId}-{logoId}
+    partner-<logoName>-<ipId>-<siteId>
 
-Examples: ``partner-logoX-ip2401-123456``, ``partner-tesla-ip8527-987654``.
+Examples: ``partner-logoX-ip2401-site123``, ``partner-tesla-pyrenees-987654``.
+Logos are identified by ``logoName``. ``siteId`` does not change the logo.
 """
 
 from __future__ import annotations
@@ -18,7 +19,6 @@ from typing import FrozenSet, Optional
 class PartnerGroupEntitlement:
     logo_name: str
     ip_id: str
-    logo_id: str
 
 
 def parse_partner_group_display_name(display_name: str) -> Optional[PartnerGroupEntitlement]:
@@ -32,14 +32,10 @@ def parse_partner_group_display_name(display_name: str) -> Optional[PartnerGroup
     parts = raw.split("-")
     if len(parts) != 4 or parts[0] != "partner":
         return None
-    logo_name, ip_id, logo_id = parts[1], parts[2], parts[3]
-    if not logo_name or not ip_id or not logo_id:
+    logo_name, ip_id, site_id = parts[1], parts[2], parts[3]
+    if not logo_name or not ip_id or not site_id:
         return None
-    return PartnerGroupEntitlement(
-        logo_name=logo_name,
-        ip_id=ip_id,
-        logo_id=logo_id,
-    )
+    return PartnerGroupEntitlement(logo_name=logo_name, ip_id=ip_id)
 
 
 def normalize_ip_id(ip_id: str) -> str:
@@ -51,34 +47,20 @@ def ip_allowed(ip_id: str, allowed: FrozenSet[str]) -> bool:
     return normalize_ip_id(ip_id) in allowed
 
 
-def logo_id_and_allowed_ip_ids_from_display_names(
+def logo_memberships_from_display_names(
     display_names: list[str],
-) -> tuple[Optional[str], FrozenSet[str]]:
+) -> dict[str, FrozenSet[str]]:
     """
-    From Graph group display names, derive the single ``logoId`` and allowed ipIds.
+    From Graph group display names, derive one set of IP ids per logo name.
 
-    - Ignores strings that do not parse as partner groups.
-    - If no partner groups: ``(None, frozenset())``.
-    - If more than one distinct ``logoId``: raises ``ValueError`` (caller maps to HTTP).
-    - Returns ``(logo_id, frozenset of normalized ip ids))`` for that logo.
+    Ignores strings that do not parse as partner groups. Returns an empty dict when
+    none match. IP products are normalized. Groups for the same logo at different
+    sites contribute IP products to that one logo.
     """
-    entitlements: list[PartnerGroupEntitlement] = []
+    ips_by_logo: dict[str, set[str]] = {}
     for name in display_names:
         parsed = parse_partner_group_display_name(name)
-        if parsed:
-            entitlements.append(parsed)
-
-    if not entitlements:
-        return None, frozenset()
-
-    logo_ids = {e.logo_id for e in entitlements}
-    if len(logo_ids) > 1:
-        raise ValueError(
-            "Multiple logoIds found in partner-* Entra groups; expected exactly one",
-        )
-
-    logo_id = next(iter(logo_ids))
-    ip_ids = frozenset(
-        normalize_ip_id(e.ip_id) for e in entitlements if e.logo_id == logo_id
-    )
-    return logo_id, ip_ids
+        if parsed is None:
+            continue
+        ips_by_logo.setdefault(parsed.logo_name, set()).add(normalize_ip_id(parsed.ip_id))
+    return {logo_name: frozenset(ip_ids) for logo_name, ip_ids in ips_by_logo.items()}

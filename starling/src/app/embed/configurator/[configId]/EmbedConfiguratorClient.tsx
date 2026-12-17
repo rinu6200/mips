@@ -136,6 +136,7 @@ export function EmbedConfiguratorClient({ configId }: { configId: string }) {
                   projectDisplayName: configuration.projectNameSnapshot ?? null,
                   configurationId: configuration.configurationId,
                   configurationName: configuration.name,
+                  logoId: configuration.logoId,
                   ipDisplayName: configuration.ipDisplayName ?? null,
                   configurationStatus: configuration.status,
                   authorEmail: configuration.authorEmail,
@@ -143,14 +144,17 @@ export function EmbedConfiguratorClient({ configId }: { configId: string }) {
                   configurationCreatedAt: configuration.createdAt,
                   configurationUpdatedAt: configuration.updatedAt,
                 }}
-                onConfigurationRenamed={(_id, name) => {
+                onConfigurationRenamed={(renamedId, name) => {
                   setConfiguration((prev) => (prev ? { ...prev, name } : prev));
                   setHeader({ title: name, createConfigHref: null });
+                  postStarling('saved', { configId: renamedId, name });
+                  if (formHasUnsavedChanges) postStarling('dirty', { configId: renamedId });
                 }}
                 onConfigurationSavedAs={(created) => {
                   router.replace(configuratorEmbedConfigUrl(created.configurationId));
                 }}
-                onConfigurationDeleted={() => {
+                onConfigurationDeleted={(deletedId) => {
+                  postStarling('deleted', { configId: deletedId });
                   router.replace(configuratorEmbedNewConfigPath());
                 }}
                 saveAsOpen={saveAsOpen}

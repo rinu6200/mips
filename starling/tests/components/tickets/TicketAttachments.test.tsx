@@ -788,7 +788,7 @@ describe('TicketAttachments Component', () => {
   });
 
   it('handles S3 attachments in Download All including presigned URL, duplicate names, and >100MB fallback', async () => {
-    const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => { });
     const s3Ticket: any = {
       ...mockTicket,
       attachments: [
@@ -857,7 +857,7 @@ describe('TicketAttachments Component', () => {
   });
 
   it('handles zip.generateAsync error in handleDownloadAll', async () => {
-    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => { });
     const JSZip = require('jszip');
     JSZip.mockImplementationOnce(() => ({
       folder: jest.fn().mockReturnThis(),

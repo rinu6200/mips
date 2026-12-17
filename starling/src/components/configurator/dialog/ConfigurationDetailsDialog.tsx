@@ -9,6 +9,7 @@ type ConfigurationDetailsDialogProps = {
   onClose: () => void;
   configurationName: string;
   projectName?: string | null;
+  logoId?: string | null;
   /** Product IP label from API (`ipDisplayName`), e.g. `I8500`. */
   ipDisplayName?: string | null;
   ownerDisplayName?: string | null;
@@ -31,6 +32,7 @@ export function ConfigurationDetailsDialog({
   onClose,
   configurationName,
   projectName,
+  logoId,
   ipDisplayName,
   ownerDisplayName,
   ownerEmail,
@@ -41,6 +43,7 @@ export function ConfigurationDetailsDialog({
 
   const name = configurationName.trim() || 'Untitled Config';
   const project = projectName?.trim() || '—';
+  const logo = logoId?.trim() || '—';
   const ip = ipDisplayName?.trim() || '—';
   const ownerName = ownerDisplayName?.trim() || '—';
   const email = ownerEmail?.trim() || '—';
@@ -59,6 +62,7 @@ export function ConfigurationDetailsDialog({
     >
       <div className="rounded-lg border border-border bg-muted/80 px-4">
         <DetailRow label="Name" value={name} />
+        <DetailRow label="Customer" value={logo} />
         <DetailRow label="Project" value={project} />
         <DetailRow label="IP type" value={ip} />
         <DetailRow label="Owner" value={ownerName} />

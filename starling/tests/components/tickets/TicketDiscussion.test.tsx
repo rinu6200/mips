@@ -117,6 +117,16 @@ jest.mock('@/components/tickets/EvaluationAgreementModal', () => ({
     ) : null,
 }));
 
+jest.mock('@/components/tickets/TrainingNDAModal', () => ({
+  TrainingNDAModal: ({ isOpen, onClose, version }: any) =>
+    isOpen ? (
+      <div role="dialog" aria-label="Training NDA Modal">
+        <span>NDA Version: {version}</span>
+        <button onClick={onClose}>Close NDA</button>
+      </div>
+    ) : null,
+}));
+
 // Mock Lucide icons
 jest.mock('lucide-react', () => {
   return new Proxy({}, {
@@ -1261,5 +1271,27 @@ describe('TicketDiscussion Component', () => {
 
     global.fetch = originalFetch;
     global.File = originalFile;
+  });
+
+  it('renders Non-Disclosure Agreement as a clickable link that opens TrainingNDAModal', () => {
+    const ticketWithNdaComment = createMockTicket({
+      messages: [
+        {
+          id: 'nda-msg-1',
+          author: { name: 'Jane Doe', email: 'jane.doe@example.com', initials: 'JD', backgroundColor: '#2563EB' },
+          timestamp: '2026-12-09',
+          content:
+            'jane.doe@example.com accepted the Non-Disclosure Agreement on Dec 9, 2026, 10:00:00 AM GMT+5:30 (Agreement Version: Dec 7, 2026)',
+        },
+      ],
+    });
+
+    render(<TicketDiscussion ticket={ticketWithNdaComment} />);
+
+    const ndaLink = screen.getByRole('button', { name: 'Non-Disclosure Agreement' });
+    fireEvent.click(ndaLink);
+
+    expect(screen.getByRole('dialog', { name: 'Training NDA Modal' })).toBeInTheDocument();
+    expect(screen.getByText('NDA Version: Dec 7, 2026')).toBeInTheDocument();
   });
 });

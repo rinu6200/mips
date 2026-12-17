@@ -20,6 +20,7 @@ import {
   ConfiguratorCompareConfigsToolbarSkeleton,
 } from '@/components/configurator/ConfiguratorSkeleton';
 import { fetchConfiguratorConfigurations, fetchIpAccess } from '@/utils/configurator/api';
+import { allAllowedIpTypes } from '@/utils/configurator/logoAccess';
 import { mapConfigurationReadToMyConfigRow } from '@/utils/configurator/myConfigsMapping';
 import { mapIpFamilyConfigToMyConfigRow } from '@/utils/configurator/ppa/mapLibraryConfig';
 import { formatConfiguratorShortDate } from '@/utils/configurator/format';
@@ -179,7 +180,7 @@ export function CompareConfigsDialog({
     void (async () => {
       try {
         const access = await fetchIpAccess();
-        const ips = (access.allowedIpTypes ?? [])
+        const ips = allAllowedIpTypes(access)
           .map((entry) => entry.ipId.trim())
           .filter(Boolean);
         const results = await Promise.allSettled(

@@ -3,12 +3,20 @@ import { render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import ProductDetailClient from "../../../src/components/download-hub/ProductDetailClient";
 import { useProgressiveProductDetail } from "@/data/downloadHub/useProgressiveProductDetail";
+import { cancelSiteLoad, startSiteLoad } from "@/data/downloadHub/siteLoadMonitoring";
+import { trackDatadogAction } from "@/lib/datadog";
+
+let mockSiteId = "";
 
 jest.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mockSiteId ? { siteId: mockSiteId } : {}),
   usePathname: () => "/download-hub",
   useParams: () => ({}),
   useRouter: () => ({ push: jest.fn() }),
+}));
+
+jest.mock("@/lib/datadog", () => ({
+  trackDatadogAction: jest.fn(),
 }));
 
 const showToastMock = jest.fn();
@@ -23,6 +31,7 @@ jest.mock("../../../src/components/ui", () => ({
   Text: ({ children, as: As = "span" }: any) => <As>{children}</As>,
   Badge: ({ children }: any) => <span>{children}</span>,
   IconBadge: ({ icon: Icon }: any) => <span><Icon /></span>,
+  Empty: ({ heading }: any) => <div>{heading}</div>,
   Table: ({ children }: any) => <table>{children}</table>,
   THead: ({ children }: any) => <thead>{children}</thead>,
   TBody: ({ children }: any) => <tbody>{children}</tbody>,
@@ -48,7 +57,14 @@ const mockUseProgressiveProductDetail = useProgressiveProductDetail as jest.Mock
 
 describe("ProductDetailClient", () => {
   beforeEach(() => {
+    cancelSiteLoad();
     jest.clearAllMocks();
+    mockSiteId = "";
+  });
+
+  afterEach(() => {
+    cancelSiteLoad();
+    jest.restoreAllMocks();
   });
 
   it("shows loading state with skeleton placeholders", () => {
@@ -138,5 +154,91 @@ describe("ProductDetailClient", () => {
 
     render(<ProductDetailClient productId="" />);
     expect(screen.getByTestId("folder-component")).toBeInTheDocument();
+  });
+
+  it("measures first usable packages after the placeholder, only once", () => {
+    jest.spyOn(performance, "now").mockReturnValueOnce(100).mockReturnValue(1600);
+    mockSiteId = "SITE-1";
+    startSiteLoad(mockSiteId);
+
+    const placeholder = {
+      name: "Site SITE-1",
+      productId: "SITE-1",
+      components: [],
+      isStreaming: true,
+    };
+    mockUseProgressiveProductDetail.mockReturnValue({
+      data: placeholder, isLoading: false, isStreaming: true, error: null, isCurrentTarget: true,
+    });
+    const { rerender } = render(<ProductDetailClient productId="SITE-1" />);
+    expect(trackDatadogAction).not.toHaveBeenCalled();
+
+    mockUseProgressiveProductDetail.mockReturnValue({
+      data: {
+        ...placeholder,
+        components: [{ componentName: "Package A", folders: [{ version: "1", files: [{ name: "a", url: "/a" }] }] }],
+      },
+      isLoading: false, isStreaming: true, error: null, isCurrentTarget: true,
+    });
+    rerender(<ProductDetailClient productId="SITE-1" />);
+    expect(trackDatadogAction).toHaveBeenCalledWith("download_hub_site_load", {
+      site_id: "SITE-1", milestone: "first_content", outcome: "success", duration_ms: 1500,
+    });
+    rerender(<ProductDetailClient productId="SITE-1" />);
+    expect(trackDatadogAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("measures a completed empty result but not stale or direct visits", () => {
+    mockSiteId = "SITE-2";
+    const emptyResult = {
+      data: { name: "Site SITE-2", productId: "SITE-2", components: [], isStreaming: false },
+      isLoading: false, isStreaming: false, error: null, isCurrentTarget: false,
+    };
+    startSiteLoad(mockSiteId);
+    mockUseProgressiveProductDetail.mockReturnValue(emptyResult);
+    const { rerender } = render(<ProductDetailClient productId="SITE-2" />);
+    expect(trackDatadogAction).not.toHaveBeenCalled();
+
+    mockUseProgressiveProductDetail.mockReturnValue({ ...emptyResult, isCurrentTarget: true });
+    rerender(<ProductDetailClient productId="SITE-2" />);
+    expect(trackDatadogAction).toHaveBeenCalledWith("download_hub_site_load", expect.objectContaining({
+      site_id: "SITE-2", outcome: "success",
+    }));
+
+    jest.clearAllMocks();
+    rerender(<ProductDetailClient productId="SITE-2" />);
+    expect(trackDatadogAction).not.toHaveBeenCalled();
+  });
+
+  it("records failures separately and ignores a replaced site's result", () => {
+    startSiteLoad("SITE-1");
+    startSiteLoad("SITE-2");
+    expect(trackDatadogAction).toHaveBeenCalledWith("download_hub_site_load", expect.objectContaining({
+      site_id: "SITE-1", outcome: "cancelled",
+    }));
+    jest.clearAllMocks();
+
+    mockSiteId = "SITE-1";
+    mockUseProgressiveProductDetail.mockReturnValue({
+      data: null, isLoading: false, isStreaming: false, error: new Error("failed"), isCurrentTarget: true,
+    });
+    const { rerender } = render(<ProductDetailClient productId="SITE-1" />);
+    expect(trackDatadogAction).not.toHaveBeenCalled();
+
+    mockSiteId = "SITE-2";
+    rerender(<ProductDetailClient productId="SITE-2" />);
+    expect(trackDatadogAction).toHaveBeenCalledWith("download_hub_site_load", expect.objectContaining({
+      site_id: "SITE-2", outcome: "error",
+    }));
+  });
+
+  it("does not report a direct site URL without a selection", () => {
+    mockSiteId = "SITE-3";
+    mockUseProgressiveProductDetail.mockReturnValue({
+      data: { name: "Site 3", productId: "SITE-3", components: [], isStreaming: false },
+      isLoading: false, isStreaming: false, error: null, isCurrentTarget: true,
+    });
+    render(<ProductDetailClient productId="SITE-3" />);
+    expect(trackDatadogAction).not.toHaveBeenCalled();
   });
 });

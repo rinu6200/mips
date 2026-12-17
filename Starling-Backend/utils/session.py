@@ -27,6 +27,7 @@ def create_session_token(
     job_title: str = None,
     account_type: str = None,
     jira_account_id: str = None,
+    registration_pending: bool = False,
     is_impersonating: bool = False,
     impersonation_session_id: str = None,
 ) -> str:
@@ -64,6 +65,9 @@ def create_session_token(
         "created": int(now.timestamp() * 1000),
         "expiresAt": int(expires.timestamp() * 1000),
     }
+    if registration_pending:
+        # Invited user who has not completed registration; see middleware/registration_gate.py
+        payload["registrationPending"] = True
 
     if is_impersonating:
         payload["isImpersonating"] = True

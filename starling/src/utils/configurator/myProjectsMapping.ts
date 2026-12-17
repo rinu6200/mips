@@ -17,6 +17,7 @@ export function asConfiguratorProjectColorTag(
 export function mapProjectReadToConfiguratorProject(p: ProjectRead): ConfiguratorProject {
   return {
     id: p.projectId,
+    logoId: p.logoId,
     title: p.name,
     ...(p.description ? { description: p.description } : {}),
     ...(p.color ? { colorTag: asConfiguratorProjectColorTag(p.color) } : {}),

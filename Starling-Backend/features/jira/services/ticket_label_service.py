@@ -44,6 +44,7 @@ def _is_support_request_ticket(ticket: Dict[str, Any]) -> bool:
         str(settings.JIRA_EVAL_REQUEST_TYPE_ID or "").strip(),
         str(settings.JIRA_GF_EVAL_REQUEST_TYPE_ID or "").strip(),
         str(settings.JIRA_ACCESS_REQUEST_TYPE_ID or "").strip(),
+        str(getattr(settings, "JIRA_TRAINING_REQUEST_TYPE_ID", None) or "").strip(),
     } - {""}
     if ticket_req_type_id and ticket_req_type_id in non_support_ids:
         return False

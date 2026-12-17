@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 from utils.token_verification import verify_id_token, extract_user_info
 from utils.security import rate_limit, get_client_ip, is_valid_email
-from utils.graph_client import external_graph_client
+from utils.graph_client import GraphRequestError, external_extension_attribute, external_graph_client
 from utils.session import decode_session_token, require_session
 from utils.logger import logger
 from config.settings import settings
@@ -26,6 +26,13 @@ from services.admin_activity_logs_repo import get_admin_activity_logs_repo
 from services.group_membership_requests_repo import get_group_membership_requests_repo
 from services.partner_groups_repo import get_partner_groups_repo
 from services.siteid_name_mapping_repo import get_siteid_name_mapping_repo
+from services.customer_invitation_service import (
+    InvitationNotPending,
+    UserNotFound,
+    invited_user_attributes,
+    resend_customer_invitation,
+    send_customer_invitation,
+)
 from utils.jira_client import get_jira_client
 
 router = APIRouter()
@@ -83,7 +90,7 @@ class ListMembershipRequestsRequest(BaseModel):
 class ListAdminActivityLogsRequest(BaseModel):
     idToken: Optional[str] = None
     groupId: Optional[str] = None
-    action: Optional[Literal["add_user", "remove_user", "create_permission"]] = None
+    action: Optional[Literal["add_user", "remove_user", "create_permission", "resend_invitation"]] = None
     query: Optional[str] = None
     limit: Optional[int] = 50
     nextCursor: Optional[str] = None
@@ -104,8 +111,8 @@ class InviteUserRequest(BaseModel):
 
 class CreateCustomerLocalAccountRequest(BaseModel):
     idToken: Optional[str] = None
-    firstName: str
-    lastName: str
+    firstName: Optional[str] = None
+    lastName: Optional[str] = None
     email: str
     jobTitle: Optional[str] = None
     streetAddress: Optional[str] = None
@@ -113,6 +120,12 @@ class CreateCustomerLocalAccountRequest(BaseModel):
     state: Optional[str] = None
     postalCode: Optional[str] = None
     groupId: Optional[str] = None
+
+
+class ResendCustomerInvitationRequest(BaseModel):
+    idToken: Optional[str] = None
+    userId: str
+    groupId: str
 
 
 class AssignGroupToApplicationsRequest(BaseModel):
@@ -639,7 +652,7 @@ async def _get_user_details_by_id(user_id: str) -> Optional[Dict[str, Any]]:
 
 async def _log_admin_membership_activity(
     *,
-    action: Literal["add_user", "remove_user"],
+    action: Literal["add_user", "remove_user", "resend_invitation"],
     actor_email: str,
     actor_name: Optional[str],
     target_email: Optional[str],
@@ -1887,6 +1900,7 @@ async def list_agreement_acceptances(
     userEmail: Optional[str] = Query(None),
     limit: Optional[int] = Query(50),
     nextCursor: Optional[str] = Query(None),
+    agreementType: Optional[str] = Query("eval"),
 ):
     client_ip = get_client_ip(request)
     if not rate_limit(client_ip):
@@ -1895,6 +1909,10 @@ async def list_agreement_acceptances(
     # Any admin role (super_admin/group_admin/read_only_admin) can view - matches
     # existing "Audit Logs" admin nav access, no separate compliance role.
     await get_admin_context(request)
+
+    normalized_type = (agreementType or "eval").strip().lower()
+    if normalized_type not in ("eval", "training"):
+        raise HTTPException(status_code=400, detail="agreementType must be 'eval' or 'training'")
 
     next_key: Optional[Dict[str, Any]] = None
     if nextCursor:
@@ -1907,8 +1925,20 @@ async def list_agreement_acceptances(
             raise HTTPException(status_code=400, detail="Invalid nextCursor")
 
     limit = min(max(limit or 50, 1), 200)
-    from services.agreement_acceptance_audit_service import get_agreement_acceptance_audit_service
-    audit_service = get_agreement_acceptance_audit_service()
+    from services.agreement_acceptance_audit_service import (
+        get_agreement_acceptance_audit_service,
+        get_training_nda_audit_service,
+    )
+    try:
+        audit_service = (
+            get_training_nda_audit_service()
+            if normalized_type == "training"
+            else get_agreement_acceptance_audit_service()
+        )
+    except RuntimeError as exc:
+        logger.warning(f"[admin] [list_agreement_acceptances] unavailable agreementType={normalized_type}: {exc}")
+        raise HTTPException(status_code=503, detail=str(exc))
+
     items, last_key = audit_service.list_acceptances(
         limit=limit,
         next_key=next_key,
@@ -2219,6 +2249,11 @@ async def get_group_members(request: Request, body: AdminGroupMembersRequest):
         
         token = await external_graph_client.get_app_token()
 
+        member_fields = "id,displayName,mail,userPrincipalName,otherMails,identities,userType"
+        registration_status_attribute = external_extension_attribute("RegistrationStatus")
+        if registration_status_attribute:
+            member_fields += f",{registration_status_attribute}"
+
         all_members: List[Dict[str, Any]] = []
         next_link: Optional[str] = None
         page_count = 0
@@ -2232,7 +2267,7 @@ async def get_group_members(request: Request, body: AdminGroupMembersRequest):
                     url,
                     params=(
                         {
-                            "$select": "id,displayName,mail,userPrincipalName,otherMails,identities,userType",
+                            "$select": member_fields,
                             "$top": "999",
                         }
                         if not next_link
@@ -2264,6 +2299,10 @@ async def get_group_members(request: Request, body: AdminGroupMembersRequest):
                 "displayName": member.get("displayName") or "",
                 "mail": _resolve_graph_user_email(member),
                 "userType": member.get("userType") or "Member",
+                # "pending" / "completed" for users invited via Create Customer; None otherwise
+                "registrationStatus": (
+                    member.get(registration_status_attribute) if registration_status_attribute else None
+                ),
             }
             for member in unique_members.values()
         ]
@@ -2727,10 +2766,6 @@ async def create_customer_local_account(request: Request, body: CreateCustomerLo
         group_id = (body.groupId or "").strip() or None
         issuer = (settings.EXTERNAL_LOCAL_ACCOUNT_ISSUER or "starlingext.onmicrosoft.com").strip()
 
-        if not first_name:
-            raise HTTPException(status_code=400, detail="First name is required")
-        if not last_name:
-            raise HTTPException(status_code=400, detail="Last name is required")
         if not is_valid_email(email):
             raise HTTPException(status_code=400, detail="Invalid email address")
 
@@ -2742,6 +2777,7 @@ async def create_customer_local_account(request: Request, body: CreateCustomerLo
         # Only set companyName when a siteId can be derived from the selected site group.
         # Do not default customer accounts to MYORG.
         create_company_name: Optional[str] = None
+        selected_group_name: Optional[str] = None
         if group_id:
             selected_group_name = await _get_group_display_name(group_id)
             selected_site_id = _extract_site_id_from_group_name(selected_group_name or "")
@@ -2753,7 +2789,8 @@ async def create_customer_local_account(request: Request, body: CreateCustomerLo
         if _extract_email_domain(email) == "globalfoundries.com":
             create_company_name = "MYORG"
 
-        display_name = f"{first_name} {last_name}".strip()
+        # Names are optional: the user completes them during first-login registration.
+        display_name = f"{first_name} {last_name}".strip() or email.split("@")[0]
         logger.info(
             f"Admin {admin_ctx['mail']} creating local customer account for {email}; groupId={group_id or 'none'}"
         )
@@ -2767,8 +2804,8 @@ async def create_customer_local_account(request: Request, body: CreateCustomerLo
             target_user = await external_graph_client.create_local_account_user(
                 email=email,
                 display_name=display_name,
-                given_name=first_name,
-                surname=last_name,
+                given_name=first_name or None,
+                surname=last_name or None,
                 job_title=job_title,
                 issuer=issuer,
                 company_name=create_company_name,
@@ -2776,12 +2813,27 @@ async def create_customer_local_account(request: Request, body: CreateCustomerLo
                 city=body.city,
                 state=body.state,
                 postal_code=body.postalCode,
+                extra_attributes=invited_user_attributes(created_by=admin_ctx.get("mail") or ""),
             )
             created = True
 
         user_id = str((target_user or {}).get("id") or "")
         if not user_id:
             raise HTTPException(status_code=500, detail="Unable to resolve Entra user id for the customer account")
+
+        # Only newly created accounts get an invitation; existing users already have credentials.
+        invitation_result: Optional[Dict[str, Any]] = None
+
+        async def _send_invitation_once() -> Optional[Dict[str, Any]]:
+            nonlocal invitation_result
+            if created and invitation_result is None:
+                invitation_result = await send_customer_invitation(
+                    user_id=user_id,
+                    email=email,
+                    display_name=display_name,
+                    site_name=selected_group_name,
+                )
+            return invitation_result
 
         group_result: Optional[Dict[str, Any]] = None
         if group_id:
@@ -2816,6 +2868,8 @@ async def create_customer_local_account(request: Request, body: CreateCustomerLo
                     "postAddSync": queued_sync_result,
                 }
 
+                sent_invitation = await _send_invitation_once()
+
                 await _log_admin_membership_activity(
                     action="add_user",
                     actor_email=admin_ctx["mail"],
@@ -2827,8 +2881,11 @@ async def create_customer_local_account(request: Request, body: CreateCustomerLo
                     metadata={
                         "source": "create_customer_local_account",
                         "postAddSync": queued_sync_result,
+                        "invitationSent": bool(sent_invitation and sent_invitation.get("sent")),
                     },
                 )
+
+        invitation_result = await _send_invitation_once()
 
         message = (
             f"Customer local account created for {email}"
@@ -2837,6 +2894,12 @@ async def create_customer_local_account(request: Request, body: CreateCustomerLo
         )
         if group_result and group_result.get("success"):
             message += " and added to selected group"
+        if invitation_result:
+            message += (
+                ". Invitation email sent"
+                if invitation_result.get("sent")
+                else ". Invitation email could not be sent"
+            )
 
         return {
             "message": message,
@@ -2845,6 +2908,7 @@ async def create_customer_local_account(request: Request, body: CreateCustomerLo
             "userEmail": email,
             "displayName": (target_user or {}).get("displayName") if isinstance(target_user, dict) else display_name,
             "groupResult": group_result,
+            "invitation": invitation_result,
         }
 
     except HTTPException:
@@ -2852,6 +2916,78 @@ async def create_customer_local_account(request: Request, body: CreateCustomerLo
     except Exception as e:
         logger.error(f"Error creating customer local account: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to create customer local account")
+
+
+@router.post("/resend-customer-invitation")
+async def resend_customer_invitation_route(request: Request, body: ResendCustomerInvitationRequest):
+    """
+    Resend the invitation email to a customer whose registration is still pending (super admin only).
+    Resets the user's random password, so earlier invitation links stop working.
+    """
+    client_ip = get_client_ip(request)
+
+    if not rate_limit(_scoped_rate_limit_identifier(client_ip, "admin:resend-customer-invitation")):
+        raise HTTPException(status_code=429, detail="Too many requests")
+
+    try:
+        admin_ctx = await get_admin_context(request, body.idToken)
+        if admin_ctx.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Only super admins can resend customer invitations")
+
+        user_id = body.userId.strip()
+        group_id = body.groupId.strip()
+        if not user_id or not group_id:
+            raise HTTPException(status_code=400, detail="userId and groupId are required")
+
+        # Protects the customer's inbox regardless of which admin or IP resends
+        if not rate_limit(f"admin:resend-customer-invitation:user:{user_id}", max_requests=5, window_minutes=60):
+            raise HTTPException(
+                status_code=429,
+                detail="Too many invitations sent to this user. Please try again later.",
+            )
+
+        site_name = await _get_group_display_name(group_id)
+        try:
+            result = await resend_customer_invitation(user_id=user_id, site_name=site_name)
+        except UserNotFound:
+            raise HTTPException(status_code=404, detail="User not found")
+        except InvitationNotPending:
+            raise HTTPException(status_code=409, detail="This user has no pending registration")
+        except RuntimeError as e:
+            logger.error(f"Resend invitation not configured: {e}")
+            raise HTTPException(status_code=500, detail="Invitations are not configured")
+        except GraphRequestError as e:
+            logger.error(f"Graph rejected invitation resend for {user_id} (status {e.status_code})")
+            raise HTTPException(status_code=502, detail="Unable to reset the invitation. Please try again later.")
+
+        logger.info(f"Admin {admin_ctx['mail']} resent invitation to {result['email']} (sent={result.get('sent')})")
+        await _log_admin_membership_activity(
+            action="resend_invitation",
+            actor_email=admin_ctx["mail"],
+            actor_name=admin_ctx.get("displayName"),
+            target_email=result["email"],
+            target_name=None,
+            group_id=group_id,
+            ip_address=client_ip,
+            metadata={"invitationSent": bool(result.get("sent"))},
+        )
+
+        if not result.get("sent"):
+            # Earlier links are already invalid at this point; the admin can retry.
+            raise HTTPException(status_code=502, detail="Invitation email could not be sent. Please try again.")
+
+        return {
+            "message": f"Invitation email resent to {result['email']}",
+            "userId": user_id,
+            "userEmail": result["email"],
+            "invitation": {k: result[k] for k in ("sent", "invitationId", "expiresAt")},
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error resending customer invitation: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to resend invitation")
 
 
 @router.post("/assign-group-to-applications")
@@ -3240,6 +3376,91 @@ async def save_evaluation_agreement_upload(
         import traceback
         logger.error(f"Error processing evaluation agreement upload: {e}\n{traceback.format_exc()}")
         raise HTTPException(status_code=500, detail="Failed to process and save evaluation agreement upload.")
+
+
+@router.post("/training-nda/upload")
+async def save_training_nda_upload(
+    req_raw: Request,
+    file: UploadFile = File(...),
+    version: Optional[str] = Form(None),
+    idToken: Optional[str] = Form(None),
+    _: dict = Depends(require_session),
+):
+    """
+    Upload and parse Microsoft Word (.docx) Online Training Non-Disclosure Agreement, converting it to HTML
+    """
+    try:
+        client_ip = get_client_ip(req_raw)
+        if not rate_limit(client_ip):
+            raise HTTPException(status_code=429, detail="Too many requests")
+
+        admin_ctx = await get_admin_context(req_raw, idToken)
+        admin_email = admin_ctx.get("mail") or admin_ctx.get("email")
+        if admin_ctx.get("role") != "super_admin":
+            logger.warning(
+                f"[admin] [save_training_nda_upload] rejected non-super-admin "
+                f"email={admin_email} role={admin_ctx.get('role')}"
+            )
+            raise HTTPException(
+                status_code=403,
+                detail="Only super admins can upload the Online Training NDA",
+            )
+
+        filename = file.filename or ""
+        if not filename.lower().endswith(".docx"):
+            raise HTTPException(
+                status_code=400,
+                detail="Only Microsoft Word (.docx) files are supported. Please convert your file to .docx before uploading."
+            )
+
+        max_upload_bytes = 10 * 1024 * 1024  # 10 MB
+        file_bytes = await file.read(max_upload_bytes + 1)
+        if not file_bytes:
+            raise HTTPException(status_code=400, detail="The uploaded file is empty.")
+        if len(file_bytes) > max_upload_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail="Uploaded NDA document exceeds the 10 MB size limit.",
+            )
+
+        import io
+        import mammoth
+
+        try:
+            result = mammoth.convert_to_html(io.BytesIO(file_bytes))
+            html_content = result.value
+
+            if result.messages:
+                logger.info(f"Mammoth docx conversion warnings (training NDA): {result.messages}")
+        except Exception as e:
+            logger.error(f"Failed to parse training NDA docx using mammoth: {e}")
+            raise HTTPException(status_code=400, detail="Invalid docx file structure or file is corrupted.")
+
+        if version and version.strip():
+            version_str = version.strip()
+        else:
+            from datetime import datetime
+            now = datetime.now()
+            version_str = f"{now.strftime('%b')} {now.day}, {now.year}"
+
+        from services.training_nda_repo import NDAVersionExistsError, get_training_nda_repo
+        repo = get_training_nda_repo()
+        try:
+            repo.save_agreement(html_content, version_str)
+        except NDAVersionExistsError as conflict_err:
+            raise HTTPException(status_code=409, detail=str(conflict_err))
+        logger.info(
+            f"[admin] [save_training_nda_upload] ✓ uploaded by={admin_email} "
+            f"file='{filename}' version='{version_str}'"
+        )
+
+        return {"success": True, "version": version_str}
+    except HTTPException:
+        raise
+    except Exception as e:
+        import traceback
+        logger.error(f"Error processing training NDA upload: {e}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail="Failed to process and save training NDA upload.")
 
 
 @router.get("/groups/{group_id}/name")

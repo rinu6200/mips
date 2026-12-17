@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { TicketOrganization, TicketOrganizationResponse, JiraConfig } from "@/types/ticket";
 import { useUserSession } from "@/hooks/useUserSession";
 import { http } from "@/lib/http";
+import { COMPLETE_REGISTRATION_PATH } from "@/lib/registrationGate";
 
 interface JiraContextType {
   organizations: TicketOrganization[];
@@ -37,8 +38,11 @@ export function JiraProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // If user is not logged in yet, don't fetch but stop loading
-    if (!user) {
+    // If user is not logged in yet, or is restricted to the registration page
+    // (the backend refuses these calls until registration is complete), don't fetch but stop loading
+    const onRegistrationPage =
+      typeof window !== "undefined" && window.location.pathname.startsWith(COMPLETE_REGISTRATION_PATH);
+    if (!user || onRegistrationPage) {
       setLoading(false);
       return;
     }

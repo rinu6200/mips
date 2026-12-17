@@ -1,17 +1,17 @@
 """
 Configurator API: projects and configurations backed by DynamoDB.
 
-When ``logoId`` is unset (no ``partner-*`` Entra groups assigned):
+When the caller has no partner-group logos:
 - List endpoints return 200 with empty collections.
-- Single-resource GET returns 404 (does not reveal existence).
-- Mutations return 403.
+- A single project whose logo is not a membership is 404.
+- Creating a project under a logo they do not belong to is 403.
 """
 
 from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 from starlette.responses import Response
 
 from config.settings import settings
@@ -30,6 +30,7 @@ from configurator.schemas import (
     ConfigurationUpdateRequest,
     IpAccessResponse,
     IpTypeSummary,
+    LogoIpAccess,
     ProjectCreateRequest,
     ProjectDetailResponse,
     ProjectListResponse,
@@ -44,44 +45,47 @@ router = APIRouter(
 )
 
 
-def _logo_id_for_list(user: CurrentUser) -> str | None:
-    """Logo scope for collection reads; None yields empty lists."""
-    lid = user.get("logoId")
-    return lid if lid else None
-
-
-def _logo_id_for_write(user: CurrentUser) -> str:
-    """Logo scope for mutations; missing scope is a 403."""
-    lid = user.get("logoId")
-    if not lid:
+def _logo_ids_for_list(user: CurrentUser, logo_ids: list[str] | None) -> list[str]:
+    """Logos to query. An omitted list is every membership. Any other logo is 403."""
+    memberships = user.get("logos") or {}
+    requested = [logo_id.strip() for logo_id in (logo_ids or []) if logo_id and logo_id.strip()]
+    if not requested:
+        return list(memberships)
+    unknown = [logo_id for logo_id in requested if logo_id not in memberships]
+    if unknown:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="No partner Entra groups assigned for configurator access",
+            detail="Logo is not in your memberships",
         )
-    return lid
+    return list(dict.fromkeys(requested))
 
 
-def _logo_id_for_read_one(user: CurrentUser, *, resource: str) -> str:
-    """Logo scope for single-resource reads; missing scope is a 404."""
-    lid = user.get("logoId")
-    if not lid:
+def _require_member_logo(user: CurrentUser, logo_id: str) -> str:
+    """Logo for project create. Membership is checked before DynamoDB."""
+    if logo_id not in (user.get("logos") or {}):
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"{resource} not found",
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Logo is not in your memberships",
         )
-    return lid
+    return logo_id
 
 
-def _allowed_ip_types(
-    user: CurrentUser, ip_names: IpNamesRegistry
-) -> list[IpTypeSummary]:
+def _logo_access(user: CurrentUser, ip_names: IpNamesRegistry) -> dict[str, LogoIpAccess]:
+    """One entry per logo. IP types come from that logo's grants, not the flat union."""
     snap = ip_names.snapshot()
-    allowed: list[IpTypeSummary] = []
-    for ip_id in sorted(user.get("allowedIpIds", frozenset())):
-        record = snap.get_by_id(ip_id)
-        if record is not None:
-            allowed.append(IpTypeSummary(ipId=record.ip_id, displayName=record.display_name))
-    return allowed
+    logos: dict[str, LogoIpAccess] = {}
+    for logo_id, allowed_ip_ids in user.get("logos", {}).items():
+        allowed: list[IpTypeSummary] = []
+        for ip_id in sorted(allowed_ip_ids):
+            record = snap.get_by_id(ip_id)
+            if record is not None:
+                allowed.append(IpTypeSummary(ipId=record.ip_id, displayName=record.display_name))
+        logos[logo_id] = LogoIpAccess(
+            logoId=logo_id,
+            logoName=logo_id,
+            allowedIpTypes=allowed,
+        )
+    return logos
 
 
 @router.get(
@@ -97,9 +101,9 @@ def list_ip_access(
     """
     IP access entitlements for the signed-in user.
 
-    MIPS employees receive every published IP. Draft and archived IPs, and
-    callers who are not MIPS employees, require an Entra partner group for
-    that IP. ``entraGroupDisplayNames`` is populated in non-production only.
+    ``allowedIpTypesByLogo`` is keyed by logo name. Each entry lists the IP types
+    granted for that logo, including published IPs for a MIPS employee.
+    ``entraGroupDisplayNames`` is populated in non-production only.
     """
     entra_group_display_names: list[str] = []
     if settings.ENVIRONMENT != "production":
@@ -108,8 +112,7 @@ def list_ip_access(
         )
 
     return IpAccessResponse(
-        logoId=current_user.get("logoId"),
-        allowedIpTypes=_allowed_ip_types(current_user, ip_names),
+        allowedIpTypesByLogo=_logo_access(current_user, ip_names),
         entraGroupDisplayNames=entra_group_display_names,
     )
 
@@ -119,17 +122,20 @@ def list_ip_access(
     response_model=ProjectListResponse,
     status_code=status.HTTP_200_OK,
     summary="List projects",
-    response_description="All projects for the authenticated user's logo (Entra partner groups)",
+    response_description="Projects for the caller's logos, or for the requested logo names",
 )
 def list_projects(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     svc: Annotated[ConfiguratorService, Depends(get_configurator_service)],
+    logoIds: Annotated[list[str] | None, Query()] = None,
 ) -> ProjectListResponse:
-    """Return all projects for ``current_user.logoId`` (partition ``ORG#<logoId>``)."""
-    lid = _logo_id_for_list(current_user)
-    if not lid:
-        return ProjectListResponse(projects=[])
-    projects = svc.list_projects(lid)
+    """Return projects for every membership, or for the requested logo names."""
+    projects = [
+        project
+        for logo_id in _logo_ids_for_list(current_user, logoIds)
+        for project in svc.list_projects(logo_id)
+    ]
+    projects.sort(key=lambda project: project.updatedAt, reverse=True)
     return ProjectListResponse(projects=projects)
 
 
@@ -144,9 +150,9 @@ def create_project(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     svc: Annotated[ConfiguratorService, Depends(get_configurator_service)],
 ) -> ProjectRead:
-    """Create a project under the caller's logo; server sets id, owner, audit fields, and configuration count."""
+    """Create a project under ``body.logoId``. The caller must belong to that logo."""
     return svc.create_project(
-        _logo_id_for_write(current_user),
+        _require_member_logo(current_user, body.logoId),
         current_user,
         body.name,
         body.description,
@@ -165,9 +171,8 @@ def get_project(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     svc: Annotated[ConfiguratorService, Depends(get_configurator_service)],
 ) -> ProjectDetailResponse:
-    """Return one project and configurations the caller may view (same logo; IP-filtered)."""
-    lid = _logo_id_for_read_one(current_user, resource="Project")
-    project, configurations = svc.get_project_detail(lid, project_id, current_user)
+    """Return one project and the configurations visible under its logo's IP grants."""
+    project, configurations = svc.get_project_detail(current_user, project_id)
     return ProjectDetailResponse(project=project, configurations=configurations)
 
 
@@ -183,10 +188,8 @@ def patch_project(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     svc: Annotated[ConfiguratorService, Depends(get_configurator_service)],
 ) -> ProjectRead:
-    """Update name, description, and/or color for a project under your logo."""
-    return svc.update_project(
-        _logo_id_for_write(current_user), current_user, project_id, body
-    )
+    """Update name, description, and/or color. The project's logo must be a membership."""
+    return svc.update_project(current_user, project_id, body)
 
 
 @router.delete(
@@ -201,7 +204,7 @@ def delete_project(
     svc: Annotated[ConfiguratorService, Depends(get_configurator_service)],
 ) -> Response:
     """Delete a project only if it has no configurations (``configurationCount == 0``)."""
-    svc.delete_project(_logo_id_for_write(current_user), project_id)
+    svc.delete_project(current_user, project_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -214,12 +217,15 @@ def delete_project(
 def list_configurations(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     svc: Annotated[ConfiguratorService, Depends(get_configurator_service)],
+    logoIds: Annotated[list[str] | None, Query()] = None,
 ) -> ConfigurationListResponse:
-    """List configurations for the caller's logo (filtered by IP visibility)."""
-    lid = _logo_id_for_list(current_user)
-    if not lid:
-        return ConfigurationListResponse(configurations=[])
-    configurations = svc.list_configurations(lid, current_user)
+    """List configurations for every membership, or for the requested logo names."""
+    configurations = [
+        configuration
+        for logo_id in _logo_ids_for_list(current_user, logoIds)
+        for configuration in svc.list_configurations(logo_id, current_user)
+    ]
+    configurations.sort(key=lambda configuration: configuration.updatedAt, reverse=True)
     return ConfigurationListResponse(configurations=configurations)
 
 
@@ -234,9 +240,8 @@ def get_configuration(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     svc: Annotated[ConfiguratorService, Depends(get_configurator_service)],
 ) -> ConfigurationRead:
-    """Get a configuration by id if it exists under your logo and IP rules allow read."""
-    lid = _logo_id_for_read_one(current_user, resource="Configuration")
-    return svc.get_configuration(lid, configuration_id, current_user)
+    """Get a configuration by id when its logo is a membership and its IP is granted there."""
+    return svc.get_configuration(configuration_id, current_user)
 
 
 @router.post(
@@ -250,9 +255,8 @@ def create_configuration(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     svc: Annotated[ConfiguratorService, Depends(get_configurator_service)],
 ) -> ConfigurationRead:
-    """Create a draft configuration under a project for an allowed IP; increments the project's configuration count."""
+    """Create a draft configuration under a project. The project's logo supplies the scope."""
     return svc.create_configuration(
-        _logo_id_for_write(current_user),
         current_user,
         body.projectId,
         body.name,
@@ -274,9 +278,8 @@ def duplicate_configuration(
     svc: Annotated[ConfiguratorService, Depends(get_configurator_service)],
     body: ConfigurationDuplicateRequest = Body(default_factory=ConfigurationDuplicateRequest),
 ) -> ConfigurationRead:
-    """Duplicate a configuration; optional target project must be under the same logo."""
+    """Duplicate a configuration into a project the caller can access. The copy takes that project's logo."""
     return svc.duplicate_configuration(
-        _logo_id_for_write(current_user),
         current_user,
         configuration_id,
         body.targetProjectId,
@@ -297,7 +300,6 @@ def patch_configuration(
 ) -> ConfigurationRead:
     """Update name and/or config data; only the author may update. Refreshes GSI1 sort key."""
     return svc.update_configuration(
-        _logo_id_for_write(current_user),
         current_user,
         configuration_id,
         body.name,
@@ -317,5 +319,5 @@ def delete_configuration(
     svc: Annotated[ConfiguratorService, Depends(get_configurator_service)],
 ) -> Response:
     """Delete a draft configuration; only the author may delete. Decrements project count."""
-    svc.delete_configuration(_logo_id_for_write(current_user), current_user, configuration_id)
+    svc.delete_configuration(current_user, configuration_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

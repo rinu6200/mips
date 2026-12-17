@@ -78,10 +78,11 @@ Note: There is no AE -> Starling save message. Save stays in the Starling iframe
 | `starling:unauthorized` | — | Bad/missing token, or 401/403 on load or save |
 | `starling:ready` | `{ configId, name, readOnly }` | Config loaded and the editor is shown |
 | `starling:dirty` | `{ configId }` when the config already exists | Form has unsaved changes |
-| `starling:saved` | `{ configId }` | PATCH succeeded, or the first Save of a new embed config |
+| `starling:saved` | `{ configId, name? }` | PATCH succeeded, the first Save of a new embed config, or a rename. `name` is set when the configuration was renamed. |
 | `starling:save-failed` | `{ message }` | Validation failed, or create/update failed |
+| `starling:deleted` | `{ configId }` | The open configuration was deleted |
 
-Treat `starling:saved` as clearing dirty forms. Starling does not post a “clean” event.
+Treat `starling:saved` as clearing dirty forms. Starling does not post a “clean” event. A rename posts `starling:saved` for the name only. If the form still has unsaved changes, `starling:dirty` follows immediately.
 
 #### Example Host Listener:
 
@@ -113,7 +114,9 @@ window.addEventListener('message', (event) => {
 - Listen for `starling:ready-for-token` before sending the token. Starling retries if the listener attaches late.
 - Post message `{ type: 'atlasExplorer:token', accessToken }` with a current Entra access token (not a Starling session cookie).
 - Target `event.origin` from that request (the Starling origin).
-- Listen for `starling:ready`, `starling:dirty`, `starling:saved`, `starling:save-failed`, and `starling:unauthorized`.
+- Listen for `starling:ready`, `starling:dirty`, `starling:saved`, `starling:save-failed`, `starling:deleted`, and `starling:unauthorized`.
+- **Rename** is in the kebab. After the name is saved, the iframe posts `starling:saved` with `{ configId, name }`.
+- **Delete** is in the kebab. After the configuration is deleted, the iframe posts `starling:deleted` with `{ configId }`, then opens `/embed/configurator/new`.
 - **Save as...** is in the header next to Save (and in the kebab). After a copy is saved, the iframe navigates to `/embed/configurator/{newConfigurationId}` and posts `starling:ready` with that id.
 
 ---

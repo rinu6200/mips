@@ -28,12 +28,9 @@ import { ConfiguratorConfigActions } from '@/components/configurator/Configurato
 import type { ConfiguratorOpenAnotherConfigProps } from '@/components/configurator/ConfiguratorConfigActions';
 import { CreateProjectDialog, type CreateProjectPayload } from '@/components/configurator/dialog/CreateProjectDialog';
 import { ConfiguratorSkeletonBar } from '@/components/configurator/ConfiguratorSkeleton';
-import { API_ENDPOINTS } from '@/config/api';
-import { http } from '@/lib/http';
-import type { ProjectRead } from '@/types/configurator/configuratorApiSchemas';
 import { Badge, Button, useToast } from '@/components/ui';
 import { Tooltip } from '@/components/ui/Tooltip/Tooltip';
-import { updateConfiguration } from '@/utils/configurator/api';
+import { createConfiguratorProject, updateConfiguration } from '@/utils/configurator/api';
 
 const primaryHeaderActionClass =
   'inline-flex h-10 items-center justify-center rounded-lg border border-brand-primary bg-brand-primary px-4 text-base font-semibold text-white shadow-sm transition-all duration-200 hover:opacity-90 active:scale-[0.98]';
@@ -76,7 +73,6 @@ export function ConfiguratorSectionHeader() {
   const route = useMemo(() => parseConfiguratorRoute(pathname), [pathname]);
   const defaultProjectIdForDialog = projectIdFromConfiguratorRoute(route);
   const isConfiguratorHub = route.kind === 'hub';
-  const isProjectNewPath = route.kind === 'projectNew';
   const savedProjectConfig = savedProjectConfigFromRoute(route);
   const projectIdForStudio = projectIdForStudioRoute(route);
 
@@ -99,6 +95,7 @@ export function ConfiguratorSectionHeader() {
       projectDisplayName: projectDisplayName,
       configurationId: urlConfigId,
       configurationName: title.trim() || 'Untitled Config',
+      logoId: meta?.logoId ?? null,
       ipDisplayName: meta?.ipDisplayName ?? null,
       configurationStatus: meta?.status ?? null,
       authorEmail: meta?.authorEmail ?? null,
@@ -119,17 +116,15 @@ export function ConfiguratorSectionHeader() {
     return {
       projectId: projectIdForStudio,
       projectName: projectDisplayName,
-      draftIpDisplay: null,
-      isNewConfigRoute: isProjectNewPath,
       currentConfigId: savedProjectConfig?.configId ?? null,
-      currentTitle: title,
+      currentLogoId: config.logoId ?? config.studioSavedConfiguration?.logoId ?? null,
     };
   }, [
     projectIdForStudio,
     projectDisplayName,
-    isProjectNewPath,
     savedProjectConfig,
-    title,
+    config.logoId,
+    config.studioSavedConfiguration?.logoId,
   ]);
 
   const applyStudioTitleToHeader = useCallback(
@@ -387,27 +382,15 @@ export function ConfiguratorSectionHeader() {
                   open={createProjectOpen}
                   onClose={() => setCreateProjectOpen(false)}
                   onCreate={async (payload: CreateProjectPayload) => {
-                    const response = await http.post(API_ENDPOINTS.CONFIGURATOR_PROJECTS, {
+                    const created = await createConfiguratorProject({
+                      logoId: payload.logoId,
                       name: payload.title,
                       ...(payload.description ? { description: payload.description } : {}),
                       ...(payload.colorTag ? { color: payload.colorTag } : {}),
                     });
-
-                    const data = (await response.json().catch(() => null)) as ProjectRead | null;
-
-                    if (!response.ok) {
-                      const detail =
-                        data && typeof (data as any).detail === 'string' ? (data as any).detail : null;
-                      throw new Error(detail || `Failed to create project (${response.status})`);
-                    }
-
-                    if (!data?.projectId || !data?.name) {
-                      throw new Error('Project created, but response was missing required fields.');
-                    }
-
-                    rememberConfiguratorProjectInSession(data.projectId, data.name);
+                    rememberConfiguratorProjectInSession(created.projectId, created.name);
                     setHeader({ createConfigDisabled: false, createConfigDisabledReason: null });
-                    router.push(configuratorProjectPath(data.projectId));
+                    router.push(configuratorProjectPath(created.projectId));
                   }}
                 />
               ) : null}
@@ -416,16 +399,11 @@ export function ConfiguratorSectionHeader() {
           </div>
         </div>
       </div>
-      {configDialogsReady && projectIdForStudio ? (
+      {configDialogsReady && openAnotherConfigProps ? (
         <OpenProjectConfigsDialog
           open={projectConfigsOpen}
           onClose={() => setProjectConfigsOpen(false)}
-          projectId={projectIdForStudio}
-          projectName={projectDisplayName}
-          draftIpDisplay={null}
-          isNewConfigRoute={isProjectNewPath}
-          currentConfigId={savedProjectConfig?.configId ?? null}
-          currentTitle={title}
+          {...openAnotherConfigProps}
         />
       ) : null}
     </header>

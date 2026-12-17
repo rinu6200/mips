@@ -20,6 +20,14 @@ function configuratorError(data: unknown, fallback: string, status: number): Err
   return new Error(`${detail || fallback} (${status})`);
 }
 
+function configuratorListUrl(url: string, logoIds?: string[]): string {
+  const ids = (logoIds ?? []).map((id) => id.trim()).filter(Boolean);
+  if (ids.length === 0) return url;
+  const params = new URLSearchParams();
+  ids.forEach((id) => params.append('logoIds', id));
+  return `${url}?${params.toString()}`;
+}
+
 function configuratorFetch(url: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   if (!headers.has('Accept')) headers.set('Accept', 'application/json');
@@ -31,11 +39,12 @@ function configuratorFetch(url: string, init: RequestInit = {}): Promise<Respons
   return fetch(url, { ...init, credentials: 'include', headers });
 }
 
-/** GET /api/configurator/projects */
-export async function fetchConfiguratorProjects(): Promise<ProjectRead[]> {
-  const response = await configuratorFetch(API_ENDPOINTS.CONFIGURATOR_PROJECTS, {
-    method: 'GET',
-  });
+/** GET /api/configurator/projects. Omit `logoIds` to return every membership. */
+export async function fetchConfiguratorProjects(logoIds?: string[]): Promise<ProjectRead[]> {
+  const response = await configuratorFetch(
+    configuratorListUrl(API_ENDPOINTS.CONFIGURATOR_PROJECTS, logoIds),
+    { method: 'GET' }
+  );
 
   const data = (await response.json().catch(() => null)) as ProjectListResponse | null;
 
@@ -48,14 +57,22 @@ export async function fetchConfiguratorProjects(): Promise<ProjectRead[]> {
 
 /** POST /api/configurator/projects */
 export async function createConfiguratorProject(body: {
+  logoId: string;
   name: string;
   description?: string;
   color?: string;
 }): Promise<ProjectRead> {
+  const logoId = body.logoId.trim();
+  if (!logoId) throw new Error('Select a customer.');
   const response = await configuratorFetch(API_ENDPOINTS.CONFIGURATOR_PROJECTS, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({
+      logoId,
+      name: body.name,
+      ...(body.description ? { description: body.description } : {}),
+      ...(body.color ? { color: body.color } : {}),
+    }),
   });
 
   const data = (await response.json().catch(() => null)) as ProjectRead | null;
@@ -71,11 +88,12 @@ export async function createConfiguratorProject(body: {
   return data;
 }
 
-/** GET /api/configurator/configurations */
-export async function fetchConfiguratorConfigurations(): Promise<ConfigurationRead[]> {
-  const response = await configuratorFetch(API_ENDPOINTS.CONFIGURATOR_CONFIGURATIONS, {
-    method: 'GET',
-  });
+/** GET /api/configurator/configurations. Omit `logoIds` to return every membership. */
+export async function fetchConfiguratorConfigurations(logoIds?: string[]): Promise<ConfigurationRead[]> {
+  const response = await configuratorFetch(
+    configuratorListUrl(API_ENDPOINTS.CONFIGURATOR_CONFIGURATIONS, logoIds),
+    { method: 'GET' }
+  );
 
   const data = (await response.json().catch(() => null)) as ConfigurationListResponse | null;
 

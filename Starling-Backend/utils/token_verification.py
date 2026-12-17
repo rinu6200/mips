@@ -5,7 +5,7 @@ Port of TypeScript tokenVerification.ts
 
 import jwt
 from jwt import PyJWKClient
-from typing import Dict, Any, List, Optional, Union, Iterable
+from typing import Dict, Any, List, NamedTuple, Optional, Union, Iterable
 from config.settings import settings
 from utils.logger import logger
 from utils.graph_client import external_graph_client, resolve_graph_client_and_user_for_email
@@ -14,19 +14,87 @@ import re
 # Cache for JWKS clients per JWKS URI
 jwks_clients: Dict[str, PyJWKClient] = {}
 
+_TENANT_ID = (
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+)
+# v2 issuers. The CIAM alternative is one DNS label so a suffix such as
+# evil.ciamlogin.com.attacker.example cannot match.
+_V2_ISSUER = re.compile(
+    rf"^https://(?P<host>login\.microsoftonline\.com|(?P<ciam>[A-Za-z0-9-]+)\.ciamlogin\.com)"
+    rf"/(?P<tenant>{_TENANT_ID})/v2\.0/?$",
+    re.IGNORECASE,
+)
+# v1 access tokens. Keys are published on login.microsoftonline.com, not on sts.windows.net.
+_V1_ISSUER = re.compile(
+    rf"^https://sts\.windows\.net/(?P<tenant>{_TENANT_ID})/?$",
+    re.IGNORECASE,
+)
+
+
+class EntraIssuer(NamedTuple):
+    """Issuer claim that passed the trusted-authority check, plus its key URL."""
+
+    issuer: str
+    tenant_id: str
+    jwks_uri: str
+
+
+def parse_entra_issuer(issuer: str) -> EntraIssuer:
+    """Accept an Entra issuer and return the tenant id and a constructed JWKS URL.
+
+    The URL is built from a fixed host and the tenant id. It is never the raw
+    ``iss`` string with a path appended, so a caller cannot choose where keys
+    are downloaded from.
+    """
+    if not isinstance(issuer, str) or not issuer.strip():
+        raise ValueError("Token missing issuer claim")
+
+    candidate = issuer.strip()
+    v2_match = _V2_ISSUER.fullmatch(candidate)
+    if v2_match:
+        host = v2_match.group("host").lower()
+        tenant_id = v2_match.group("tenant").lower()
+        return EntraIssuer(
+            issuer=candidate,
+            tenant_id=tenant_id,
+            jwks_uri=f"https://{host}/{tenant_id}/discovery/v2.0/keys",
+        )
+
+    v1_match = _V1_ISSUER.fullmatch(candidate)
+    if v1_match:
+        tenant_id = v1_match.group("tenant").lower()
+        return EntraIssuer(
+            issuer=candidate,
+            tenant_id=tenant_id,
+            jwks_uri=f"https://login.microsoftonline.com/{tenant_id}/discovery/v2.0/keys",
+        )
+
+    raise ValueError("Token issuer is not a trusted Entra authority")
+
+
+def supported_entra_tenant_ids() -> set[str]:
+    """Tenant ids this service is configured to accept on access tokens."""
+    tenants: set[str] = set()
+    for raw in (settings.EXTERNAL_AZURE_TENANT_ID, settings.NEXT_PUBLIC_AZURE_TENANT_ID):
+        if isinstance(raw, str) and raw.strip():
+            tenants.add(raw.strip().lower())
+    return tenants
+
+
 def get_jwks_client(issuer: str) -> PyJWKClient:
     """
-    Get or create JWKS client from token issuer.
-    Supports both login.microsoftonline.com and *.ciamlogin.com issuers.
-    
+    Get or create a JWKS client for a trusted Entra issuer.
+
+    Accepts login.microsoftonline.com, a single-label ``*.ciamlogin.com`` host,
+    and sts.windows.net. Any other issuer is rejected before a request is made.
+
     Args:
         issuer: Token issuer claim
-        
+
     Returns:
         PyJWKClient instance
     """
-    issuer_base = re.sub(r"/v2\.0/?$", "", issuer.rstrip("/"), flags=re.IGNORECASE)
-    jwks_uri = f"{issuer_base}/discovery/v2.0/keys"
+    jwks_uri = parse_entra_issuer(issuer).jwks_uri
 
     if jwks_uri not in jwks_clients:
         if settings.ENVIRONMENT != "production":
@@ -55,17 +123,11 @@ def verify_id_token(id_token: str, expected_client_id: str = None) -> Dict[str, 
         unverified_header = jwt.get_unverified_header(id_token)
         unverified_payload = jwt.decode(id_token, options={"verify_signature": False})
         
-        # Extract tenant ID from issuer
-        issuer = unverified_payload.get("iss")
-        if not issuer:
-            raise ValueError("Token missing issuer claim")
-        
-        # Extract tenant ID from issuer URL
-        tenant_match = re.search(r'/([0-9a-f-]{36})/', issuer, re.IGNORECASE)
-        if not tenant_match:
-            raise ValueError("Could not extract tenant ID from token issuer")
-        
-        token_tenant_id = tenant_match.group(1)
+        # Issuer host must be an Entra authority. ID tokens may come from any
+        # tenant on that host; access tokens are held to the configured tenants.
+        parsed_issuer = parse_entra_issuer(unverified_payload.get("iss"))
+        issuer = parsed_issuer.issuer
+        token_tenant_id = parsed_issuer.tenant_id
         
         # Determine which client ID to expect
         if expected_client_id:
@@ -95,9 +157,9 @@ def verify_id_token(id_token: str, expected_client_id: str = None) -> Dict[str, 
             signing_key.key,
             algorithms=["RS256"],
             audience=expected_audience,
-            # Don't validate issuer - allow any Microsoft tenant (multi-tenant app)
-            # We validate audience (CLIENT_ID) which ensures token was issued for our app
-            options={"verify_iss": False}
+            # Any Entra tenant may sign an ID token. The issuer string itself must
+            # be the trusted authority whose keys we just fetched.
+            issuer=issuer,
         )
         
         if settings.ENVIRONMENT != "production":
@@ -111,27 +173,39 @@ def verify_id_token(id_token: str, expected_client_id: str = None) -> Dict[str, 
     except jwt.InvalidTokenError as e:
         logger.error(f"Token verification failed: {str(e)}")
         raise ValueError(f"Token verification failed: {str(e)}")
+    except ValueError:
+        raise
     except Exception as e:
         logger.error(f"Unexpected error during token verification: {str(e)}")
         raise ValueError(f"Token verification error: {str(e)}")
 
 
 def verify_access_token(access_token: str, aud: str) -> Dict[str, Any]:
-    """Verify and decode a Microsoft Entra access token for the given audience."""
+    """Verify an Entra access token for this API.
+
+    Signing keys are loaded only from a trusted Entra authority, and the issuer
+    tenant must be ``EXTERNAL_AZURE_TENANT_ID`` or ``NEXT_PUBLIC_AZURE_TENANT_ID``.
+    """
     try:
         unverified_payload = jwt.decode(access_token, options={"verify_signature": False})
-        issuer = unverified_payload.get("iss")
-        if not issuer:
-            raise ValueError("Token missing issuer claim")
+        parsed_issuer = parse_entra_issuer(unverified_payload.get("iss"))
+        allowed_tenants = supported_entra_tenant_ids()
+        if parsed_issuer.tenant_id not in allowed_tenants:
+            raise ValueError("Token issuer is not a supported Entra tenant")
+        if str(unverified_payload.get("tid") or "").strip().lower() != parsed_issuer.tenant_id:
+            raise ValueError("Token tenant does not match issuer")
 
-        signing_key = get_jwks_client(issuer).get_signing_key_from_jwt(access_token)
-        return jwt.decode(
+        signing_key = get_jwks_client(parsed_issuer.issuer).get_signing_key_from_jwt(access_token)
+        payload = jwt.decode(
             access_token,
             signing_key.key,
             algorithms=["RS256"],
             audience=aud,
-            options={"verify_iss": False},
+            issuer=parsed_issuer.issuer,
         )
+        if str(payload.get("tid") or "").strip().lower() != parsed_issuer.tenant_id:
+            raise ValueError("Token tenant does not match issuer")
+        return payload
     except jwt.ExpiredSignatureError:
         raise ValueError("Token has expired")
     except jwt.InvalidTokenError as e:
@@ -267,4 +341,4 @@ async def get_account_ids_from_groups(token_payload: Dict[str, Any]) -> List[str
             "partner-abc-mips-4567"      -> account_id = "4567"
     """
     mapping = await get_user_site_groups_mapping(token_payload)
-    return list(mapping.keys())
+    return list(mapping.keys())

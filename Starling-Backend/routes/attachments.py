@@ -1006,7 +1006,7 @@ async def delete_attachment(
         uploaded_during_creation = False
         norm_name = filename.lower().strip()
 
-        CREATION_ACTIONS = ("CREATED_TICKET", "CREATE_TICKET", "EVAL_REQUEST_CREATED")
+        CREATION_ACTIONS = ("CREATED_TICKET", "CREATE_TICKET", "EVAL_REQUEST_CREATED", "TRAINING_REQUEST_CREATED")
         COMMENT_ACTIONS = ("COMMENT_TICKET", "ADD_COMMENT", "UPDATE_TICKET")
 
         for activity in activities:

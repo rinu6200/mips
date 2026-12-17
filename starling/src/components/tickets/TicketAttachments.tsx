@@ -224,7 +224,8 @@ export const TicketAttachments: React.FC<TicketAttachmentsProps> = ({ ticket, ac
         if (targetAttachments.length === 0) return;
         logAttachmentEvent(
             { id: "all", name: `${targetAttachments.length} file${targetAttachments.length !== 1 ? 's' : ''}` },
-            ATTACHMENT_EVENT.DOWNLOADED_ALL
+            ATTACHMENT_EVENT.DOWNLOADED_ALL,
+            targetAttachments
         );
         setIsDownloading(true);
 

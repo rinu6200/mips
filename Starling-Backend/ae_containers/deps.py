@@ -68,49 +68,58 @@ async def _group_ids_from_graph(email: str) -> List[str]:
 async def _caller_group_ids(user: CurrentUser, user_session: Optional[str]) -> List[str]:
     if user_session:
         return _group_ids_from_session(user_session)
+    # App tokens have no Entra user. Callers treat them as admins before this lookup.
+    if user.get("servicePrincipal"):
+        return []
     return await _group_ids_from_graph(user["email"])
 
 
-def _can_view_non_published(group_ids: List[str]) -> bool:
-    if AE_CONTAINERS_ADMIN_GROUP_ID in group_ids:
-        return True
-    early_access_group_id = AE_CONTAINERS_EARLY_ACCESS_GROUP_ID
-    return bool(early_access_group_id) and early_access_group_id in group_ids
+async def _container_editor_role(
+    user: CurrentUser,
+    user_session: Optional[str],
+) -> Optional[ContainerEditorRole]:
+    """App tokens are admins. Users are admins or early-access by Entra group."""
+    if user.get("servicePrincipal"):
+        return "admin"
 
-
-async def can_view_all_container_statuses(
-    user: Annotated[CurrentUser, Depends(get_current_user)],
-    user_session: Optional[str] = Cookie(None),
-) -> bool:
-    """True for ae-container-admins and ae-containers-earlyAccess."""
-    return _can_view_non_published(await _caller_group_ids(user, user_session))
-
-
-async def require_container_editor(
-    user: Annotated[CurrentUser, Depends(get_current_user)],
-    user_session: Optional[str] = Cookie(None),
-) -> ContainerEditorRole:
-    """Allow ae-container-admins or ae-container-early-access. Admins win if both match."""
     group_ids = await _caller_group_ids(user, user_session)
     if AE_CONTAINERS_ADMIN_GROUP_ID in group_ids:
         return "admin"
     early_access_group_id = AE_CONTAINERS_EARLY_ACCESS_GROUP_ID
     if early_access_group_id and early_access_group_id in group_ids:
         return "early_access"
-    logger.warning("AE container edit denied for %s", user.get("email"))
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail="AE container admin or early-access required",
-    )
+    return None
+
+
+async def can_view_all_container_statuses(
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+    user_session: Optional[str] = Cookie(None),
+) -> bool:
+    """True for app tokens, ae-container-admins, and ae-containers-earlyAccess."""
+    return await _container_editor_role(user, user_session) is not None
+
+
+async def require_container_editor(
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+    user_session: Optional[str] = Cookie(None),
+) -> ContainerEditorRole:
+    """Allow app tokens, ae-container-admins, or ae-container-early-access. Admins win if both match."""
+    role = await _container_editor_role(user, user_session)
+    if role is None:
+        logger.warning("AE container edit denied for %s", user.get("email"))
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="AE container admin or early-access required",
+        )
+    return role
 
 
 async def require_ae_admin(
     user: Annotated[CurrentUser, Depends(get_current_user)],
     user_session: Optional[str] = Cookie(None),
 ) -> CurrentUser:
-    """Require membership in the ae-container-admins Entra group (see admin route descriptions)."""
-    group_ids = await _caller_group_ids(user, user_session)
-    if AE_CONTAINERS_ADMIN_GROUP_ID not in group_ids:
+    """Require an app token or membership in ae-container-admins."""
+    if await _container_editor_role(user, user_session) != "admin":
         logger.warning("AE admin access denied for %s", user.get("email"))
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

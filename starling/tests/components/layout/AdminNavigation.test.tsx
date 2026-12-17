@@ -60,6 +60,7 @@ describe.each([false, true])("Admin navigation (mobile=%s)", (mobile) => {
     expect(await screen.findByRole("link", { name: "Admin Panel" })).toHaveAttribute("href", "/admin");
     expect(screen.queryByRole("link", { name: "Product Master" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Customer Master" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Product Explorer" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Access Approvals" })).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(API_ENDPOINTS.ADMIN_CONTEXT, expect.objectContaining({
       method: "POST", credentials: "include", body: "{}",
@@ -72,6 +73,7 @@ describe.each([false, true])("Admin navigation (mobile=%s)", (mobile) => {
     expect(await screen.findByRole("link", { name: "Admin Panel" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Product Master" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Customer Master" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Product Explorer" })).toHaveAttribute("href", "/product-explorer");
   });
 
   it.each([401, 403, 500])("hides admin links on HTTP %s", async (status) => {

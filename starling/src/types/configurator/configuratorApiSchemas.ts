@@ -7,10 +7,16 @@ export interface IpTypeSummary {
   displayName: string;
 }
 
+/** IP types granted for one logo. `logoId` and `logoName` are the same case-sensitive logo name. */
+export interface LogoIpAccess {
+  logoId: string;
+  logoName: string;
+  allowedIpTypes: IpTypeSummary[];
+}
+
 /** GET /api/configurator/ip-access */
 export interface IpAccessResponse {
-  logoId: string | null;
-  allowedIpTypes: IpTypeSummary[];
+  allowedIpTypesByLogo: Record<string, LogoIpAccess>;
   entraGroupDisplayNames: string[];
 }
 

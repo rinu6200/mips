@@ -31,7 +31,7 @@ describe('configuratorHeaderDefaults', () => {
       expect(cfg.showSaveAction).toBe(false);
       expect(cfg.createConfigHref).toBe('/configurator/I8500');
       expect(cfg.breadcrumbs).toEqual([
-        { label: 'Dev Tools', href: '/customerportal' },
+        { label: 'Atlas Portal', href: '/dashboard' },
         { label: 'Config Studio', href: '/configurator' },
       ]);
     });
