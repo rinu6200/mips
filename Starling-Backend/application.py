@@ -111,6 +111,7 @@ from app.artifactory import close_shared_http_client
 from routes import fno
 from features.jira.routes import router as jira_eval_router
 from features.integrations.routes import router as integrations_router
+from features.notifications.routes import router as notifications_router
 from middleware.error_handler import add_exception_handlers
 from middleware.registration_gate import add_registration_gate
 from middleware.process_time import process_time_middleware
@@ -236,6 +237,7 @@ app.include_router(
 app.include_router(configurator.router, prefix="/api", tags=["Configurator"])
 app.include_router(ae_containers.router, prefix="/api", tags=["AE Containers"])
 app.include_router(integrations_router, prefix="/api", tags=["Integrations"])
+app.include_router(notifications_router, prefix="/api", tags=["Notifications"])
 
 
 # Minimal /health endpoint for Elastic Beanstalk health checks.

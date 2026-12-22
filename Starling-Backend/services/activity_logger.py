@@ -22,6 +22,7 @@ from config.constants import (
 from services.dynamo_db_service import DynamoDbService
 from services.email_template_service import RemoveImagesParser
 from services.notification_service import notify_activity_change_async, notify_comment_mention_async
+from features.notifications.services.ticket_publisher import publish_ticket_activity_notifications
 
 from utils.logger import logger
 from utils.jira_client import extract_description_text, get_jira_client
@@ -511,6 +512,8 @@ class ActivityLogger:
                 
                 updated_by = item.get("username", "Unknown User")
                 timestamp = item.get("timestamp")
+                # `item` is rebound by the per-field loop below; keep the activity record.
+                activity_record = item
                 dt = datetime.fromisoformat(timestamp) if timestamp else datetime.now(timezone.utc)
                 formatted_time = dt.strftime("%d %b %Y, %I:%M %p")
                 frontend_url = os.environ.get("FRONTEND_URL", "")
@@ -728,6 +731,16 @@ class ActivityLogger:
                 recipients = normalize_unique_emails(recipients_all)
                 cc_recipients = normalize_unique_emails(cc_all)
                 bcc_recipients = normalize_unique_emails(bcc_all)
+
+                # Mirror the event into the in-app "What's New" feed of everyone emailed about it
+                await publish_ticket_activity_notifications(
+                    item=activity_record,
+                    jira_ticket=jira_ticket,
+                    ticket_key=jiraTicketkey,
+                    recipients=recipients + cc_recipients + bcc_recipients,
+                    mention_emails=[m.get("email") for m in mentionUserRecipientsList if isinstance(m, dict)],
+                    actor_email=user_email,
+                )
 
                 # Guard: AWS SES requires at least one 'To' address. If 'recipients' is empty but BCC exists,
                 # shift the first BCC address to the 'To' list.

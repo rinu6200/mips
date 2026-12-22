@@ -30,7 +30,10 @@
           }
         }
         if (typeof type === "string" && type.startsWith("starling:")) {
-          status.textContent = type + (event.data?.message ? " — " + event.data.message : "");
+          const detail = [event.data?.configId, event.data?.name, event.data?.message]
+            .filter((value) => typeof value === "string" && value)
+            .join(" — ");
+          status.textContent = detail ? type + " — " + detail : type;
         }
       });
     </script>

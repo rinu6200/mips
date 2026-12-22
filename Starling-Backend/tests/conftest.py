@@ -208,6 +208,15 @@ def event_loop():
     loop.close()
 
 
+@pytest.fixture(autouse=True)
+def _isolate_whats_new_feed(monkeypatch):
+    """Ticket-activity tests must never write to a real "What's New" table."""
+    monkeypatch.setattr(
+        "services.activity_logger.publish_ticket_activity_notifications",
+        AsyncMock(return_value=0),
+    )
+
+
 # Monkeypatch coverage.misc.file_be_gone and coverage.data.file_be_gone to prevent WinError 32 on Windows with xdist
 try:
     import coverage.misc

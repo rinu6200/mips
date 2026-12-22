@@ -170,6 +170,9 @@ class Settings(BaseSettings):
     DYNAMODB_IMPERSONATION_AUDIT_TABLE: str = "starling-impersonation-audit-log"
     DYNAMODB_TICKET_LABELS_TABLE: str = "starling-ticket-labels"
     DYNAMODB_JIRA_LINKED_PRODUCT_HIERARCHY_TABLE: Optional[str] = None
+    # Per-user "What's New" feed (partition key pk, sort key sk, TTL attribute "ttl"); see features/notifications.
+    DYNAMODB_USER_NOTIFICATIONS_TABLE: str = "starling-user-notifications"
+    USER_NOTIFICATIONS_RETENTION_DAYS: int = 90
 
     # JIRA Service Management Configuration
     JIRA_BASE_URL: Optional[str] = None  # e.g., https://your-domain.atlassian.net

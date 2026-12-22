@@ -28,6 +28,10 @@ jest.mock("@/components/dashboard/TicketOverviewCard", () => ({
   ),
 }));
 
+jest.mock("@/components/dashboard/WhatsNewCard", () => ({
+  WhatsNewCard: () => <div data-testid="whats-new-card" />,
+}));
+
 describe("DashboardContent Component", () => {
   const mockFetchTickets = jest.fn();
   const mockFetchCounts = jest.fn();
@@ -92,11 +96,28 @@ describe("DashboardContent Component", () => {
     await waitFor(() => {
       expect(screen.getByText("Overview: 5 urgent")).toBeInTheDocument();
     });
+    expect(screen.getByTestId("whats-new-card")).toBeInTheDocument();
+  });
+
+  it("shows What's New even without ticket access", () => {
+    (useTicketService as jest.Mock).mockReturnValue({
+      tickets: [],
+      loading: false,
+      hasAccess: false,
+      fetchTickets: mockFetchTickets,
+      fetchCounts: mockFetchCounts,
+    });
+
+    render(<DashboardContent />);
+
+    expect(screen.queryByTestId("ticket-overview-card")).not.toBeInTheDocument();
+    expect(screen.getByTestId("whats-new-card")).toBeInTheDocument();
   });
 
   it("renders RestrictedAccessContent when isRestricted is true", () => {
     render(<DashboardContent isRestricted={true} />);
     expect(screen.getByTestId("restricted-content")).toBeInTheDocument();
+    expect(screen.queryByTestId("whats-new-card")).not.toBeInTheDocument();
   });
 });
 
