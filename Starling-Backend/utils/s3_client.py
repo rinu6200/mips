@@ -140,6 +140,28 @@ class S3Client:
             logger.error(f"Error uploading bytes to S3 object key {object_key}: {e}")
             raise
 
+    def copy_object(self, source_key: str, destination_key: str) -> bool:
+        """Server-side copy within the bucket."""
+        try:
+            self.s3.copy_object(
+                Bucket=self.bucket_name,
+                Key=destination_key,
+                CopySource={"Bucket": self.bucket_name, "Key": source_key},
+            )
+            return True
+        except ClientError as e:
+            logger.error(f"Error copying S3 object {source_key} to {destination_key}: {e}")
+            return False
+
+    def download_to_path(self, object_key: str, file_path: str) -> bool:
+        """Download an object to a local file (streamed, not held in memory)."""
+        try:
+            self.s3.download_file(self.bucket_name, object_key, file_path)
+            return True
+        except ClientError as e:
+            logger.error(f"Error downloading S3 object {object_key}: {e}")
+            return False
+
     def delete_file(self, object_key: str) -> bool:
         """
         Delete an object from the S3 bucket.

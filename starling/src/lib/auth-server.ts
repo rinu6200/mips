@@ -10,6 +10,8 @@ export interface ServerSession {
   displayName?: string;
   accountType?: string;
   accountId?: string;
+  canViewTrainingVideos?: boolean;
+  canAccessTropos?: boolean;
   isImpersonating?: boolean;
   impersonatedUserId?: string | null;
 }

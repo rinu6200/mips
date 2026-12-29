@@ -334,6 +334,7 @@ async def create_training_request(
 
         body = request.model_dump(exclude_none=True, by_alias=True)
         agreement_version = body.pop("agreementVersion", None)
+        agreement_time_zone = body.pop("agreementTimeZone", None)
         # Never trust client-supplied raiseOnBehalfOf; always derive from authenticated session.
         body.pop("raiseOnBehalfOf", None)
 
@@ -573,12 +574,23 @@ async def create_training_request(
                     f"user={user_email} agreementVersion={agreement_version} {audit_err}"
                 )
 
+        agreement_comment_posted = False
+        if agreement_version:
+            # Written here, not by the browser, so it is not lost when the create response times out.
+            from features.jira.helpers.submission import post_agreement_acceptance_comment
+
+            agreement_comment_posted = await post_agreement_acceptance_comment(
+                jira_client, issue_key, session_data, "Non-Disclosure Agreement",
+                agreement_version, ticket_created_raw, agreement_time_zone,
+            )
+
         return JSONResponse(
             status_code=201,
             content={
                 "success": True,
                 "issueKey": issue_key,
                 "ticketCreatedAt": ticket_created_raw,
+                "agreementCommentPosted": agreement_comment_posted,
                 "data": created_request,
             }
         )

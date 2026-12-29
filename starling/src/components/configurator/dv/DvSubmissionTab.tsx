@@ -1,15 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConfiguratorPanelSkeleton } from '@/components/configurator/ConfiguratorSkeleton';
 import SuccessDialog from '@/components/formConfigurator/SuccessDialog';
 import { DvConfigReviewPanel } from '@/components/configurator/dv/DvConfigReviewPanel';
+import {
+  DvDeliveryInformation,
+  formatDvRequestDate,
+} from '@/components/configurator/dv/DvDeliveryInformation';
 import {
   formRegistry,
   hasFormConfiguratorModule,
   getIpSocDisplayNameFromIpId,
 } from '@/utils/configurator/ipSocLookup';
 import { buildExportContextFromConfiguration } from '@/utils/formConfigurator/exportContext';
+import { readConfiguratorProjectTitleFromSession } from '@/utils/configurator/projectSession';
 import { useConfiguratorHeader } from '@/components/configurator/header/ConfiguratorHeaderContext';
 import type { ConfigurationRead } from '@/types/configurator/configuratorApiSchemas';
 import type { FrontEndEdaTool } from '@/types/configurator/formConfigurator/exporterSchemas';
@@ -32,12 +37,30 @@ export function DvSubmissionTab({
   isActive,
   onEditConfigSection,
 }: DvSubmissionTabProps) {
-  const { runPersistPrepare } = useConfiguratorHeader();
+  const { runPersistPrepare, config: headerConfig } = useConfiguratorHeader();
   const [configValues, setConfigValues] = useState<Record<string, unknown> | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [successDialogOpen, setSuccessDialogOpen] = useState(false);
+  const [requestDate] = useState(() => formatDvRequestDate(new Date()));
+
+  const deliveryInfo = useMemo(
+    () => ({
+      logoName: studioConfiguration.logoId?.trim() || headerConfig.logoId?.trim() || '',
+      projectName:
+        studioConfiguration.projectNameSnapshot?.trim() ||
+        readConfiguratorProjectTitleFromSession(studioConfiguration.projectId)?.trim() ||
+        '',
+      configName: headerConfig.title.trim() || studioConfiguration.name.trim() || '',
+      requestDate,
+      ip:
+        studioConfiguration.ipDisplayName?.trim() ||
+        getIpSocDisplayNameFromIpId(ipId).trim() ||
+        '',
+    }),
+    [studioConfiguration, headerConfig.logoId, headerConfig.title, ipId, requestDate]
+  );
 
   const loadConfig = useCallback(async () => {
     setLoading(true);
@@ -84,6 +107,7 @@ export function DvSubmissionTab({
         entry.form
       );
       exportContext.frontEndEdaTool = frontEndEdaTool;
+      exportContext.requestDate = requestDate;
       const dvObject = entry.exporter.buildDesignVerificationObject(
         prep.formValues,
         exportContext
@@ -94,7 +118,7 @@ export function DvSubmissionTab({
     } finally {
       setSubmitting(false);
     }
-  }, [configValues, studioConfiguration, formId, runPersistPrepare]);
+  }, [configValues, studioConfiguration, formId, runPersistPrepare, requestDate]);
 
   if (!isActive) return null;
 
@@ -121,32 +145,36 @@ export function DvSubmissionTab({
         <main className="col-span-1 md:col-span-2 lg:col-span-5">
           <div className="mb-6 md:hidden">{dvHeader}</div>
 
-          {loadError ? (
-            <p className="text-sm text-destructive" role="alert">
-              {loadError}
-            </p>
-          ) : null}
+          <div className="space-y-4">
+            <DvDeliveryInformation {...deliveryInfo} />
 
-          {loading ? (
-            <ConfiguratorPanelSkeleton className="py-10" label="Loading configuration" />
-          ) : null}
+            {loadError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {loadError}
+              </p>
+            ) : null}
 
-          {!loading && configValues && canReview ? (
-            <DvConfigReviewPanel
-              formId={formId}
-              configValues={configValues}
-              onEditSection={onEditConfigSection}
-              onSubmit={(tool) => void handleSubmit(tool)}
-              submitting={submitting}
-              readOnly={!onEditConfigSection}
-            />
-          ) : null}
+            {loading ? (
+              <ConfiguratorPanelSkeleton className="py-10" label="Loading configuration" />
+            ) : null}
 
-          {!loading && !canReview ? (
-            <p className="text-sm text-muted-foreground">
-              Configuration preview is not available for this IP.
-            </p>
-          ) : null}
+            {!loading && configValues && canReview ? (
+              <DvConfigReviewPanel
+                formId={formId}
+                configValues={configValues}
+                onEditSection={onEditConfigSection}
+                onSubmit={(tool) => void handleSubmit(tool)}
+                submitting={submitting}
+                readOnly={!onEditConfigSection}
+              />
+            ) : null}
+
+            {!loading && !canReview ? (
+              <p className="text-sm text-muted-foreground">
+                Configuration preview is not available for this IP.
+              </p>
+            ) : null}
+          </div>
         </main>
 
         <aside className="hidden min-w-0 lg:block lg:col-span-4" aria-hidden />

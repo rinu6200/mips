@@ -32,6 +32,12 @@ const nextConfig: NextConfig = {
     root: process.cwd(),
   },
 
+  experimental: {
+    // The /api/* rewrite proxy aborts after 30s by default while the backend keeps working;
+    // eval request creation chains many Jira calls and can exceed that.
+    proxyTimeout: 120_000,
+  },
+
   webpack: (config, { isServer }) => {
     // Only apply fallbacks on client-side bundle
     if (!isServer) {

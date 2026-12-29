@@ -15,6 +15,8 @@ import { isGtcUser } from "@/utils/gtcAuth";
 import { PhoneNumberInput } from "./PhoneNumberInput";
 import { RichTextEditor, type Attachment } from "../ui/RichTextEditor/RichTextEditor";
 import { CommentInput } from "./CommentInput";
+import { EvalIntakePanel } from "./evaluation/EvalIntakePanel";
+import { htmlToPlainText, sanitizeRichHtml } from "@/utils/htmlSanitizer";
 import {
     COMPANY_ADDRESS_LABELS,
     getCharacterLimitForQuestion,
@@ -123,7 +125,7 @@ function Field({ label, value }: { label: string; value?: string | null }) {
             {isHtml ? (
                 <div
                     className="text-sm text-neutral-900 leading-relaxed break-all"
-                    dangerouslySetInnerHTML={{ __html: value }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(value) }}
                 />
             ) : (
                 <Text size="sm" color="neutral-900" className="whitespace-pre-wrap break-all leading-relaxed">
@@ -248,6 +250,18 @@ export function EvalRequestDetails({ ticket, onUpdated }: EvalRequestDetailsProp
     const [submissionsStatus, setSubmissionsStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
     const [selectedSubmission, setSelectedSubmission] = useState("current");
     const [submissionReload, setSubmissionReload] = useState(0);
+    // APINTAKE-49 requests carry their customer/questionnaire data in the intake instead of ProForma.
+    // Until the intake panel has checked, nothing is derived from formData: for Jira Forms intakes,
+    // formData is the questionnaire form flattened by label, which the panel already shows from the
+    // stored snapshot, so the legacy ProForma sections would only duplicate it.
+    const [intakeState, setIntakeState] = useState({ checked: false, available: false, jiraForms: false });
+    const { checked: intakeChecked, available: hasIntake, jiraForms: jiraFormsIntake } = intakeState;
+    const handleIntakeAvailability = React.useCallback((available: boolean, info?: { jiraForms: boolean }) => {
+        setIntakeState({ checked: true, available, jiraForms: available && !!info?.jiraForms });
+    }, []);
+    React.useEffect(() => {
+        setIntakeState({ checked: false, available: false, jiraForms: false });
+    }, [ticket.id]);
 
     const isReworkStatus = (ticket.status || "").trim().toLowerCase() === SENT_BACK_FOR_REWORK;
     const requestorEmail = (ticket.requesterEmail || (ticket.requester?.includes("@") ? ticket.requester : "")).toLowerCase();
@@ -342,14 +356,7 @@ export function EvalRequestDetails({ ticket, onUpdated }: EvalRequestDetailsProp
     );
 
     const renderAgreementComment = (content: string) => {
-        const stripHtml = (html: string) => {
-            if (typeof window === "undefined") return html;
-            const tmp = document.createElement("div");
-            tmp.innerHTML = html;
-            return tmp.textContent || tmp.innerText || "";
-        };
-
-        const cleanText = stripHtml(content);
+        const cleanText = htmlToPlainText(content);
         const matchWithVersion = cleanText.match(/^([^\s]+)\s+accepted the Software Evaluation Agreement on\s+(.+?)\s*\(Agreement Version:\s*(.+?)\)$/);
         const matchWithoutVersion = cleanText.match(/^([^\s]+)\s+accepted the Software Evaluation Agreement on\s+(.+)$/);
 
@@ -394,7 +401,7 @@ export function EvalRequestDetails({ ticket, onUpdated }: EvalRequestDetailsProp
             );
         }
 
-        return <span dangerouslySetInnerHTML={{ __html: content }} />;
+        return <span dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(content) }} />;
     };
 
     React.useEffect(() => {
@@ -405,7 +412,7 @@ export function EvalRequestDetails({ ticket, onUpdated }: EvalRequestDetailsProp
     }, [ticket.requestTypeId, fetchEvalFormDesign, fetchEvalProductOptions]);
 
     const loadSubmissions = React.useCallback(() => {
-        if (!isGtc || !ticket.id) {
+        if (!isGtc || !ticket.id || !intakeChecked || jiraFormsIntake) {
             setSubmissions([]);
             setSubmissionsStatus("idle");
             setSelectedSubmission("current");
@@ -431,7 +438,7 @@ export function EvalRequestDetails({ ticket, onUpdated }: EvalRequestDetailsProp
         return () => {
             cancelled = true;
         };
-    }, [isGtc, ticket.id]);
+    }, [isGtc, ticket.id, intakeChecked, jiraFormsIntake]);
 
     React.useEffect(() => {
         return loadSubmissions();
@@ -641,7 +648,8 @@ export function EvalRequestDetails({ ticket, onUpdated }: EvalRequestDetailsProp
         return labels;
     }, [formDesign]);
 
-    const historyView = submissionsStatus !== "error"
+    const historyView = !jiraFormsIntake
+        && submissionsStatus !== "error"
         && submissionsStatus !== "idle"
         && selectedSubmission !== "current"
         ? submissions.find((item) => submissionKey(item) === selectedSubmission) || null
@@ -650,7 +658,7 @@ export function EvalRequestDetails({ ticket, onUpdated }: EvalRequestDetailsProp
     const viewProduct = historyView ? (historyView.evalLicenseProduct || "") : (ticket.evalLicenseProduct || "");
     const viewLicenseType = historyView ? historyView.licenseType : ticket.licenseType;
     const viewDuration = historyView ? historyView.duration : ticket.duration;
-    const fd = ((historyView ? historyView.formData : ticket.formData) || {}) as Record<string, string>;
+    const fd = (!intakeChecked || jiraFormsIntake ? {} : (historyView ? historyView.formData : ticket.formData) || {}) as Record<string, string>;
     const licenseSpecs = getLicenseSpecs(viewProduct || "");
     const isSpecialLicenseProduct = isSpecialMetaWareEvalProduct(viewProduct || "");
     const persistedLicenseType = (
@@ -823,7 +831,7 @@ export function EvalRequestDetails({ ticket, onUpdated }: EvalRequestDetailsProp
                                 </Button>
                             </Tooltip>
                         )}
-                        {canRework && !isReworkEditing && (
+                        {canRework && !isReworkEditing && intakeChecked && !hasIntake && (
                             <Tooltip content="Edit the submitted answers and resubmit them for review" position="bottom">
                                 <Button type="button" size="sm" variant="primary" onClick={openRework}>
                                     Rework Requested
@@ -1049,7 +1057,7 @@ export function EvalRequestDetails({ ticket, onUpdated }: EvalRequestDetailsProp
 
                     {/* ── License Request ───────────────────────────────────── */}
                     {!isReworkEditing && (<>
-                    {isGtc && (
+                    {isGtc && intakeChecked && !jiraFormsIntake && (
                         <div className="mb-6 pb-4 border-b border-border">
                             <Flex align="center" justify="between" gap="sm" wrap="wrap">
                                 <Text size="xs" weight="medium" color="neutral-400" className="uppercase tracking-wide">
@@ -1226,7 +1234,7 @@ export function EvalRequestDetails({ ticket, onUpdated }: EvalRequestDetailsProp
                         </Section>
                     )}
 
-                    {sortedKeys.length === 0 && (
+                    {sortedKeys.length === 0 && intakeChecked && !hasIntake && (
                         <Text color="neutral-400" className="italic text-center py-8">
                             No additional form data available for this request.
                         </Text>
@@ -1247,6 +1255,10 @@ export function EvalRequestDetails({ ticket, onUpdated }: EvalRequestDetailsProp
 
                 </CardContent>
             </Card>
+
+            <div className={!intakeChecked || hasIntake ? "mt-6" : undefined}>
+                <EvalIntakePanel ticketKey={ticket.id} canAmend={canRework} onAvailability={handleIntakeAvailability} />
+            </div>
 
             {/* Software Evaluation Agreement Modal */}
             <EvaluationAgreementModal

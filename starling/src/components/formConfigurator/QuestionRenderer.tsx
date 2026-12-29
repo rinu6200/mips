@@ -37,7 +37,7 @@ export default function QuestionRenderer({
 
   /* When dynamic options change and current value is not in the new list, reset to first option */
   useEffect(() => {
-    if (!isConditionMet || q.type !== "select" || options.length === 0) return;
+    if (!isConditionMet || (q.type !== "select" && q.type !== "radio") || options.length === 0) return;
     const current = values?.[q.id];
     if (current != null && current !== "" && !options.includes(String(current))) {
       setValue(q.id, options[0], { shouldValidate: false });

@@ -9,7 +9,10 @@ import { Suspense } from 'react';
 
 function UnauthorizedContent() {
   const searchParams = useSearchParams();
-  const isNoAccess = searchParams.get('reason') === 'submit_request';
+  const reason = searchParams.get('reason');
+  const isNoAccess = reason === 'submit_request';
+  const isTrainingVideos = reason === 'training_videos';
+  const isTropos = reason === 'tropos';
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4"
@@ -50,7 +53,11 @@ function UnauthorizedContent() {
         <p className="text-sm text-neutral-500 mb-8 leading-relaxed">
           {isNoAccess
             ? "You don't have permission to access this page. Please submit an Access Request to gain access."
-            : "You don't have permission to access this page. This resource is restricted to MIPS Users group members only."
+            : isTrainingVideos
+              ? "You don't have permission to access this page. This resource is restricted to authorized training members."
+              : isTropos
+                ? "You don't have permission to access this page. This resource is restricted to authorized Tropos users."
+                : "You don't have permission to access this page. This resource is restricted to MIPS Users group members only."
           }
         </p>
 
@@ -64,7 +71,7 @@ function UnauthorizedContent() {
         {!isNoAccess && (
           <div className="mt-8 pt-8 border-t border-border">
             <p className="text-xs text-neutral-400 font-medium">
-              Need access? Contact your administrator to request <br /> MIPS Users group membership.
+              Need access? Contact your administrator to request <br /> {isTrainingVideos ? "ASIP Designer Training" : isTropos ? "Tropos" : "MIPS Users"} access.
             </p>
           </div>
         )}

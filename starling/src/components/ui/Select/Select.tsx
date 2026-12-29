@@ -1,7 +1,7 @@
 "use client";
 
 import { Title, Text } from "../Typography/Typography";
-import React, { useState, useRef, useEffect, useMemo } from "react";
+import React, { useState, useRef, useEffect, useMemo, useId } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, LucideIcon, Search, X, Check } from "lucide-react";
 import { Label } from "../Label/Label";
@@ -13,6 +13,7 @@ const cx = (...classes: (string | undefined | null | false)[]) => {
 export interface Option {
   value: string;
   label: string;
+  disabled?: boolean;
   render?: (option: Option) => React.ReactNode;
 }
 
@@ -58,6 +59,7 @@ export const Select: React.FC<SelectProps> = ({
 }) => {
   const [mounted, setMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [internalValue, setInternalValue] = useState<string>(
     (propValue as string) || (defaultValue as string) || ""
   );
@@ -65,10 +67,16 @@ export const Select: React.FC<SelectProps> = ({
 
   const [coords, setCoords] = useState<{ top: number; left: number; width: number; dropUp: boolean } | null>(null);
 
+  const generatedId = useId();
+  const { id: propId, ...restProps } = props;
+  const triggerId = propId || `select-${generatedId}`;
+  const listboxId = `${triggerId}-listbox`;
+
   const dropdownRef = useRef<HTMLDivElement>(null);
   const dropdownMenuRef = useRef<HTMLDivElement>(null);
   const hiddenSelectRef = useRef<HTMLSelectElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     setMounted(true);
@@ -177,12 +185,84 @@ export const Select: React.FC<SelectProps> = ({
     );
   }, [resolvedOptions, searchTerm]);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setActiveIndex(-1);
+      return;
+    }
+    if (filteredOptions.length === 0) {
+      setActiveIndex(-1);
+      return;
+    }
+    const selectedIdx = filteredOptions.findIndex((opt) => opt.value === internalValue && !opt.disabled);
+    setActiveIndex(selectedIdx >= 0 ? selectedIdx : filteredOptions.findIndex((opt) => !opt.disabled));
+  }, [isOpen, searchTerm, filteredOptions, internalValue]);
+
+  useEffect(() => {
+    if (isOpen && activeIndex >= 0) {
+      optionRefs.current[activeIndex]?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [isOpen, activeIndex]);
+
+  const closeMenu = (restoreFocus = false) => {
+    setIsOpen(false);
+    setSearchTerm("");
+    if (restoreFocus) buttonRef.current?.focus();
+  };
+
+  // Next enabled option index in the given direction, wrapping around; -1 when none are enabled.
+  const nextEnabledIndex = (from: number, step: 1 | -1) => {
+    const count = filteredOptions.length;
+    for (let i = 1; i <= count; i++) {
+      const idx = (((from + step * i) % count) + count) % count;
+      if (!filteredOptions[idx].disabled) return idx;
+    }
+    return -1;
+  };
+
+  const handleMenuKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeMenu(true);
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (filteredOptions.length === 0) return;
+      setActiveIndex((prev) => nextEnabledIndex(prev < 0 ? -1 : prev, 1));
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (filteredOptions.length === 0) return;
+      setActiveIndex((prev) => nextEnabledIndex(prev < 0 ? 0 : prev, -1));
+      return;
+    }
+    if (e.key === "Enter" && activeIndex >= 0 && filteredOptions[activeIndex] && !filteredOptions[activeIndex].disabled) {
+      e.preventDefault();
+      handleSelect(filteredOptions[activeIndex].value);
+      buttonRef.current?.focus();
+    }
+  };
+
+  const handleTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (disabled) return;
+    if (!isOpen && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      setIsOpen(true);
+      return;
+    }
+    if (isOpen) {
+      handleMenuKeyDown(e);
+    }
+  };
+
   const selectedOption = resolvedOptions.find((opt) => opt.value === internalValue);
   const displayLabel = selectedOption ? selectedOption.label : (placeholder || "");
 
   return (
-    <div className={additionalClassName ? additionalClassName : "space-y-1.5 w-full"} ref={dropdownRef}>
-      {label && <Label required={required}>{label}</Label>}
+    <div className={additionalClassName ? additionalClassName : " w-full"} ref={dropdownRef}>
+      {label && <Label htmlFor={triggerId} required={required}>{label}</Label>}
 
       <select
         ref={hiddenSelectRef}
@@ -190,26 +270,33 @@ export const Select: React.FC<SelectProps> = ({
         value={internalValue}
         onChange={(e) => { }}
         className="hidden"
+        aria-hidden="true"
+        tabIndex={-1}
         disabled={disabled}
-        {...props}
+        {...restProps}
       >
-        {placeholder && (
-          <option value="" disabled>
-            {placeholder}
-          </option>
-        )}
-        {resolvedOptions.map((opt, index) => (
-          <option key={`${String(opt.value)}-${index}`} value={typeof opt.value === 'object' ? JSON.stringify(opt.value) : opt.value}>
-            {opt.label}
-          </option>
-        ))}
+        {placeholder && <option value="" disabled />}
+        {onChange
+          ? resolvedOptions.map((opt, index) => (
+              <option key={`${String(opt.value)}-${index}`} value={typeof opt.value === 'object' ? JSON.stringify(opt.value) : opt.value} />
+            ))
+          : selectedOption && (
+              <option value={typeof selectedOption.value === 'object' ? JSON.stringify(selectedOption.value) : selectedOption.value} />
+            )}
       </select>
 
       <div className={cx("relative w-full", className)}>
         <button
           ref={buttonRef}
+          id={triggerId}
           type="button"
-          onClick={() => setIsOpen(!isOpen)}
+          role="combobox"
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? listboxId : undefined}
+          aria-haspopup="listbox"
+          aria-invalid={error ? true : undefined}
+          onClick={() => setIsOpen((prev) => !prev)}
+          onKeyDown={handleTriggerKeyDown}
           className={cx(
             "w-full border border-border rounded-lg text-left flex items-center justify-between",
             "focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent",
@@ -242,7 +329,7 @@ export const Select: React.FC<SelectProps> = ({
 
           <div
             className={cx(
-              "absolute top-1/2 -translate-y-1/2 text-neutral-400 right-3 flex items-center gap-2",
+              "absolute top-1/2 -translate-y-1/2 text-neutral-400 right-3 flex items-center gap-2 pointer-events-none",
               variant === "compact" ? "right-2" : "right-3",
               isOpen ? "rotate-180" : ""
             )}
@@ -253,29 +340,31 @@ export const Select: React.FC<SelectProps> = ({
               <ChevronDown className={variant === "compact" ? "w-3 h-3 transition-transform duration-200" : "w-4 h-4 transition-transform duration-200"} />
             )}
           </div>
-
-          {!disabled && clearable !== false && internalValue && (
-            <div
-              role="button"
-              onClick={handleClear}
-              title="Clear"
-              className={cx(
-                "absolute top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors cursor-pointer p-1 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800",
-                variant === "compact" ? "right-6" : "right-7"
-              )}
-            >
-              <X className={variant === "compact" ? "w-3 h-3" : "w-3.5 h-3.5"} />
-            </div>
-          )}
         </button>
 
-        {mounted && createPortal(
+        {!disabled && clearable !== false && internalValue && (
+          <button
+            type="button"
+            onClick={handleClear}
+            aria-label="Clear selection"
+            title="Clear"
+            className={cx(
+              "absolute top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors cursor-pointer p-1 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800",
+              variant === "compact" ? "right-6" : "right-7"
+            )}
+          >
+            <X className={variant === "compact" ? "w-3 h-3" : "w-3.5 h-3.5"} />
+          </button>
+        )}
+
+        {mounted && isOpen && createPortal(
           <div
             ref={dropdownMenuRef}
+            onKeyDown={handleMenuKeyDown}
             className={cx(
               "fixed bg-card border border-border rounded-xl shadow-xl z-[1001] py-1 overflow-hidden transition-opacity duration-100",
               coords?.dropUp ? "-translate-y-full" : "",
-              isOpen && coords ? "opacity-100 visible" : "opacity-0 invisible pointer-events-none"
+              coords ? "opacity-100 visible" : "opacity-0 invisible pointer-events-none"
             )}
             style={coords ? {
               top: coords.top,
@@ -289,6 +378,9 @@ export const Select: React.FC<SelectProps> = ({
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-400" />
                   <input
                     type="text"
+                    aria-label="Search options"
+                    aria-controls={listboxId}
+                    aria-activedescendant={activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined}
                     className="w-full pl-8 pr-3 py-1.5 text-sm bg-muted border-none rounded-md focus:ring-1 focus:ring-brand-primary focus:bg-card transition-all outline-none text-foreground placeholder-neutral-400"
                     placeholder="Search options..."
                     value={searchTerm}
@@ -299,7 +391,7 @@ export const Select: React.FC<SelectProps> = ({
                 </div>
               </div>
             )}
-            <div className="max-h-60 overflow-y-auto custom-scrollbar">
+            <div id={listboxId} role="listbox" className="max-h-60 overflow-y-auto custom-scrollbar">
 
               {loading && filteredOptions.length === 0 ? (
                 <div className="px-4 py-8 text-center text-neutral-500 text-sm">
@@ -321,17 +413,29 @@ export const Select: React.FC<SelectProps> = ({
 
                   {filteredOptions.map((option, index) => {
                     const isSelected = internalValue === option.value;
+                    const isDisabled = option.disabled === true;
+                    const isActive = index === activeIndex;
                     return (
                       <button
+                        ref={(el) => { optionRefs.current[index] = el; }}
+                        id={`${listboxId}-opt-${index}`}
+                        role="option"
+                        aria-selected={isSelected}
+                        aria-disabled={isDisabled || undefined}
                         key={`${String(option.value)}-${index}`}
                         type="button"
+                        disabled={isDisabled}
                         className={cx(
-                          "w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm transition-colors cursor-pointer",
-                          isSelected
-                            ? "text-brand-primary"
-                            : "text-foreground hover:bg-muted"
+                          "w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm transition-colors",
+                          isDisabled
+                            ? "text-neutral-400 cursor-not-allowed opacity-60"
+                            : isSelected
+                              ? "text-brand-primary cursor-pointer"
+                              : "text-foreground hover:bg-muted cursor-pointer",
+                          isActive && !isDisabled && "bg-muted"
                         )}
-                        onClick={() => handleSelect(option.value)}
+                        onMouseEnter={() => { if (!isDisabled) setActiveIndex(index); }}
+                        onClick={() => !isDisabled && handleSelect(option.value)}
                       >
                         {renderOption ? (
                           renderOption(option, isSelected)
@@ -340,7 +444,7 @@ export const Select: React.FC<SelectProps> = ({
                             <span className="flex-1 whitespace-normal break-words min-w-0" title={option.label}>
                               {option.render ? option.render(option) : option.label}
                             </span>
-                            {isSelected && (
+                            {isSelected && !isDisabled && (
                               <Check className="w-4 h-4 text-brand-primary shrink-0" />
                             )}
                           </>

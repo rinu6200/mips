@@ -7,6 +7,7 @@ const mockRunPersistPrepare = jest.fn();
 jest.mock('@/components/configurator/header/ConfiguratorHeaderContext', () => ({
   useConfiguratorHeader: () => ({
     runPersistPrepare: mockRunPersistPrepare,
+    config: { title: 'My Config', logoId: 'logo-1' },
   }),
 }));
 

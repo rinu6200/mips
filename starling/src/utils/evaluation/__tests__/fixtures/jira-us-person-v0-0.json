@@ -1,0 +1,73 @@
+{
+ "schemaVersion": 1,
+ "source": "jira_forms",
+ "templateId": "us_person_v0_0",
+ "formId": "e979dc71-d8fe-44af-b53c-2397fd767a21",
+ "name": "Eval License – U.S. Person Attestation v0.0",
+ "updated": "2026-12-11T08:31:24.133Z",
+ "fetchedAt": "2026-12-11T00:00:00Z",
+ "settings": {
+  "submit": {
+   "lock": false,
+   "pdf": false
+  },
+  "locale": "en-US"
+ },
+ "intro": [],
+ "sections": [
+  {
+   "id": "0",
+   "name": "",
+   "elements": [
+    {
+     "type": "paragraph",
+     "content": [
+      {
+       "text": "U.S. Person Attestation questionnaire for Atlas Portal Evaluation Requests"
+      }
+     ]
+    },
+    {
+     "type": "field",
+     "fieldId": "1"
+    }
+   ],
+   "fieldIds": [
+    "1"
+   ],
+   "conditionIds": [],
+   "conditional": false,
+   "groupId": "s1"
+  }
+ ],
+ "groups": [
+  {
+   "id": "s1",
+   "prefix": "s1",
+   "title": "Eval License – U.S. Person Attestation v0.0",
+   "sectionIds": [
+    "0"
+   ]
+  }
+ ],
+ "fields": {
+  "1": {
+   "id": "1",
+   "key": "s1.q1",
+   "jiraType": "tl",
+   "type": "textarea",
+   "number": "1",
+   "label": "General Nature of Your Company’s Business",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "0"
+  }
+ },
+ "conditions": {},
+ "warnings": [],
+ "errors": []
+}

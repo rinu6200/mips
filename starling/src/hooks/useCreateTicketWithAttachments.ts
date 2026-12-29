@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { http } from '@/lib/http';
+import { useRef, useState } from 'react';
+import { SUBMISSION_TIMEOUT_MESSAGE, newIdempotencyKey, sendIdempotent } from '@/lib/idempotentRequest';
 import { groupSiblingsIntoBlocks } from '@/utils/jiraAdapter';
 import { isHeicFile, convertHeicToJpeg, normalizeFilesForUpload } from '@/utils/fileUtils';
 
@@ -32,6 +32,8 @@ export interface TicketCreationResult {
 
 export function useCreateTicketWithAttachments() {
   const [isLoading, setIsLoading] = useState(false);
+  // Kept after a failed create so a retry cannot duplicate a ticket created behind a timeout.
+  const idempotencyKeyRef = useRef<string | null>(null);
   const [progressMessage, setProgressMessage] = useState<string>('');
 
   const createTicketWithAttachments = async (
@@ -234,7 +236,8 @@ export function useCreateTicketWithAttachments() {
       }
 
       // ── Step 4: POST to backend ──
-      const response = await http.post("/api/jira/tickets", payload);
+      idempotencyKeyRef.current ??= newIdempotencyKey();
+      const response = await sendIdempotent("post", "/api/jira/tickets", payload, idempotencyKeyRef.current);
 
       const responseText = await response.text();
       let responseData: any = {};
@@ -246,6 +249,9 @@ export function useCreateTicketWithAttachments() {
 
       if (!response.ok) {
         console.error('--- Ticket Creation Error ---', { status: response.status, body: responseData });
+        if (response.status >= 500 && !responseText.trim().startsWith("{")) {
+          throw new Error(SUBMISSION_TIMEOUT_MESSAGE);
+        }
         let errorMessage = responseData.message || responseData.detail || responseData.details || responseData.error || responseText || `Request failed with status ${response.status}`;
         if (response.status === 400 || (typeof errorMessage === 'string' && errorMessage.includes('INVALID_INPUT'))) {
           errorMessage = "Your request could not be created. Please verify that all required fields are filled out correctly and the description contains valid formatting.";
@@ -260,6 +266,7 @@ export function useCreateTicketWithAttachments() {
       if (!issueKey) {
         throw new Error("Ticket created but no issue_key returned from the server.");
       }
+      idempotencyKeyRef.current = null;
 
       setIsLoading(false);
       setProgressMessage("Ticket created successfully.");

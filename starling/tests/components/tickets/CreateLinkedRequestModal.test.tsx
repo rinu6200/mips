@@ -175,7 +175,8 @@ describe("CreateLinkedRequestModal", () => {
     await waitFor(() => {
       expect(http.post).toHaveBeenCalledWith(
         "/api/jira/tickets/UN-100/linked-requests",
-        expect.objectContaining({ summary: "New bug summary" })
+        expect.objectContaining({ summary: "New bug summary" }),
+        { headers: { "Idempotency-Key": expect.any(String) } }
       );
       expect(mockShowToast).toHaveBeenCalledWith("Linked request created successfully", "success");
       expect(mockOnClose).toHaveBeenCalled();
@@ -244,7 +245,8 @@ describe("CreateLinkedRequestModal", () => {
           productL2: "ASIP Designer",
           projectName: "ASIP",
           projectKey: "ASIP2",
-        })
+        }),
+        expect.anything()
       );
     });
   });
@@ -382,7 +384,8 @@ describe("CreateLinkedRequestModal", () => {
           projectId: "NEWSCRUM",
           issueTypeId: "10001",
           summary: "Summary without priority or occurredAt",
-        })
+        }),
+        expect.anything()
       );
     });
 

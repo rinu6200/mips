@@ -8,7 +8,7 @@ import { Button, Heading, Input, Modal, Text, Title } from "@/components/ui";
 import {
   useProductComponentExplorer,
 } from "@/hooks/useProductComponentExplorer";
-import { buildArtifactoryFolderUrl, getArtifactoryRepository } from "@/lib/artifactory";
+import { buildArtifactoryFolderUrl, SNPS_ARTIFACTORY_REPOSITORY } from "@/lib/artifactory";
 
 const getLmdLabel = (productId: string): string => {
   if (productId.endsWith("-1")) return "MIPS";
@@ -79,9 +79,8 @@ export default function ProductComponentExplorer() {
     }
   };
 
-  const artifactoryRepository = selectedProduct
-    ? getArtifactoryRepository(selectedProduct, components)
-    : null
+  const artifactoryRepository = SNPS_ARTIFACTORY_REPOSITORY;
+
 
   return (
     <>

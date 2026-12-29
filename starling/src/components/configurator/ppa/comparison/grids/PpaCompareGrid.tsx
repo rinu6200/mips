@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ConfiguratorSkeletonBar } from '@/components/configurator/ConfiguratorSkeleton';
 import {
+  PpaCompareRowCell,
   PpaCompareValueColumn,
   type PpaStudioConfigPayload,
 } from '@/components/configurator/ppa/comparison/grids/PpaCompareValueColumn';
@@ -133,49 +134,74 @@ export function PpaCompareGrid({
   );
   const rowCount = rowLabels.length;
 
-  return (
+  const table = (
     <div className={COMPARE_GRID_SHELL_CLASS}>
-      <div
-        role="table"
+      <table
         aria-label="PPA analytics comparison"
-        className="grid w-full"
+        className="w-full border-separate border-spacing-0"
         style={{
-          gridAutoFlow: 'column',
-          gridTemplateRows: `repeat(${rowCount}, minmax(2.25rem, auto))`,
-          gridTemplateColumns: compareGridTemplateColumns(columns.length),
+          tableLayout: 'fixed',
+          minWidth: `calc(10rem + ${columns.length} * 16rem)`,
         }}
       >
-        <div className="contents" role="rowgroup">
-          {rowLabels.map((label, rowIndex) => (
-            <div
-              key={label}
-              role="rowheader"
-              className={cn(
-                'sticky left-0 z-10 flex items-center px-3 py-2 text-xs font-semibold text-foreground',
-                COMPARE_LABEL_BG,
-                rowIndex < rowCount - 1 && 'border-b border-neutral-200',
-                'border-r-[3px] border-r-border'
-              )}
-            >
-              {label}
-            </div>
+        <colgroup>
+          <col style={{ width: '10rem' }} />
+          {columns.map((column) => (
+            <col key={column.columnKey} style={{ width: '16rem' }} />
           ))}
-        </div>
-        {columns.map((column) => (
-          <PpaCompareValueColumn
-            key={column.columnKey}
-            column={column}
-            isActive={isActive}
-            studio={studio}
-            baseAnalytics={baseAnalytics}
-            compareToBaseline={compareToBaseline}
-            baselineMetrics={baselineMetrics}
-            rowLabels={rowLabels}
-            onComparedMetrics={column.isBase ? undefined : reportComparedMetrics}
-          />
-        ))}
-        <CompareGridRowFill rowCount={rowCount} />
-      </div>
+          <col />
+        </colgroup>
+        <tbody>
+          {rowLabels.map((label, rowIndex) => (
+            <tr key={label}>
+              <th
+                scope="row"
+                className={cn(
+                  'sticky left-0 z-10 min-w-40 px-3 py-2 text-left text-xs font-semibold text-foreground',
+                  COMPARE_LABEL_BG,
+                  rowIndex < rowCount - 1 && 'border-b border-neutral-200',
+                  'border-r-[3px] border-r-border'
+                )}
+              >
+                {label}
+              </th>
+              {columns.map((column) => (
+                <PpaCompareRowCell
+                  key={column.columnKey}
+                  columnKey={column.columnKey}
+                  rowIndex={rowIndex}
+                />
+              ))}
+              <td
+                aria-hidden
+                className={cn(
+                  compareRowBg(rowIndex),
+                  rowIndex < rowCount - 1 && 'border-b border-b-border'
+                )}
+              />
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
+  );
+
+  return columns.reduceRight<ReactNode>(
+    (rows, column) => (
+      <PpaCompareValueColumn
+        key={column.columnKey}
+        column={column}
+        isActive={isActive}
+        studio={studio}
+        baseAnalytics={baseAnalytics}
+        compareToBaseline={compareToBaseline}
+        baselineMetrics={baselineMetrics}
+        rowLabels={rowLabels}
+        onComparedMetrics={column.isBase ? undefined : reportComparedMetrics}
+      >
+        {rows}
+      </PpaCompareValueColumn>
+    ),
+    table
   );
 }

@@ -4,26 +4,17 @@ import type {
     EvaluationIntake,
     Geolocation,
     IntakePath,
+    JiraQuestionnaire,
     Organization,
     QuestionnaireTemplate,
     RequestDetails,
     ValidationIssue,
 } from "@/types/evaluation";
-import { determineQuestionnaire, US_PERSON_QUESTION } from "./routing";
+import { determineQuestionnaire, RoutingDecision, US_PERSON_QUESTION } from "./routing";
 import { TEXT_MAX, TEXTAREA_MAX, validateAnswers, visibleAnswers } from "./questionnaireEngine";
+import { isValidIsoDate, validateJiraAnswers, visibleJiraAnswers } from "./jiraFormEngine";
 
 // Keep in sync with Starling-Backend/features/jira/services/evaluation/intake_validation.py.
-
-export const ORGANIZATION_TYPES = [
-    { value: "end_user", label: "End user (receives and uses the items)" },
-    { value: "oem_integrator", label: "OEM / system integrator" },
-    { value: "design_services", label: "Design services provider" },
-    { value: "distributor", label: "Distributor / reseller" },
-    { value: "partner_other", label: "Other partner or agent" },
-    { value: "academic", label: "Academic / research institution" },
-    { value: "government", label: "Government agency" },
-    { value: "other", label: "Other" },
-];
 
 export const OPERATING_SYSTEMS = ["Linux", "Windows"];
 
@@ -45,7 +36,6 @@ export const emptyOrganization = (): Organization => ({
 
 export const emptyCustomer = (): CustomerInfo => ({
     requestor: { firstName: "", lastName: "", email: "", phone: "", jobTitle: "" },
-    organizationType: "",
     receivesAndUses: "",
     requestingOrg: emptyOrganization(),
     receivingOrgSameAsRequesting: true,
@@ -109,7 +99,8 @@ export function validateRequest(request: RequestDetails, licenseType: string): V
     if (!OPERATING_SYSTEMS.includes(request.operatingSystem)) issues.push(issue("request", "operatingSystem", "Select an operating system."));
     if (!t(request.hostId)) issues.push(issue("request", "hostId", "Host ID is required."));
     else if (request.hostId.length > TEXT_MAX) issues.push(issue("request", "hostId", "Host ID can't exceed 255 characters."));
-    if (!DATE_RE.test(request.licenseStartDate)) issues.push(issue("request", "licenseStartDate", "License start date is required."));
+    if (!t(request.licenseStartDate)) issues.push(issue("request", "licenseStartDate", "License start date is required."));
+    else if (!isValidIsoDate(request.licenseStartDate)) issues.push(issue("request", "licenseStartDate", "Enter a valid license start date."));
     if (request.comments.length > TEXTAREA_MAX) issues.push(issue("request", "comments", `Comments can't exceed ${TEXTAREA_MAX} characters.`));
     return issues;
 }
@@ -147,9 +138,6 @@ export function validateCustomer(customer: CustomerInfo): ValidationIssue[] {
     const issues = checkContact({ ...customer.requestor }, "Requestor", "requestor", [
         ["firstName", "first name"], ["lastName", "last name"], ["email", "email"], ["phone", "phone number"],
     ]);
-    if (!ORGANIZATION_TYPES.some((o) => o.value === customer.organizationType)) {
-        issues.push(issue("customer", "organizationType", "Select your organization type."));
-    }
     if (!customer.receivesAndUses) {
         issues.push(issue("customer", "receivesAndUses", "State whether your organization will receive and actually use or incorporate the items."));
     }
@@ -218,6 +206,65 @@ export function buildIntake(
         usPersonAnswer: online && route.requiresUsPersonAnswer && draft.usPersonAnswer ? draft.usPersonAnswer : null,
         questionnaireId: online ? route.templateId : null,
         answers: online && template ? visibleAnswers(template, draft.answers) : {},
+        secondaryDocument: online ? null : draft.secondaryDocument,
+    };
+}
+
+/** Jira-questionnaire mode: the route and geolocation come from the backend (server-verified). */
+export function validateJiraQuestionnaire(
+    draft: EvaluationDraft,
+    geolocation: Geolocation,
+    route: RoutingDecision | null,
+    schema: JiraQuestionnaire | null,
+): ValidationIssue[] {
+    const issues: ValidationIssue[] = [];
+    if (geolocation.status !== "success" || !geolocation.countryCode) {
+        issues.push(issue("questionnaire", "geolocation", geolocation.error || "Your location must be verified before the request can be submitted. Retry, or contact Atlas Portal support if it keeps failing."));
+    }
+    const path = intakePath(draft.customer);
+    if (path === "secondary") {
+        if (!draft.secondaryDocument?.objectKey) {
+            issues.push(issue("questionnaire", "secondaryDocument", "Upload the completed questionnaire PDF from the receiving organization."));
+        }
+        return issues;
+    }
+    if (path !== "online" || !route) return issues;
+    if (route.requiresUsPersonAnswer && !draft.usPersonAnswer) {
+        issues.push(issue("questionnaire", "usPersonAnswer", `Answer: ${US_PERSON_QUESTION}`));
+    }
+    if (route.templateId && schema?.templateId === route.templateId) {
+        issues.push(...validateJiraAnswers(schema, draft.answers));
+    } else if (route.templateId) {
+        issues.push(issue("questionnaire", "questionnaireId", "The questionnaire is still loading."));
+    }
+    return issues;
+}
+
+export function buildJiraIntake(
+    draft: EvaluationDraft,
+    geolocation: Geolocation,
+    route: RoutingDecision | null,
+    schema: JiraQuestionnaire | null,
+    productLabel: string,
+): EvaluationIntake {
+    const path = intakePath(draft.customer) || "online";
+    const online = path === "online";
+    const active = online && schema && route?.templateId === schema.templateId ? schema : null;
+    return {
+        path,
+        customer: draft.customer,
+        license: {
+            ...draft.request,
+            hostId: t(draft.request.hostId),
+            comments: t(draft.request.comments),
+            productLabel,
+        },
+        geolocation,
+        usPersonAnswer: online && route?.requiresUsPersonAnswer && draft.usPersonAnswer ? draft.usPersonAnswer : null,
+        questionnaireId: online ? route?.templateId || null : null,
+        questionnaireSource: online ? "jira_forms" : null,
+        questionnaireVersion: active ? active.updated : null,
+        answers: active ? visibleJiraAnswers(active, draft.answers) : {},
         secondaryDocument: online ? null : draft.secondaryDocument,
     };
 }

@@ -101,11 +101,13 @@ export const API_ENDPOINTS = {
     `${API_BASE_URL}/api/notification-preferences`,
   GET_NOTIFICATION_PREFERENCES: (accountId: string) =>
     `${API_BASE_URL}/api/notification-preferences/${accountId}`,
-  NOTIFICATIONS: `${API_BASE_URL}/api/notifications`,
-  NOTIFICATIONS_READ: `${API_BASE_URL}/api/notifications/read`,
-  NOTIFICATIONS_READ_ALL: `${API_BASE_URL}/api/notifications/read-all`,
-  NOTIFICATIONS_VISIT: `${API_BASE_URL}/api/notifications/visit`,
   CUSTOMER_MASTER: `${API_BASE_URL}/api/admin/customer-master`,
+  TROPOS_REQUESTS: `${API_BASE_URL}/api/tropos/requests`,
+  TROPOS_REQUEST: (id: string) => `${API_BASE_URL}/api/tropos/requests/${encodeURIComponent(id)}`,
+  TROPOS_REQUEST_CANCEL: (id: string) =>
+    `${API_BASE_URL}/api/tropos/requests/${encodeURIComponent(id)}/cancel`,
+  TROPOS_REQUEST_ARTIFACT: (id: string) =>
+    `${API_BASE_URL}/api/tropos/requests/${encodeURIComponent(id)}/artifact`,
   PRODUCT_BOF_BY_MATERIAL: (material: string) =>
     `${API_BASE_URL}/api/products/bof/by-material/${encodeURIComponent(material)}`,
 };

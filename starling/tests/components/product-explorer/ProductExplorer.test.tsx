@@ -38,6 +38,23 @@ const mockApi = (
   );
 };
 
+const mockProductExplorerDetailsApi = (
+  productPage: Response,
+  components: Response,
+  bofFeatures: Response,
+  totalCount = 5,
+) => {
+  mockGet.mockImplementation(async (url: string) => {
+    if (url === COUNT_URL) {
+      return makeResponse({ success: true, totalCount });
+    }
+    if (url.startsWith("/api/fno/atlas/products?")) return productPage;
+    if (url.startsWith("/api/fno/product/")) return components;
+    if (url.startsWith("/api/products/bof/by-material/")) return bofFeatures;
+    return makeResponse({ products: [], lastEvaluatedKey: null });
+  });
+};
+
 const productListCalls = () =>
   mockGet.mock.calls.filter(([url]) => String(url).startsWith("/api/fno/atlas/products?"));
 
@@ -57,7 +74,7 @@ describe("ProductComponentExplorer", () => {
   });
 
   it("loads component names and artifact paths for the selected product", async () => {
-    mockApi([
+    mockProductExplorerDetailsApi(
       makeResponse({
         products: [
           {
@@ -95,7 +112,7 @@ describe("ProductComponentExplorer", () => {
           },
         ],
       }),
-    ]);
+    );
 
     render(<ProductComponentExplorer />, { wrapper: createWrapper() });
 
@@ -123,14 +140,14 @@ describe("ProductComponentExplorer", () => {
     const zipLink = screen.getByRole("link", {name: "releases/arc-core.zip" });
     expect(zipLink).toHaveAttribute(
         "href",
-        "https://atlasportal.jfrog.io/ui/repos/tree/General/pr-artifacts-prod/releases/arc-core.zip",
+      "https://atlasportal.jfrog.io/artifactory/pr-artifacts-prod/releases/arc-core.zip",
     );
     expect(zipLink).toHaveAttribute("target", "_blank");
     expect(zipLink).toHaveAttribute("rel", "noopener noreferrer");
     const toolsLink = screen.getByRole("link", { name: "tools/ARC Tools" });
     expect(toolsLink).toHaveAttribute(
       "href",
-      "https://atlasportal.jfrog.io/ui/repos/tree/General/pr-artifacts-prod/tools/ARC%20Tools",
+      "https://atlasportal.jfrog.io/artifactory/pr-artifacts-prod/tools/ARC%20Tools",
     );
     expect(mockGet).toHaveBeenCalledWith(
       "/api/fno/product/A279-0",
@@ -138,13 +155,13 @@ describe("ProductComponentExplorer", () => {
     );
   });
 
-  it("displays -1 product IDs as -0 while keeping the original ID for API requests", async () => {
-    mockApi([
+  it("displays -1 product IDs as -0 and requests BOF with the -0 material", async () => {
+    mockProductExplorerDetailsApi(
       makeResponse({
         products: [
           {
-            productId: "A447-1",
-            name: "Product 447",
+            productId: "A441-1",
+            name: "Product 441",
             productLine: "ARC-Classic",
             productFamily: "ARC",
             componentIds: [],
@@ -153,18 +170,50 @@ describe("ProductComponentExplorer", () => {
         ],
         lastEvaluatedKey: null,
       }),
-      makeResponse({ product: { components: [] } }),
-    ]);
+      makeResponse({
+        product: {
+          components: [
+            {
+              componentId: "197",
+              componentName: "MIPS Component",
+              artifactPaths: ["/ARC/mips-component.zip"],
+            },
+          ],
+        },
+      }),
+      makeResponse({
+        features: [
+          {
+            name: "feature_from_zero_material",
+            versions: "1.0",
+            versionDescription: "BOF record for -0 material",
+            status: "A",
+            primaryDaemon: "snpslmd",
+            primaryFeature: "N",
+          },
+        ],
+      }),
+    );
 
     render(<ProductComponentExplorer />, { wrapper: createWrapper() });
 
-    fireEvent.click(await screen.findByRole("button", { name: "A447-0" }));
+    fireEvent.click(await screen.findByRole("button", { name: "A441-0" }));
 
-    expect(await screen.findByRole("heading", { name: "Product 447" })).toBeInTheDocument();
-    expect(screen.getAllByText("A447-0")).toHaveLength(2);
-    expect(screen.queryByText("A447-1")).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Product 441" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "feature_from_zero_material" })).toBeInTheDocument();
+    const artifactLink = await screen.findByRole("link", { name: "/ARC/mips-component.zip" });
+    expect(artifactLink).toHaveAttribute(
+      "href",
+      "https://atlasportal.jfrog.io/artifactory/pr-artifacts-prod/ARC/mips-component.zip",
+    );
+    expect(screen.getAllByText("A441-0")).toHaveLength(2);
+    expect(screen.queryByText("A441-1")).not.toBeInTheDocument();
     expect(mockGet).toHaveBeenCalledWith(
-      "/api/fno/product/A447-1",
+      "/api/fno/product/A441-1",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(mockGet).toHaveBeenCalledWith(
+      "/api/products/bof/by-material/A441-0",
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });

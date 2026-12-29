@@ -103,7 +103,8 @@ describe("useCreateTicketWithAttachments", () => {
           productL2: "L2-Prod",
           email_list: "notify@mips.com",
         }),
-      })
+      }),
+      { headers: { "Idempotency-Key": expect.any(String) } }
     );
   });
 
@@ -225,7 +226,8 @@ describe("useCreateTicketWithAttachments", () => {
     });
 
     expect(res.status).toBe("error");
-    expect(res.message).toBe("Plain text crash");
+    // A non-JSON 5xx comes from the proxy/server layer: the ticket may exist, so the user is told it is safe to retry.
+    expect(res.message).toContain("will not create a duplicate");
 
     // 2. 422 error with detail (line 254)
     mockedHttp.post.mockResolvedValueOnce({

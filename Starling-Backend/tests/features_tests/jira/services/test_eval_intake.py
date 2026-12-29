@@ -1,5 +1,6 @@
 """APINTAKE-49 evaluation intake: routing, questionnaire rules and submission handling."""
 
+import os
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -18,6 +19,13 @@ from features.jira.services.evaluation.routing import (
 
 EMAIL = "requestor@example.com"
 SESSION = {"email": EMAIL, "displayName": "Requestor"}
+
+
+@pytest.fixture(autouse=True)
+def _json_questionnaires():
+    """These tests cover the JSON questionnaires (EVAL_JIRA_QUESTIONNAIRE off)."""
+    with patch("features.jira.services.evaluation.jira_forms.questionnaire_mode", return_value="json"):
+        yield
 
 
 def _party(**extra):
@@ -71,7 +79,6 @@ def _intake(*, org_country="US", ip_country="US", us_person="yes", path="online"
         "path": path,
         "customer": {
             "requestor": {"firstName": "Ada", "lastName": "Lee", "email": EMAIL, "phone": "+1 512 555 0100"},
-            "organizationType": "end_user" if path == "online" else "distributor",
             "receivesAndUses": "yes" if path == "online" else "no",
             "requestingOrg": _org(org_country),
             "receivingOrgSameAsRequesting": path == "online",
@@ -230,12 +237,22 @@ def test_secondary_path_rejects_receiving_org_same_as_requestor():
     assert [i["questionId"] for i in issues] == ["receivingOrgSameAsRequesting"]
 
 
-def test_prepare_intake_never_keeps_proxy_answers_for_secondary_customers():
+async def test_prepare_intake_never_keeps_proxy_answers_for_secondary_customers():
     intake = _intake(path="secondary", answers={"certEmbargo": "certify"})
     intake["secondaryDocument"] = {"objectKey": intake_service.draft_document_prefix(EMAIL) + "ab/form.pdf", "fileName": "form.pdf"}
-    prepared, template, error = intake_service.prepare_intake(EvalIntake(**intake), SESSION)
+    prepared, template, error = await intake_service.prepare_intake(EvalIntake(**intake), SESSION)
     assert error is None and template is None
     assert prepared["answers"] == {} and prepared["questionnaireId"] is None
+
+
+def test_organization_type_is_not_required_or_described():
+    intake = _intake(answers={})
+    assert "organizationType" not in intake["customer"]
+    issues, _ = validate_intake(intake)
+    assert "organizationType" not in [i["questionId"] for i in issues]
+    from features.jira.services.evaluation.intake_validation import build_description_adf
+    from features.jira.services.evaluation.jira_forms import adf_text
+    assert "Organization type" not in adf_text(build_description_adf(intake, None)["content"])
 
 
 # ─── Create request ──────────────────────────────────────────────────────────
@@ -297,15 +314,59 @@ async def test_intake_request_creates_ticket_with_summary_and_stores_intake():
     drafts.delete.assert_called_once_with(EMAIL, "new")
 
 
-async def test_secondary_document_is_moved_onto_the_ticket():
+async def test_secondary_request_attaches_the_pdf_before_writing_the_description():
+    intake, _ = _secondary_intake()
+    mock_jira = _jira_for_documents()
+    calls = []
+    mock_jira.upload_attachments_streamed.side_effect = lambda *a, **k: calls.append("upload") or {"success": True, "data": [{"id": "10501"}]}
+    mock_jira.create_service_desk_ticket = AsyncMock(return_value={"issueKey": "ATLPORTAL-9"})
+    mock_jira._make_request = AsyncMock(side_effect=lambda *a, **k: calls.append("description") or {} if "description" in ((k.get("json_data") or {}).get("fields") or {}) else {})
+    store = MagicMock()
+    p = _patched(mock_jira)
+    with p[0], p[1], p[2], p[3], p[4], \
+         patch.object(intake_service, "s3_client", _s3_for_documents([])), \
+         patch.object(intake_service, "get_intake_store", return_value=store), \
+         patch.object(intake_service, "get_draft_store", return_value=MagicMock()):
+        res = await create_eval_license_request(_create_request(intake), SESSION)
+
+    assert res["success"] is True and calls == ["upload", "description"]
+    description_call = next(c for c in mock_jira._make_request.call_args_list if "description" in (c.kwargs.get("json_data") or {}).get("fields", {}))
+    content = description_call.kwargs["json_data"]["fields"]["description"]["content"]
+    assert {"type": "media", "attrs": {"id": "0f8e7d6c-5b4a-4321-9876-0123456789ab", "type": "file", "collection": ""}} in content[-2]["content"]
+    stored = store.add_version.call_args.args[1]
+    assert stored["secondaryDocument"]["jiraAttachmentId"] == "10501"
+
+
+def _secondary_intake():
     intake = _intake(path="secondary", answers={})
     source = intake_service.draft_document_prefix(EMAIL) + "ab/form.pdf"
     intake["secondaryDocument"] = {"objectKey": source, "fileName": "form.pdf"}
-    jira = MagicMock(
+    return intake, source
+
+
+def _jira_for_documents(upload=None, media_id="0f8e7d6c-5b4a-4321-9876-0123456789ab"):
+    return MagicMock(
         get_issue_property=AsyncMock(return_value={"success": False}),
         add_issue_property=AsyncMock(return_value={"success": True}),
+        upload_attachments_streamed=AsyncMock(return_value=upload if upload is not None else {"success": True, "data": [{"id": "10501", "filename": "form.pdf"}]}),
+        get_media_id_from_attachment=AsyncMock(return_value=media_id),
     )
-    s3 = MagicMock(copy_object=MagicMock(return_value=True))
+
+
+def _s3_for_documents(uploaded):
+    def download(object_key, path):
+        with open(path, "wb") as fh:
+            fh.write(b"%PDF-1.7 test")
+        uploaded.append(object_key)
+        return True
+
+    return MagicMock(copy_object=MagicMock(return_value=True), download_to_path=MagicMock(side_effect=download))
+
+
+async def test_secondary_document_is_moved_onto_the_ticket_and_attached_in_jira():
+    intake, source = _secondary_intake()
+    jira, downloaded = _jira_for_documents(), []
+    s3 = _s3_for_documents(downloaded)
     with patch.object(intake_service, "s3_client", s3), \
          patch.object(intake_service, "get_intake_store", return_value=MagicMock()), \
          patch.object(intake_service, "get_draft_store", return_value=MagicMock()):
@@ -313,7 +374,118 @@ async def test_secondary_document_is_moved_onto_the_ticket():
 
     destination = s3.copy_object.call_args.args[1]
     assert destination.startswith("ATLPORTAL-9/") and destination.endswith("/form.pdf")
-    assert intake["secondaryDocument"]["objectKey"] == destination
+    doc = intake["secondaryDocument"]
+    assert doc["objectKey"] == destination and downloaded == [destination]
+    assert (doc["jiraAttachmentId"], doc["jiraMediaId"]) == ("10501", "0f8e7d6c-5b4a-4321-9876-0123456789ab")
+    meta = jira.upload_attachments_streamed.call_args.args[1][0]
+    assert (meta["filename"], meta["content_type"], meta["size_bytes"]) == ("form.pdf", "application/pdf", 13)
+    assert not os.path.exists(meta["tmp_path"])
+    # A real Jira attachment is listed by Atlas already; no duplicate S3 entry.
+    jira.add_issue_property.assert_not_called()
     s3.delete_file.assert_called_once_with(source)
-    attachments = jira.add_issue_property.call_args.args[2]
-    assert attachments[0]["objectKey"] == destination
+
+    # Calling again (create flow, then finalize) never uploads twice.
+    await intake_service.attach_secondary_document(jira, "ATLPORTAL-9", intake)
+    assert jira.upload_attachments_streamed.await_count == 1
+
+
+async def test_failed_jira_upload_falls_back_to_atlas_attachments():
+    intake, source = _secondary_intake()
+    jira = _jira_for_documents(upload={"success": False, "error": "413"})
+    s3 = _s3_for_documents([])
+    with patch.object(intake_service, "s3_client", s3):
+        await intake_service.attach_secondary_document(jira, "ATLPORTAL-9", intake)
+
+    doc = intake["secondaryDocument"]
+    assert "jiraAttachmentId" not in doc and doc["objectKey"].startswith("ATLPORTAL-9/")
+    assert jira.add_issue_property.call_args.args[2][0]["objectKey"] == doc["objectKey"]
+    s3.delete_file.assert_called_once_with(source)
+
+
+async def test_unchanged_document_on_resubmission_reuses_its_jira_attachment():
+    key = "ATLPORTAL-9/ab12cd34/form.pdf"
+    previous = {"intake": {"secondaryDocument": {"objectKey": key, "jiraAttachmentId": "10501", "jiraMediaId": "m-1"}}}
+    intake = {"path": "secondary", "secondaryDocument": {"objectKey": key, "fileName": "form.pdf"}}
+    jira, s3 = _jira_for_documents(), _s3_for_documents([])
+    with patch.object(intake_service, "s3_client", s3), \
+         patch.object(intake_service, "get_intake_store", return_value=MagicMock(list_versions=MagicMock(return_value=[previous]))):
+        await intake_service.attach_secondary_document(jira, "ATLPORTAL-9", intake)
+
+    assert intake["secondaryDocument"] == {"objectKey": key, "fileName": "form.pdf", "jiraAttachmentId": "10501", "jiraMediaId": "m-1"}
+    jira.upload_attachments_streamed.assert_not_called()
+    s3.copy_object.assert_not_called()
+    s3.delete_file.assert_not_called()
+
+
+async def test_ticket_from_before_jira_attachments_gets_the_pdf_attached_once():
+    key = "ATLPORTAL-9/ab12cd34/form.pdf"
+    other = {"name": "log.txt", "objectKey": "ATLPORTAL-9/x/log.txt"}
+    intake = {"path": "secondary", "secondaryDocument": {"objectKey": key, "fileName": "form.pdf", "size": 13}}
+    jira, downloaded = _jira_for_documents(), []
+    s3 = _s3_for_documents(downloaded)
+    jira.get_issue_property = AsyncMock(return_value={"success": True, "value": [{"name": "form.pdf", "objectKey": key}, other]})
+    jira._make_request = AsyncMock(return_value={"fields": {"attachment": [{"id": "7", "filename": "form.pdf", "size": 99}]}})
+    with patch.object(intake_service, "s3_client", s3), \
+         patch.object(intake_service, "get_intake_store", return_value=MagicMock(list_versions=MagicMock(return_value=[]))):
+        await intake_service.attach_secondary_document(jira, "ATLPORTAL-9", intake)
+
+    # A same-named attachment of a different size is not this file.
+    assert downloaded == [key] and intake["secondaryDocument"]["jiraAttachmentId"] == "10501"
+    jira.add_issue_property.assert_awaited_once_with("ATLPORTAL-9", "s3_attachments", [other])
+
+    # Running it again for the same stored document finds the attachment instead of uploading again.
+    again = {"path": "secondary", "secondaryDocument": {"objectKey": key, "fileName": "form.pdf", "size": 13}}
+    jira._make_request = AsyncMock(return_value={"fields": {"attachment": [{"id": "10501", "filename": "form.pdf", "size": 13}]}})
+    with patch.object(intake_service, "s3_client", s3), \
+         patch.object(intake_service, "get_intake_store", return_value=MagicMock(list_versions=MagicMock(return_value=[]))):
+        await intake_service.attach_secondary_document(jira, "ATLPORTAL-9", again)
+    assert again["secondaryDocument"]["jiraAttachmentId"] == "10501"
+    assert downloaded == [key, key]
+    assert jira.upload_attachments_streamed.await_count == 1
+
+
+async def test_client_supplied_jira_attachment_fields_are_ignored():
+    intake, _ = _secondary_intake()
+    intake["secondaryDocument"].update({"jiraAttachmentId": "999", "jiraMediaId": "forged"})
+    stored, _, error = await intake_service.prepare_intake(EvalIntake(**intake), SESSION)
+    assert error is None
+    assert stored["secondaryDocument"] == {"objectKey": intake["secondaryDocument"]["objectKey"], "fileName": "form.pdf"}
+
+
+def test_secondary_description_shows_the_pdf_file_card_and_an_atlas_link():
+    from features.jira.services.evaluation.intake_validation import build_description_adf
+    from features.jira.services.evaluation.jira_forms import adf_text
+
+    intake = _intake(path="secondary", answers={})
+    intake["secondaryDocument"] = {"objectKey": "ATLPORTAL-9/ab12cd34/form v2.pdf", "fileName": "form v2.pdf", "jiraAttachmentId": "10501", "jiraMediaId": "m-1"}
+    with patch("features.jira.services.evaluation.intake_validation.settings", MagicMock(FRONTEND_URL="https://atlas.example/")):
+        content = build_description_adf(intake, None)["content"]
+        without_card = build_description_adf(intake, None, with_media=False)["content"]
+
+    start = next(i for i, b in enumerate(content) if adf_text(b) == "Completed questionnaire (secondary customer)")
+    card, line = content[start + 1], content[start + 2]
+    assert card == {"type": "mediaGroup", "content": [{"type": "media", "attrs": {"id": "m-1", "type": "file", "collection": ""}}]}
+    assert adf_text(line).startswith("form v2.pdf – attached to this request.")
+    link = line["content"][-1]
+    assert link["marks"][0]["attrs"]["href"] == "https://atlas.example/api/jira/attachments/s3/download?objectKey=ATLPORTAL-9/ab12cd34/form%20v2.pdf"
+    assert not any(b["type"] == "mediaGroup" for b in without_card) and line in without_card
+
+    intake["secondaryDocument"] = {"objectKey": "ATLPORTAL-9/ab12cd34/form.pdf", "fileName": "form.pdf"}
+    text = [adf_text(b) for b in build_description_adf(intake, None)["content"]]
+    assert any(t.startswith("form.pdf – stored in Atlas Portal.") for t in text)
+    with patch("features.jira.services.evaluation.intake_validation.settings", MagicMock(FRONTEND_URL="http://localhost:3000")):
+        local = build_description_adf(intake, None)["content"]
+    assert "localhost" not in str(local) and "form.pdf – stored in Atlas Portal." in [adf_text(b) for b in local]
+
+
+async def test_description_is_written_without_the_file_card_if_jira_rejects_it():
+    intake = _intake(path="secondary", answers={})
+    intake["secondaryDocument"] = {"objectKey": "ATLPORTAL-9/ab/form.pdf", "fileName": "form.pdf", "jiraAttachmentId": "1", "jiraMediaId": "m-1"}
+    written = []
+
+    async def put(doc):
+        written.append(doc)
+        return not any(b["type"] == "mediaGroup" for b in doc["content"])
+
+    assert await intake_service.write_description(intake, None, put) is True
+    assert [any(b["type"] == "mediaGroup" for b in d["content"]) for d in written] == [True, False]

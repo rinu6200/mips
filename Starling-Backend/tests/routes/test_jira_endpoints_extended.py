@@ -615,6 +615,46 @@ def test_create_access_request_site_id_other_flow_and_jira_failure(mock_jira_set
 # PUT /jira/tickets/{ticket_key}
 # ---------------------------------------------------------------------------
 
+@pytest.mark.parametrize("field", ["tracking_number", "customfield_tracking"])
+@pytest.mark.parametrize("value", ["TRACK-NEW", None])
+def test_readonly_agent_cannot_update_tracking_number(mock_jira_setup, field, value):
+    mock_jira_setup.get_ticket_full_details = AsyncMock()
+    with patch("features.jira.routes.get_user_session_data", return_value={**MOCK_SESSION, "accountType": "readonlyagent"}), \
+         patch("features.jira.services.ticket_update_service.TRACKING_NUMBER_CUSTOM_FIELD", "customfield_tracking"), \
+         patch("features.jira.services.ticket_update_service.try_update_eval_duration_only", new_callable=AsyncMock) as duration_update:
+        response = client.put(
+            "/api/jira/tickets/PROJ-10",
+            json={"fields": {field: value, "summary": "New Summary", "eval_duration": "30"}},
+            cookies={"user_session": "valid"},
+        )
+
+    assert response.status_code == 403
+    assert response.json()["message"] == "Read-only agents cannot modify Tracking Number"
+    duration_update.assert_not_awaited()
+    mock_jira_setup.get_ticket_full_details.assert_not_awaited()
+    mock_jira_setup.update_issue.assert_not_awaited()
+
+
+@pytest.mark.parametrize("field", ["tracking_number", "customfield_tracking"])
+def test_tracking_number_update_checks_resolved_account_type(mock_jira_setup, field):
+    session = {**MOCK_SESSION, "accountType": None}
+    mock_jira_setup.get_user_account_type = AsyncMock(return_value={
+        "accountType": "readonlyagent",
+        "accountId": "jira-acc-1",
+    })
+    with patch("features.jira.routes.get_user_session_data", return_value=session), \
+         patch("features.jira.services.ticket_update_service.TRACKING_NUMBER_CUSTOM_FIELD", "customfield_tracking"):
+        response = client.put(
+            "/api/jira/tickets/PROJ-10",
+            json={"fields": {field: "TRACK-NEW"}},
+            cookies={"user_session": "valid"},
+        )
+
+    assert response.status_code == 403
+    mock_jira_setup.get_user_account_type.assert_awaited_once_with(session["email"])
+    mock_jira_setup.update_issue.assert_not_awaited()
+
+
 def test_update_ticket_eval_duration(mock_jira_setup):
     mock_jira_setup.update_issue = AsyncMock(return_value={"success": True})
     with patch("features.jira.services.eval_service.EVAL_DURATION_CUSTOM_FIELD", "customfield_10099"):
@@ -627,14 +667,16 @@ def test_update_ticket_eval_duration(mock_jira_setup):
         assert res.json()["updated"] is True
 
 
-def test_update_ticket_general_fields(mock_jira_setup):
+@pytest.mark.parametrize("account_type", ["customer", "readonlyagent"])
+def test_update_ticket_general_fields(mock_jira_setup, account_type):
     mock_jira_setup.update_issue = AsyncMock(return_value={"success": True})
     mock_jira_setup.get_ticket_full_details = AsyncMock(return_value={
         "id": "PROJ-10",
         "key": "PROJ-10",
         "fields": {"summary": "Old Summary", "priority": {"name": "Low"}}
     })
-    with patch("features.jira.services.ticket_update_service.get_jira_priorty_options", new_callable=AsyncMock, return_value=({}, {}, {}, {}, {}, {})), \
+    with patch("features.jira.routes.get_user_session_data", return_value={**MOCK_SESSION, "accountType": account_type}), \
+         patch("features.jira.services.ticket_update_service.get_jira_priorty_options", new_callable=AsyncMock, return_value=({}, {}, {}, {}, {}, {})), \
          patch("features.jira.services.ticket_update_service.DynamoDbService"), patch("features.jira.services.ticket_query_service.DynamoDbService") as mock_dyn:
         mock_dyn.return_value.get_ticket.return_value = None
         mock_dyn.return_value.update_ticket.return_value = True
@@ -1242,7 +1284,7 @@ def test_field_options_endpoints_detailed(mock_jira_setup):
             },
             {
                 "fieldId": "customfield_10026",
-                "validValues": [{"id": "30", "name": "Cores", "label": "Cores", "children": [{"id": "31", "name": "MIPS"}]}]
+                "validValues": [{"id": "30", "name": "Atlas Portal", "label": "Atlas Portal", "children": [{"id": "31", "name": "MIPS"}]}]
             },
             {
                 "fieldId": "customfield_99999",

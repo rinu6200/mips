@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ConfiguratorSkeletonBar } from '@/components/configurator/ConfiguratorSkeleton';
 import { CompareDelta, BaselineDiffMark } from '@/components/configurator/ppa/comparison/grids/CompareDelta';
 import { PpaMissingWarningIcon } from '@/components/configurator/ppa/PpaMissingWarningIcon';
@@ -108,19 +108,24 @@ function CompareValueCell({
   const isBaseNameCell = isBase && rowIndex === 0;
   const spansRows = rowSpan > 1;
   return (
-    <div
-      role="cell"
-      style={spansRows ? { gridRow: `span ${rowSpan}` } : undefined}
+    <td
+      rowSpan={spansRows ? rowSpan : undefined}
       className={cn(
-        'flex min-w-0 justify-end px-3 py-2',
-        spansRows || align === 'center' ? 'items-start' : 'items-baseline',
-        spansRows ? 'bg-card' : compareRowBg(rowIndex, isBase),
+        'min-w-[14rem] max-w-[16rem] px-3 py-2',
+        spansRows ? 'bg-card align-top' : cn('align-baseline', compareRowBg(rowIndex, isBase)),
         'border-r-[3px] border-r-border',
         isBaseNameCell ? 'border-b-2 border-b-brand-primary' : !last && 'border-b border-b-border'
       )}
     >
-      <div className="min-w-0 max-w-full text-right text-xs font-medium text-foreground">{children}</div>
-    </div>
+      <div
+        className={cn(
+          'flex min-w-0 justify-end',
+          spansRows || align === 'center' ? 'items-start' : 'items-baseline'
+        )}
+      >
+        <div className="min-w-0 max-w-full text-right text-xs font-medium text-foreground">{children}</div>
+      </div>
+    </td>
   );
 }
 
@@ -162,6 +167,20 @@ function FallbackCell({ isLoading, failed, children }: { isLoading: boolean; fai
   return children;
 }
 
+const CompareColumnCellsContext = createContext<Record<string, Array<ReactNode | null>>>({});
+
+/** One value cell for a logical row. Null when a rowspan from an earlier row covers it. */
+export function PpaCompareRowCell({
+  columnKey,
+  rowIndex,
+}: {
+  columnKey: string;
+  rowIndex: number;
+}) {
+  const cells = useContext(CompareColumnCellsContext);
+  return cells[columnKey]?.[rowIndex] ?? null;
+}
+
 function PpaCompareColumnCells({
   column,
   analytics,
@@ -172,6 +191,7 @@ function PpaCompareColumnCells({
   rowLabels,
   onComparedMetrics,
   columnAction = null,
+  children,
 }: {
   column: PpaCompareColumn;
   analytics: UsePpaColumnResult | null;
@@ -182,6 +202,7 @@ function PpaCompareColumnCells({
   rowLabels: string[];
   onComparedMetrics?: (columnKey: string, metrics: ConfigPpaResponse | null) => void;
   columnAction?: ColumnRecoveryAction | null;
+  children?: ReactNode;
 }) {
   const configName = column.name.trim() || analytics?.configName.trim() || PPA_NA;
   const data = !loadFailed ? analytics?.displayedMetrics ?? null : null;
@@ -336,42 +357,51 @@ function PpaCompareColumnCells({
   });
   const rowCount = visibleCells.length;
 
-  if (columnAction && rowCount > 0) {
-    return (
-      <div className="contents">
-        <CompareValueCell rowIndex={0} rowCount={rowCount} isBase={column.isBase}>
-          <span className="min-w-0 truncate" title={configName}>
-            {configName}
-          </span>
-        </CompareValueCell>
-        {rowCount > 1 ? (
+  const nodes: Array<ReactNode | null> =
+    columnAction && rowCount > 0
+      ? [
           <CompareValueCell
-            rowIndex={1}
+            key={`${column.columnKey}-name`}
+            rowIndex={0}
             rowCount={rowCount}
             isBase={column.isBase}
-            rowSpan={rowCount - 1}
           >
-            <ColumnRecoveryActionCell action={columnAction} configName={configName} />
+            <span className="min-w-0 truncate" title={configName}>
+              {configName}
+            </span>
+          </CompareValueCell>,
+          ...(rowCount > 1
+            ? [
+                <CompareValueCell
+                  key={`${column.columnKey}-action`}
+                  rowIndex={1}
+                  rowCount={rowCount}
+                  isBase={column.isBase}
+                  rowSpan={rowCount - 1}
+                >
+                  <ColumnRecoveryActionCell action={columnAction} configName={configName} />
+                </CompareValueCell>,
+                ...Array.from({ length: rowCount - 2 }, () => null),
+              ]
+            : []),
+        ]
+      : visibleCells.map(({ label, cell }, rowIndex) => (
+          <CompareValueCell
+            key={label}
+            rowIndex={rowIndex}
+            rowCount={rowCount}
+            isBase={column.isBase}
+            align={cell.align}
+          >
+            {cell.content}
           </CompareValueCell>
-        ) : null}
-      </div>
-    );
-  }
+        ));
 
+  const parent = useContext(CompareColumnCellsContext);
   return (
-    <div className="contents">
-      {visibleCells.map(({ label, cell }, rowIndex) => (
-        <CompareValueCell
-          key={label}
-          rowIndex={rowIndex}
-          rowCount={rowCount}
-          isBase={column.isBase}
-          align={cell.align}
-        >
-          {cell.content}
-        </CompareValueCell>
-      ))}
-    </div>
+    <CompareColumnCellsContext.Provider value={{ ...parent, [column.columnKey]: nodes }}>
+      {children}
+    </CompareColumnCellsContext.Provider>
   );
 }
 
@@ -383,6 +413,7 @@ function PpaFetchedCompareValueColumn({
   baselineMetrics,
   rowLabels,
   onComparedMetrics,
+  children,
 }: {
   column: PpaCompareColumn;
   isActive: boolean;
@@ -391,6 +422,7 @@ function PpaFetchedCompareValueColumn({
   baselineMetrics: ConfigPpaResponse | null;
   rowLabels: string[];
   onComparedMetrics?: (columnKey: string, metrics: ConfigPpaResponse | null) => void;
+  children?: ReactNode;
 }) {
   const isLibrary = column.source === 'library';
   const isStudioCopy = !isLibrary && column.configId === studio.configurationId;
@@ -458,7 +490,9 @@ function PpaFetchedCompareValueColumn({
       rowLabels={rowLabels}
       onComparedMetrics={onComparedMetrics}
       columnAction={columnAction}
-    />
+    >
+      {children}
+    </PpaCompareColumnCells>
   );
 }
 
@@ -471,6 +505,7 @@ export function PpaCompareValueColumn({
   baselineMetrics,
   rowLabels,
   onComparedMetrics,
+  children,
 }: {
   column: PpaCompareColumn;
   isActive: boolean;
@@ -480,6 +515,7 @@ export function PpaCompareValueColumn({
   baselineMetrics: ConfigPpaResponse | null;
   rowLabels: string[];
   onComparedMetrics?: (columnKey: string, metrics: ConfigPpaResponse | null) => void;
+  children?: ReactNode;
 }) {
   if (column.isBase) {
     return (
@@ -491,7 +527,9 @@ export function PpaCompareValueColumn({
         compareToBaseline={compareToBaseline}
         baselineMetrics={baselineMetrics}
         rowLabels={rowLabels}
-      />
+      >
+        {children}
+      </PpaCompareColumnCells>
     );
   }
 
@@ -504,6 +542,8 @@ export function PpaCompareValueColumn({
       baselineMetrics={baselineMetrics}
       rowLabels={rowLabels}
       onComparedMetrics={onComparedMetrics}
-    />
+    >
+      {children}
+    </PpaFetchedCompareValueColumn>
   );
 }

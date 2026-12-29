@@ -12,11 +12,20 @@ Mocks: settings, requests.post, requests.get, external_graph_client, create_sess
 
 import pytest
 from unittest.mock import MagicMock, AsyncMock, patch
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from application import app
+from application import app as production_app
+from routes.github_auth import router
 
-# Use follow_redirects=False in request calls to inspect redirect responses directly
-client = TestClient(app, raise_server_exceptions=False)
+isolated_app = FastAPI()
+isolated_app.include_router(router, prefix="/api")
+client = TestClient(isolated_app, raise_server_exceptions=False)
+
+
+@pytest.mark.parametrize("provider", ["google", "github"])
+def test_social_login_is_not_registered_in_application(provider):
+    with TestClient(production_app, raise_server_exceptions=False) as app_client:
+        assert app_client.get(f"/api/auth/{provider}/login").status_code == 404
 
 
 @pytest.fixture(autouse=True)

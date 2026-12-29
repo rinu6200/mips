@@ -1,14 +1,11 @@
-import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { getServerSession, requireFeatureFlag } from '@/lib/auth-server';
-import DocumentsPage from '@/modules/knowledge-base/pages/Documents';
+import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
     title: 'Atlas Portal Documents',
 };
 
+// STARLINGEX-752: Documents are temporarily hidden; disable direct route access.
 export default async function Page() {
-    await getServerSession("/knowledge-base/documents");
-    await requireFeatureFlag('KNOWLEDGE_BASE');
-    return <DashboardLayout><DocumentsPage /></DashboardLayout>;
+    notFound();
 }

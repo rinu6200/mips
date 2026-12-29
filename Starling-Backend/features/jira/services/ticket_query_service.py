@@ -236,7 +236,6 @@ async def count_search_tickets(
     """
     Fetch ONLY the total count of tickets matching a search.
     """
-    print(f"====== COUNT ENDPOINT CALLED ======")
     try:
         session_data = validate_user_session(user_session)
         user_email = session_data.get("email")

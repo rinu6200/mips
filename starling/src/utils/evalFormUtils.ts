@@ -1,5 +1,6 @@
 import { getWebsiteValidationError } from "@/utils/validation";
 import { normalizePhone, validatePhoneNumber } from "@/components/tickets/PhoneNumberInput";
+import { htmlToPlainText } from "@/utils/htmlSanitizer";
 
 export const LEGACY_COMPANY_ADDRESS_LABEL = "Company/Institution Address";
 
@@ -48,11 +49,7 @@ export function isRestrictedOsProduct(label: string) {
 }
 
 export function plainTextFromHtml(value: string) {
-    if (!value) return "";
-    if (typeof document === "undefined") return value.replace(/<[^>]+>/g, " ").trim();
-    const element = document.createElement("div");
-    element.innerHTML = value;
-    return (element.textContent || element.innerText || "").trim();
+    return htmlToPlainText(value);
 }
 
 export function isEvalAnswerEmpty(value: any) {

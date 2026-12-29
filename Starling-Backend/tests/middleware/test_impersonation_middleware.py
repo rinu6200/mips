@@ -279,10 +279,11 @@ async def test_impersonation_middleware_allows_safe_post_requests():
     )
     impersonate_marker = json.dumps({"sub": "customer@example.com"})
 
-    # Check allowed paths like /api/admin/context and /api/jira/tickets/search
+    # Check allowed paths like /api/admin/context, /api/jira/tickets/search, and video watch events
     for path in (
         "/api/admin/context", "/api/jira/tickets/search", "/api/clear-impersonation",
         "/api/admin/impersonation-audit/page-view", "/api/admin/partner-groups/site-names",
+        "/api/video-hub/videos/123e4567-e89b-12d3-a456-426614174000/watch",
     ):
         req = _build_request(
             method="POST",

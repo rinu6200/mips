@@ -20,6 +20,10 @@ from features.jira.schemas import (
     CreateTrainingRequest,
     CreateGFEvalTicketRequest,
     EvalLicenseApprovedRequest,
+    ResolveJiraQuestionnaireRequest,
+    ResubmitEvalIntakeRequest,
+    RouteEvalQuestionnaireRequest,
+    SaveEvalDraftRequest,
     OnlineTrainingApprovedRequest,
     SetArtifactoryPermissionsRequest,
     CreateAccessRequestTicketRequest,
@@ -62,6 +66,8 @@ from features.jira.services.gf_eval_service import (
     create_gf_eval_ticket,
     fetch_gf_eval_product_options,
 )
+from features.jira.services.evaluation import intake_service
+from features.jira.helpers.submission import IDEMPOTENCY_KEY_RE, run_idempotent
 from config.settings import settings
 from utils.logger import logger
 from utils.session import get_user_session_data, validate_user_session
@@ -224,6 +230,7 @@ async def get_training_nda_agreement(
 async def create_training_ticket(
     request: CreateTrainingRequest,
     user_session: Optional[str] = Cookie(None),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """
     Create a new Training Request in JIRA
@@ -231,13 +238,18 @@ async def create_training_ticket(
     session_data = get_user_session_data(user_session)
     if not session_data:
         raise HTTPException(status_code=401, detail="Invalid or expired session")
-    return await create_training_request(request=request, session_data=session_data)
+    return await run_idempotent(
+        "training-request", idempotency_key, session_data,
+        lambda: create_training_request(request=request, session_data=session_data),
+    )
 
 
 @router.post("/jira/eval-request")
 async def create_eval_request(
     request: CreateEvalRequest,
+    http_request: Request,
     user_session: Optional[str] = Cookie(None),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """
     Create a new Evaluation Request in JIRA
@@ -245,7 +257,11 @@ async def create_eval_request(
     session_data = get_user_session_data(user_session)
     if not session_data:
         raise HTTPException(status_code=401, detail="Invalid or expired session")
-    return await create_eval_license_request(request=request, session_data=session_data)
+    if not request.submissionId and isinstance(idempotency_key, str) and idempotency_key:
+        if not IDEMPOTENCY_KEY_RE.match(idempotency_key):
+            return JSONResponse(status_code=400, content={"success": False, "error": "Invalid Idempotency-Key header"})
+        request.submissionId = idempotency_key
+    return await create_eval_license_request(request=request, session_data=session_data, http_request=http_request)
 
 
 @router.put("/jira/tickets/{ticket_key}/eval-form")
@@ -278,11 +294,121 @@ async def get_eval_submissions(
     return await list_eval_submissions(ticket_key, session_data)
 
 
+def _require_session(user_session: Optional[str]) -> dict:
+    session_data = get_user_session_data(user_session)
+    if not session_data:
+        raise HTTPException(status_code=401, detail="Invalid or expired session")
+    return session_data
+
+
+@router.get("/jira/eval-request/questionnaires/{template_id}")
+async def get_eval_questionnaire(template_id: str, user_session: Optional[str] = Cookie(None)):
+    """Versioned APINTAKE-49 questionnaire definition (U.S.-person v0.0 or full v4.0)."""
+    _require_session(user_session)
+    return await intake_service.get_questionnaire_template(template_id)
+
+
+@router.post("/jira/eval-request/questionnaire-route")
+async def route_eval_questionnaire(body: RouteEvalQuestionnaireRequest, user_session: Optional[str] = Cookie(None)):
+    """Apply the EAR routing rules to the organization country, IP country and U.S.-person answer."""
+    _require_session(user_session)
+    return await intake_service.route_questionnaire(body)
+
+
+@router.get("/jira/eval-request/questionnaire-mode")
+async def get_eval_questionnaire_mode(user_session: Optional[str] = Cookie(None)):
+    """Whether the wizard uses the JSON templates or the Jira Forms (EVAL_JIRA_QUESTIONNAIRE)."""
+    _require_session(user_session)
+    return await intake_service.get_questionnaire_mode()
+
+
+@router.post("/jira/eval-request/jira-questionnaire")
+async def resolve_eval_jira_questionnaire(
+    body: ResolveJiraQuestionnaireRequest,
+    http_request: Request,
+    user_session: Optional[str] = Cookie(None),
+):
+    """Route with the server-verified IP country and return the normalized Jira Form questionnaire."""
+    _require_session(user_session)
+    return await intake_service.resolve_jira_questionnaire(body, http_request)
+
+
+@router.post("/jira/tickets/{ticket_key}/eval-intake/jira-form")
+async def retry_eval_jira_form(ticket_key: str, user_session: Optional[str] = Cookie(None)):
+    """Retry saving the stored questionnaire answers to the ticket's Jira Form after a failure."""
+    return await intake_service.retry_jira_form(ticket_key, _require_session(user_session))
+
+
+@router.get("/jira/eval-request/secondary-template")
+async def get_eval_secondary_template(user_session: Optional[str] = Cookie(None)):
+    """Download link for the questionnaire a secondary customer completes outside Atlas."""
+    _require_session(user_session)
+    return await intake_service.get_secondary_template_url()
+
+
+@router.get("/jira/eval-request/drafts/{draft_key}")
+async def get_eval_draft(draft_key: str, user_session: Optional[str] = Cookie(None)):
+    return await intake_service.get_draft(_require_session(user_session), draft_key)
+
+
+@router.put("/jira/eval-request/drafts/{draft_key}")
+async def save_eval_draft(draft_key: str, body: SaveEvalDraftRequest, user_session: Optional[str] = Cookie(None)):
+    return await intake_service.save_draft(_require_session(user_session), draft_key, body.draft)
+
+
+@router.delete("/jira/eval-request/drafts/{draft_key}")
+async def delete_eval_draft(draft_key: str, user_session: Optional[str] = Cookie(None)):
+    return await intake_service.delete_draft(_require_session(user_session), draft_key)
+
+
+@router.post("/jira/eval-request/drafts/{draft_key}/document")
+async def upload_eval_draft_document(
+    draft_key: str,
+    file: UploadFile = File(...),
+    user_session: Optional[str] = Cookie(None),
+):
+    """Stage the receiving organization's completed questionnaire PDF with the draft."""
+    return await intake_service.upload_draft_document(_require_session(user_session), draft_key, file)
+
+
+@router.get("/jira/eval-request/draft-document")
+async def get_eval_draft_document(objectKey: str = Query(...), user_session: Optional[str] = Cookie(None)):
+    return await intake_service.get_draft_document_url(_require_session(user_session), objectKey)
+
+
+@router.delete("/jira/eval-request/draft-document")
+async def delete_eval_draft_document(objectKey: str = Query(...), user_session: Optional[str] = Cookie(None)):
+    return await intake_service.delete_draft_document(_require_session(user_session), objectKey)
+
+
+@router.get("/jira/tickets/{ticket_key}/eval-intake")
+async def get_eval_intake(ticket_key: str, user_session: Optional[str] = Cookie(None)):
+    """Customer, end-user, questionnaire and document details for Eval Details."""
+    return await intake_service.get_ticket_intake(ticket_key, _require_session(user_session))
+
+
+@router.put("/jira/tickets/{ticket_key}/eval-intake")
+async def resubmit_eval_intake(
+    ticket_key: str,
+    body: ResubmitEvalIntakeRequest,
+    http_request: Request,
+    user_session: Optional[str] = Cookie(None),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+):
+    """Amend the intake while the request is sent back to the requestor for rework."""
+    if not body.submissionId and isinstance(idempotency_key, str) and idempotency_key:
+        if not IDEMPOTENCY_KEY_RE.match(idempotency_key):
+            return JSONResponse(status_code=400, content={"success": False, "error": "Invalid Idempotency-Key header"})
+        body.submissionId = idempotency_key
+    return await intake_service.resubmit_ticket_intake(ticket_key, body, _require_session(user_session), http_request=http_request)
+
+
 @router.post("/jira/gf-eval-request")
 async def create_gf_eval_request(
     request: CreateGFEvalTicketRequest,
     background_tasks: BackgroundTasks,
     user_session: Optional[str] = Cookie(None),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """
     Create a new GF Evaluation Request in JIRA (Agent/Atlassian staff only)
@@ -298,13 +424,16 @@ async def create_gf_eval_request(
     if not session_data:
         raise HTTPException(status_code=401, detail="Invalid or expired session")
 
-    result = await create_gf_eval_ticket(request=request, session_data=session_data)
-    if isinstance(result, dict):
-        schedule = result.pop("_schedule_gf_eval", None)
-        if schedule:
-            issue_key, target_customer_email, jira_client = schedule
-            background_tasks.add_task(_update_gf_eval, issue_key, target_customer_email, jira_client)
-    return result
+    async def _create():
+        result = await create_gf_eval_ticket(request=request, session_data=session_data)
+        if isinstance(result, dict):
+            schedule = result.pop("_schedule_gf_eval", None)
+            if schedule:
+                issue_key, target_customer_email, jira_client = schedule
+                background_tasks.add_task(_update_gf_eval, issue_key, target_customer_email, jira_client)
+        return result
+
+    return await run_idempotent("gf-eval-request", idempotency_key, session_data, _create)
 
 
 @router.get("/jira/eval-approval/generate-links")
@@ -401,7 +530,8 @@ async def eval_license_set_artifactory_permissions(
 @router.post("/jira/access-request")
 async def create_access_request_ticket(
     request: CreateAccessRequestTicketRequest,
-    user_session: Optional[str] = Cookie(None)
+    user_session: Optional[str] = Cookie(None),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """
     Create an access-request ticket.
@@ -410,9 +540,9 @@ async def create_access_request_ticket(
     if not session_data:
         raise HTTPException(status_code=401, detail="Invalid or expired session")
 
-    return await create_access_request(
-        request=request,
-        user_session=user_session,
+    return await run_idempotent(
+        "access-request", idempotency_key, session_data,
+        lambda: create_access_request(request=request, user_session=user_session),
     )
 
 
@@ -420,6 +550,7 @@ async def create_access_request_ticket(
 async def create_ticket(
     request: CreateServiceDeskTicketRequest,
     user_session: Optional[str] = Cookie(None),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """
     Create a new Service Desk (support) ticket in JIRA.
@@ -427,7 +558,10 @@ async def create_ticket(
     session_data = get_user_session_data(user_session)
     if not session_data:
         raise HTTPException(status_code=401, detail="Invalid or expired session")
-    return await create_support_request(request=request, session_data=session_data)
+    return await run_idempotent(
+        "support-request", idempotency_key, session_data,
+        lambda: create_support_request(request=request, session_data=session_data),
+    )
 
 
 @router.get("/jira/requesttype/{request_type_id}/field/support-request-type/options")
@@ -610,7 +744,8 @@ async def get_linked_requests(
 async def create_linked_request(
     ticket_key: str,
     request_data: CreateLinkedRequest,
-    user_session: Optional[str] = Cookie(None)
+    user_session: Optional[str] = Cookie(None),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """Create a new issue and link it to an existing ticket."""
     session_data = validate_user_session(user_session)
@@ -622,7 +757,10 @@ async def create_linked_request(
     if not jira_client:
         raise HTTPException(status_code=500, detail="JIRA client not available")
 
-    return await create_linked_request_service(ticket_key, request_data, session_data, jira_client)
+    return await run_idempotent(
+        f"linked-request:{ticket_key}", idempotency_key, session_data,
+        lambda: create_linked_request_service(ticket_key, request_data, session_data, jira_client),
+    )
 
 
 @router.get("/jira/tickets/{ticket_key}/search-linkable-issues")

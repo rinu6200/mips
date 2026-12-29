@@ -5,30 +5,51 @@ import { useRouter } from "next/navigation";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { TitleMain } from "@/components/layout/PageHeader";
 import { Title } from "@/components/ui";
-import { BookOpen, FileText, ChevronRight } from "lucide-react";
+import { BookOpen, ChevronRight, Video } from "lucide-react";
 import { MipsLogo } from "@/components/MipsLogo";
 
 const HERO_IMAGE_URL = "/images/kb-documents-hero.png";
 
-const KB_CATEGORIES = [
+// STARLINGEX-752: Articles and Documents temporarily hidden, content not ready to go live.
+const KB_CATEGORIES: Array<{
+  id: number;
+  title: string;
+  description: string;
+  icon: typeof BookOpen;
+  href: string;
+}> = [
+  // {
+  //   id: 1,
+  //   title: "Articles",
+  //   description: "Browse technical guides, how-tos, and reference documentation.",
+  //   icon: BookOpen,
+  //   href: "/knowledge-base/articles",
+  // },
+  // {
+  //   id: 2,
+  //   title: "Documents",
+  //   description: "Access datasheets, specifications, and official product documents.",
+  //   icon: FileText,
+  //   href: "/knowledge-base/documents",
+  // },
   {
-    id: 1,
-    title: "Articles",
-    description: "Browse technical guides, how-tos, and reference documentation.",
-    icon: BookOpen,
-    href: "/knowledge-base/articles",
-  },
-  {
-    id: 2,
-    title: "Documents",
-    description: "Access datasheets, specifications, and official product documents.",
-    icon: FileText,
-    href: "/knowledge-base/documents",
+    id: 3,
+    title: "Training Videos",
+    description: "Watch product demos, training sessions, and technical tutorials.",
+    icon: Video,
+    href: "/knowledge-base/training-videos",
   },
 ];
 
-export default function KnowledgeBasePage() {
+export default function KnowledgeBasePage({
+  canViewTrainingVideos = false,
+}: {
+  canViewTrainingVideos?: boolean;
+}) {
   const router = useRouter();
+  const visibleCategories = canViewTrainingVideos
+    ? KB_CATEGORIES
+    : KB_CATEGORIES.filter((item) => item.href !== "/knowledge-base/training-videos");
 
   return (
     <DashboardLayout mainClassName="">
@@ -56,8 +77,12 @@ export default function KnowledgeBasePage() {
 
               {/* Category cards */}
               <div className="mb-12">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 w-full max-w-4xl mx-auto">
-                  {KB_CATEGORIES.map((item) => (
+                <div
+                  className={`grid grid-cols-1 sm:grid-cols-2 ${
+                    visibleCategories.length >= 3 ? "lg:grid-cols-3" : "lg:grid-cols-2"
+                  } gap-8 w-full max-w-6xl mx-auto`}
+                >
+                  {visibleCategories.map((item) => (
                     <button
                       key={item.title}
                       onClick={() => router.push(item.href)}

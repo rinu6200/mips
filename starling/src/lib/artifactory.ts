@@ -100,13 +100,6 @@ export const isMipsProduct = (
   });
 };
 
-export const getArtifactoryRepository = (
-  product: ArtifactoryProductContext,
-  components: ArtifactoryComponentContext[] = [],
-): ArtifactoryRepository =>
-  isMipsProduct(product, components)
-    ? MIPS_ARTIFACTORY_REPOSITORY
-    : SNPS_ARTIFACTORY_REPOSITORY;
 
 const stripKnownRepositoryPrefixes = (path: string): string => {
   let cleaned = path.trim();
@@ -163,5 +156,5 @@ export const buildArtifactoryFolderUrl = (
     return null;
   }
 
-  return `${JFROG_ARTIFACTORY_HOST}/ui/repos/tree/General/${repositoryKey}/${encodedSegments.join("/")}`;
+  return `${JFROG_ARTIFACTORY_HOST}/artifactory/${repositoryKey}/${encodedSegments.join("/")}`;
 };

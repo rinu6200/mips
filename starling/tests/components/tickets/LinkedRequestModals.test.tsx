@@ -109,7 +109,8 @@ describe("Linked Request Modals", () => {
             summary: "New linked bug report",
             description: "This is a detailed description of the bug",
             occurredAt: "Regression Testing",
-          })
+          }),
+          { headers: { "Idempotency-Key": expect.any(String) } }
         );
         expect(mockShowToast).toHaveBeenCalledWith("Linked request created successfully", "success");
         expect(handleClose).toHaveBeenCalled();

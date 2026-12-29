@@ -288,7 +288,7 @@ export const TicketRightSidebar: React.FC<TicketRightSidebarProps> = ({
                                         iconClassName="hidden sm:flex"
                                         title={
                                             <span
-                                                className="font-normal text-xs text-neutral-800 dark:text-neutral-200 flex items-center gap-1.5 truncate"
+                                                className="font-normal text-xs text-neutral-800 dark:text-neutral-400 flex items-center gap-1.5 truncate"
                                                 title={att.name || 'Unknown file'}
                                             >
                                                 <span className="truncate">{att.name || 'Unknown file'}</span>

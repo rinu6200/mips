@@ -5,7 +5,7 @@ import type { IpConfigModule, IpSocModule, SocConfigModule } from './ipSocPlugin
 import { I8500_IP } from './I8500';
 import { M8500_IP } from './M8500';
 import { P8750_IP } from './P8750';
-import { HAWK_IP } from './hawk';
+import { S8200_IP } from './S8200';
 import { RAVEN_DRIVE_SOC } from './RavenDrive';
 
 /** All IP and SoC plugins, in display order. */
@@ -13,7 +13,7 @@ export const CONIGURATOR_PRODUCTS_METADATA = [
   I8500_IP,
   M8500_IP,
   P8750_IP,
-  HAWK_IP,
+  S8200_IP,
   RAVEN_DRIVE_SOC,
 ] as const satisfies readonly IpSocModule[];
 

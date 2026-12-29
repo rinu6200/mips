@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import { Label } from "../Label/Label";
 import { Text } from "../Typography/Typography";
 
@@ -13,7 +13,11 @@ export interface RadioOption {
 }
 
 export interface RadioGroupProps {
+  id?: string;
+  name?: string;
   label?: string;
+  ariaLabelledBy?: string;
+  ariaLabel?: string;
   required?: boolean;
   error?: string;
   options: RadioOption[];
@@ -24,7 +28,11 @@ export interface RadioGroupProps {
 }
 
 export const RadioGroup: React.FC<RadioGroupProps> = ({
+  id,
+  name,
   label,
+  ariaLabelledBy,
+  ariaLabel,
   required,
   error,
   options,
@@ -33,10 +41,19 @@ export const RadioGroup: React.FC<RadioGroupProps> = ({
   direction = "vertical",
   className = "",
 }) => {
+  const generatedId = useId();
+  const groupName = name || id || `radio-${generatedId}`;
+  const labelId = `${groupName}-label`;
+
   return (
     <div className={cx("space-y-1.5", className)}>
-      {label && <Label required={required}>{label}</Label>}
+      {label && <Label id={labelId} required={required}>{label}</Label>}
       <div
+        id={id}
+        role="radiogroup"
+        aria-labelledby={label ? labelId : ariaLabelledBy}
+        aria-label={!label && !ariaLabelledBy ? ariaLabel : undefined}
+        aria-required={required || undefined}
         className={cx(
           "flex gap-4",
           direction === "vertical" ? "flex-col" : "flex-row"
@@ -45,6 +62,7 @@ export const RadioGroup: React.FC<RadioGroupProps> = ({
         {options.map((option, idx) => (
           <Label
             key={idx}
+            htmlFor={`${groupName}-${idx}`}
             className={cx(
               "flex items-center gap-2 cursor-pointer group transition-all",
               option.disabled && "opacity-50 cursor-not-allowed"
@@ -52,6 +70,8 @@ export const RadioGroup: React.FC<RadioGroupProps> = ({
           >
             <div className="relative">
               <input
+                id={`${groupName}-${idx}`}
+                name={groupName}
                 type="radio"
                 className="sr-only"
                 checked={value === option.value}

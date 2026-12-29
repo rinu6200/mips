@@ -1,5 +1,6 @@
 """Issuer and signing-key checks for Entra access tokens."""
 
+import time
 from unittest.mock import patch
 
 import jwt
@@ -63,6 +64,8 @@ def _token(issuer: str, tenant_id: str, audience: str = _AUDIENCE) -> str:
         "aud": audience,
         "idtyp": "app",
         "roles": ["App-API-Access"],
+        "nbf": int(time.time()),
+        "exp": int(time.time()) + 3600,
     }
     encoded = jwt.encode(payload, private_key, algorithm="RS256")
     return encoded, private_key.public_key()
@@ -82,7 +85,7 @@ class _JwksClient:
 
 
 def test_verify_access_token_accepts_configured_tenant(monkeypatch: pytest.MonkeyPatch):
-    issuer = f"https://starlingext.ciamlogin.com/{_TENANT}/v2.0"
+    issuer = f"https://{_TENANT}.ciamlogin.com/{_TENANT}/v2.0"
     token, public_key = _token(issuer, _TENANT)
     monkeypatch.setattr(token_verification.settings, "EXTERNAL_AZURE_TENANT_ID", _TENANT)
     monkeypatch.setattr(token_verification.settings, "NEXT_PUBLIC_AZURE_TENANT_ID", None)
@@ -99,7 +102,7 @@ def test_verify_access_token_accepts_configured_tenant(monkeypatch: pytest.Monke
         payload = verify_access_token(token, _AUDIENCE)
 
     assert payload["iss"] == issuer
-    assert created == [f"https://starlingext.ciamlogin.com/{_TENANT}/discovery/v2.0/keys"]
+    assert created == [f"https://{_TENANT}.ciamlogin.com/{_TENANT}/discovery/v2.0/keys"]
 
 
 def test_verify_access_token_rejects_attacker_jwks_host(monkeypatch: pytest.MonkeyPatch):
@@ -112,7 +115,7 @@ def test_verify_access_token_rejects_attacker_jwks_host(monkeypatch: pytest.Monk
         raise AssertionError("JWKS client must not be created for an untrusted issuer")
 
     with patch.object(token_verification, "PyJWKClient", _forbid):
-        with pytest.raises(ValueError, match="trusted Entra authority"):
+        with pytest.raises(ValueError, match="Untrusted token issuer"):
             verify_access_token(token, _AUDIENCE)
 
 
@@ -127,7 +130,7 @@ def test_verify_access_token_rejects_other_entra_tenant(monkeypatch: pytest.Monk
         raise AssertionError("JWKS client must not be created for an unsupported tenant")
 
     with patch.object(token_verification, "PyJWKClient", _forbid):
-        with pytest.raises(ValueError, match="supported Entra tenant"):
+        with pytest.raises(ValueError, match="Untrusted token issuer"):
             verify_access_token(token, _AUDIENCE)
 
 
@@ -135,13 +138,15 @@ def test_verify_access_token_rejects_tid_that_disagrees_with_issuer(
     monkeypatch: pytest.MonkeyPatch,
 ):
     issuer = f"https://login.microsoftonline.com/{_TENANT}/v2.0"
-    token, _public_key = _token(issuer, _OTHER_TENANT)
+    token, public_key = _token(issuer, _OTHER_TENANT)
     monkeypatch.setattr(token_verification.settings, "EXTERNAL_AZURE_TENANT_ID", _TENANT)
     token_verification.jwks_clients.clear()
 
-    def _forbid(*_args, **_kwargs):
-        raise AssertionError("JWKS client must not be created when tid does not match iss")
+    class _SignedClient(_JwksClient):
+        pass
 
-    with patch.object(token_verification, "PyJWKClient", _forbid):
-        with pytest.raises(ValueError, match="does not match issuer"):
+    # The tenant is checked on the verified payload, so the signature must be valid here.
+    _SignedClient.public_key = public_key
+    with patch.object(token_verification, "PyJWKClient", _SignedClient):
+        with pytest.raises(ValueError, match="Untrusted token tenant"):
             verify_access_token(token, _AUDIENCE)

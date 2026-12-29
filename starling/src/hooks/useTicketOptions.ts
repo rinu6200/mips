@@ -7,6 +7,7 @@ import { EvalEligibilityResponse } from '@/types/ticket';
 export interface TicketOption {
   value: string;
   label: string;
+  disabled?: boolean;
   emailAddress?: string;
   children?: any[];
   key?: string;
@@ -88,6 +89,7 @@ export function useTicketOptions() {
           return {
             value: resolvedId?.toString() || "",
             label: opt.label || opt.name || opt.displayName || opt.value || "Unknown",
+            disabled: opt.disabled === true,
             children: opt.children
           };
         });

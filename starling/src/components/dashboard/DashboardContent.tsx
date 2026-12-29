@@ -18,7 +18,6 @@ import { PinnedProjectsCard } from "./PinnedProjectsCard";
 import { PinnedTicketsCard } from "./PinnedTicketsCard";
 import { PinnedCustomersCard } from "./PinnedCustomersCard";
 import { KnowledgeBaseCard } from "./KnowledgeBaseCard";
-import { WhatsNewCard } from "./WhatsNewCard";
 
 import jumpBackInData from "@/data/dashboard/jumpBackIn.json";
 import needsAttentionData from "@/data/dashboard/needsAttention.json";
@@ -155,7 +154,6 @@ export default function DashboardContent({
                 loading={loading || !dashboardCounts}
               />
             )}
-            <WhatsNewCard />
             {/* <Grid cols={{ base: 1, lg: 2 }} gap="1.5rem" align="start">
               <JumpBackInCard items={jumpBackInData} />
               <NeedsAttentionCard items={needsAttentionData} />

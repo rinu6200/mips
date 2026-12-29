@@ -1,4 +1,5 @@
 from functools import reduce
+from typing import Any
 from operator import or_
 
 from config.settings import settings
@@ -36,6 +37,58 @@ def build_contains_filter(query: str, search_fields: list[str]):
 
 
 class BaseProductRepo(DynamoCrudTemplateRepo):
+
+    # Last Teamcenter message applied to a record (its `Request.Time`, ISO UTC).
+    FEED_TIME_COLUMN = "TeamcenterMessageTime"
+
+    def feed_update(
+        self,
+        *,
+        key: dict[str, str],
+        columns: dict[str, Any],
+        defaults: dict[str, str],
+        message_time: str,
+    ) -> str:
+        """
+        Create or partially update one record from the Teamcenter feed, in a single
+        atomic write. Returns "Created", "Updated" or "Ignored".
+
+        `columns` are overwritten. `defaults` only fill columns the record does not
+        have yet, so existing values are never touched. A message older than the last
+        one applied (FEED_TIME_COLUMN) is ignored, so a late retry cannot undo a newer
+        change. DynamoDB errors propagate so the caller can retry.
+        """
+        names = {"#time": self.FEED_TIME_COLUMN}
+        values = {":time": message_time}
+        assignments = ["#time = :time"]
+
+        for i, (column, value) in enumerate(columns.items()):
+            names[f"#c{i}"] = column
+            values[f":c{i}"] = value
+            assignments.append(f"#c{i} = :c{i}")
+
+        missing = {k: v for k, v in defaults.items() if k not in columns}
+        for i, (column, value) in enumerate(missing.items()):
+            names[f"#d{i}"] = column
+            values[f":d{i}"] = value
+            assignments.append(f"#d{i} = if_not_exists(#d{i}, :d{i})")
+
+        try:
+            response = self.table.update_item(
+                Key=key,
+                UpdateExpression="SET " + ", ".join(assignments),
+                ConditionExpression="attribute_not_exists(#time) OR #time <= :time",
+                ExpressionAttributeNames=names,
+                ExpressionAttributeValues=values,
+                ReturnValues="ALL_OLD",
+            )
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return "Ignored"
+            raise
+
+        return "Updated" if response.get("Attributes") else "Created"
+
 
     def search_all(
         self,
@@ -193,6 +246,22 @@ class ProductMasterRepo(BaseProductRepo):
             logger.error(f"DynamoDB error fetching ProductId={product_id}: {e}")
             return None
 
+    def apply_feed_update(
+        self,
+        *,
+        product_id: str,
+        columns: dict[str, str],
+        defaults: dict[str, str],
+        message_time: str,
+    ) -> str:
+        """Create or partially update one product; see BaseProductRepo.feed_update."""
+        return self.feed_update(
+            key={"ProductId": product_id},
+            columns=columns,
+            defaults=defaults,
+            message_time=message_time,
+        )
+
 # ---------------- BOM ----------------
 class ProductBomRepo(BaseProductRepo):
 
@@ -200,6 +269,23 @@ class ProductBomRepo(BaseProductRepo):
         super().__init__(
             table_env_var="DYNAMODB_PRODUCT_BOM",
             table_default_name=settings.DYNAMODB_PRODUCT_BOM
+        )
+
+    def apply_feed_update(
+        self,
+        *,
+        parent_product_id: str,
+        component_product_id: str,
+        columns: dict[str, str],
+        defaults: dict[str, str],
+        message_time: str,
+    ) -> str:
+        """Create or partially update one BOM row; see BaseProductRepo.feed_update."""
+        return self.feed_update(
+            key={"ParentProductId": parent_product_id, "ComponentProductId": component_product_id},
+            columns=columns,
+            defaults=defaults,
+            message_time=message_time,
         )
      
 # ---------------- BOF ----------------
@@ -210,6 +296,23 @@ class ProductBofRepo(BaseProductRepo):
             table_env_var="DYNAMODB_PRODUCT_BOF",
             table_default_name=settings.DYNAMODB_PRODUCT_BOF
         )
+    def apply_feed_update(
+        self,
+        *,
+        material: str,
+        feature_name: str,
+        columns: dict[str, Any],
+        defaults: dict[str, str],
+        message_time: str,
+    ) -> str:
+        """Create or partially update one BOF row; see BaseProductRepo.feed_update."""
+        return self.feed_update(
+            key={"Material": material, "Feature_Name": feature_name},
+            columns=columns,
+            defaults=defaults,
+            message_time=message_time,
+        )
+
     def get_features_by_material(self, material: str) -> list[dict]:
         """Return all BOF rows whose Material equals the requested material."""
         clean_material = str(material or "").strip()

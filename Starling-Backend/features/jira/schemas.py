@@ -71,6 +71,59 @@ class UpdateEvalFormRequest(BaseModel):
         return value
 
 
+class EvalIntake(BaseModel):
+    """APINTAKE-49 intake. Content rules live in features/jira/services/evaluation so that
+    customers receive one actionable list of missing items instead of a schema error."""
+    model_config = ConfigDict(extra="ignore")
+
+    path: str = ""
+    customer: Dict[str, Any] = Field(default_factory=dict)
+    license: Dict[str, Any] = Field(default_factory=dict)
+    geolocation: Dict[str, Any] = Field(default_factory=dict)
+    usPersonAnswer: Optional[str] = None
+    questionnaireId: Optional[str] = None
+    # "jira_forms" when answered against a Jira Form; questionnaireVersion is the form's `updated`.
+    questionnaireSource: Optional[str] = None
+    questionnaireVersion: Optional[str] = None
+    answers: Dict[str, Any] = Field(default_factory=dict)
+    secondaryDocument: Optional[Dict[str, Any]] = None
+
+
+class ResubmitEvalIntakeRequest(BaseModel):
+    summary: str = Field(..., max_length=255)
+    evalProductId: str
+    licenseType: str
+    evalDuration: int = Field(..., gt=0)
+    intake: EvalIntake
+    # Client-generated idempotency key: a repeated resubmit returns the already stored resubmission.
+    submissionId: Optional[str] = Field(None, pattern=r"^[A-Za-z0-9-]{8,64}$")
+
+    @field_validator("summary", "evalProductId", "licenseType")
+    @classmethod
+    def required_text(cls, value: str) -> str:
+        if not value or not value.strip():
+            raise ValueError("This field is required")
+        return value
+
+
+class SaveEvalDraftRequest(BaseModel):
+    draft: Dict[str, Any]
+
+
+class RouteEvalQuestionnaireRequest(BaseModel):
+    organizationCountry: Optional[str] = None
+    ipCountry: Optional[str] = None
+    usPersonAnswer: Optional[str] = None
+
+
+class ResolveJiraQuestionnaireRequest(BaseModel):
+    """The IP country is resolved on the server; the client cannot supply it."""
+    organizationCountry: Optional[str] = None
+    usPersonAnswer: Optional[str] = None
+    # Secondary customers only need the verified location, not the online form.
+    includeQuestionnaire: bool = True
+
+
 class CreateTrainingRequest(BaseModel):
     serviceDeskId: str
     requestTypeId: str
@@ -79,6 +132,8 @@ class CreateTrainingRequest(BaseModel):
     raiseOnBehalfOf: Optional[str] = None
     isAdfRequest: Optional[bool] = None
     agreementVersion: Optional[str] = None
+    # Requester's IANA time zone, used to word the agreement acceptance comment.
+    agreementTimeZone: Optional[str] = Field(None, max_length=64)
 
 
 class CreateEvalRequest(BaseModel):
@@ -90,6 +145,10 @@ class CreateEvalRequest(BaseModel):
     raiseOnBehalfOf: Optional[str] = None
     isAdfRequest: Optional[bool] = None
     agreementVersion: Optional[str] = None
+    agreementTimeZone: Optional[str] = Field(None, max_length=64)
+    intake: Optional[EvalIntake] = None
+    # Client-generated idempotency key: a repeated submit returns the ticket already created for it.
+    submissionId: Optional[str] = Field(None, pattern=r"^[A-Za-z0-9-]{8,64}$")
 
 
 class CreateGFEvalTicketRequest(BaseModel):

@@ -13,7 +13,7 @@ import { TicketUpdateData } from '@/types/ticket';
 import { formatPriorityLabel } from '@/utils/jiraAdapter';
 import { validateEmailList, formatEmailListForJira, parseEmailListFromJira } from '@/utils/emailValidator';
 import { JIRA_SUPPORT_REQUEST_TYPE_ID } from '@/config/constants';
-import { isCustomerAccount, isFullAccessAgentAccount, isInternalAccount } from '@/lib/accountRole';
+import { isCustomerAccount, isFullAccessAgentAccount, isInternalAccount, isReadOnlyAgentAccount } from '@/lib/accountRole';
 import { isGtcUser } from '@/utils/gtcAuth';
 import { TicketLabelsSelect } from './TicketLabelsSelect';
 import { CHIP_BASE_CLS } from './TicketLabelsCell';
@@ -663,6 +663,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
     const canEdit = (isFullAccessAgentAccount(user?.accountType) || isRequester || isAssignee) && !isEvalRequest && !isTrainingRequest;
     const canEditInternalCc = (isFullAccessAgentAccount(user?.accountType) || isRequester || isAssignee) && !isAccessRequest;
     const canEditEmailList = isFullAccessAgentAccount(user?.accountType);
+    const canEditTrackingNumber = !isReadOnlyAgentAccount(user?.accountType);
     const canEditReporter = canEdit && !!ticket.organization && ticket.organization !== "—";
     const TRACKING_NUMBER_MAX_LENGTH = 255;
 
@@ -786,6 +787,10 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
     };
 
     const handleSaveTrackingNumber = async () => {
+        if (!canEditTrackingNumber) {
+            showToast("Read-only agents cannot modify Tracking Number", "error");
+            return;
+        }
         if (!trackingNumberFieldId) return;
         const nextValue = trackingNumberDraft.trim();
         /* istanbul ignore next -- defensive guard: Save button is disabled when length > TRACKING_NUMBER_MAX_LENGTH */
@@ -861,7 +866,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
         if (isInternalUser && canEditEmailList && !validateEmailListDraft()) return;
 
         const nextTrackingNumber = trackingNumberDraft.trim();
-        if (trackingNumberFieldId && nextTrackingNumber.length > TRACKING_NUMBER_MAX_LENGTH) {
+        if (canEditTrackingNumber && trackingNumberFieldId && nextTrackingNumber.length > TRACKING_NUMBER_MAX_LENGTH) {
             showToast(`Tracking Number can't exceed ${TRACKING_NUMBER_MAX_LENGTH} characters.`, "error");
             return;
         }
@@ -905,7 +910,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                 }
                 : {}),
             ...(isInternalUser ? { internalCc: editValues.internalCc.map(id => ({ accountId: id })) } : {}),
-            ...(trackingNumberFieldId ? { tracking_number: nextTrackingNumber || null } : {}),
+            ...(canEditTrackingNumber && trackingNumberFieldId ? { tracking_number: nextTrackingNumber || null } : {}),
             ...(isInternalUser && canEditEmailList
                 ? { email_list: emailList.length > 0 ? formatEmailListForJira(emailList) : null }
                 : {}),
@@ -1019,7 +1024,7 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                     internalPriorityId: editValues.internalPriorityId,
                     productL1: productParentOptions.find(o => o.value === editValues.productL1)?.label || editValues.productL1,
                     productL2: (productChildOptions[editValues.productL1] || []).find(o => o.value === editValues.productL2)?.label || editValues.productL2,
-                    ...(trackingNumberFieldId ? { trackingNumber: nextTrackingNumber || null } : {}),
+                    ...(canEditTrackingNumber && trackingNumberFieldId ? { trackingNumber: nextTrackingNumber || null } : {}),
                     ...(isInternalUser && canEditEmailList ? { emailList } : {}),
                 };
 
@@ -1816,25 +1821,27 @@ export const TicketDetailsSidebar: React.FC<TicketDetailsSidebarProps> = ({ tick
                     {trackingNumberFieldId && !isTrainingRequest && (
                         <Flex direction='column' gap='xs'>
                             <Text size="xs" color="neutral-400" weight="bold" uppercase leading='none' tracking="wider">Tracking Number</Text>
-                            {!isEditing && inlineEditField !== 'trackingNumber' ? (
+                            {!canEditTrackingNumber || (!isEditing && inlineEditField !== 'trackingNumber') ? (
                                 <Flex align="center" gap="sm">
                                     {ticket.trackingNumber && (
                                         <Text size="sm" weight="medium" className="break-all">
                                             {ticket.trackingNumber}
                                         </Text>
                                     )}
-                                    <Tooltip content={ticket.trackingNumber ? "Edit Tracking Number" : "Add Tracking Number"}>
-                                        <Button
-                                            size="xs"
-                                            variant="default"
-                                            icon={ticket.trackingNumber ? PenLine : Plus}
-                                            pill
-                                            onClick={() => {
-                                                setTrackingNumberDraft(ticket.trackingNumber || "");
-                                                setInlineEditField('trackingNumber');
-                                            }}
-                                        />
-                                    </Tooltip>
+                                    {canEditTrackingNumber && (
+                                        <Tooltip content={ticket.trackingNumber ? "Edit Tracking Number" : "Add Tracking Number"}>
+                                            <Button
+                                                size="xs"
+                                                variant="default"
+                                                icon={ticket.trackingNumber ? PenLine : Plus}
+                                                pill
+                                                onClick={() => {
+                                                    setTrackingNumberDraft(ticket.trackingNumber || "");
+                                                    setInlineEditField('trackingNumber');
+                                                }}
+                                            />
+                                        </Tooltip>
+                                    )}
                                 </Flex>
                             ) : (
                                 <FormItem>

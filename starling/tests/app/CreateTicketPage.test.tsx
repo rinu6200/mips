@@ -29,6 +29,10 @@ jest.mock("@/components/tickets/CreateGFEvalTicketClient", () => () => (
   <div data-testid="create-gf-eval-ticket">Create GF Eval Ticket Component</div>
 ));
 
+jest.mock("@/hooks/useFeatureFlag", () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false }),
+}));
+
 describe("CreateTicketPage (app/tickets/new)", () => {
   beforeEach(() => {
     jest.clearAllMocks();

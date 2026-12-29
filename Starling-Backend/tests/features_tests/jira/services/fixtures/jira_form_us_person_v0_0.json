@@ -1,0 +1,63 @@
+{
+ "id": "e979dc71-d8fe-44af-b53c-2397fd767a21",
+ "updated": "2026-12-11T08:31:24.133Z",
+ "design": {
+  "conditions": {},
+  "layout": [
+   {
+    "version": 1,
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "localId": "6e2d4b75-d32f-4d5b-a72b-51c87f00ea61"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "U.S. Person Attestation questionnaire for Atlas Portal Evaluation Requests"
+       }
+      ]
+     },
+     {
+      "type": "extension",
+      "attrs": {
+       "extensionKey": "question",
+       "extensionType": "com.thinktilt.proforma",
+       "parameters": {
+        "id": 1
+       },
+       "text": "",
+       "layout": "default",
+       "localId": "f7b7b415-f6c6-4e5f-8aed-d7b4492269de"
+      }
+     }
+    ]
+   }
+  ],
+  "questions": {
+   "1": {
+    "choices": [],
+    "description": "General Nature of Your Company’s Business",
+    "label": "1.",
+    "questionKey": "s1.q1",
+    "type": "tl",
+    "validation": {
+     "rq": true
+    }
+   }
+  },
+  "sections": {},
+  "settings": {
+   "name": "Eval License – U.S. Person Attestation v0.0",
+   "submit": {
+    "lock": false,
+    "pdf": false
+   },
+   "primaryLocale": "en-US",
+   "translatedLocale": "en-US"
+  }
+ },
+ "publish": {}
+}

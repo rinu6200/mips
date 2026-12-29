@@ -1,11 +1,15 @@
 import asyncio
 import json
+import re
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from utils.logger import logger
 from utils.session import decode_session_token
 from fastapi.responses import JSONResponse
 from config.settings import settings
+
+
+_VIDEO_WATCH_PATH_RE = re.compile(r"^/api/video-hub/videos/[^/]+/watch$")
 
 
 class ImpersonationMiddleware(BaseHTTPMiddleware):
@@ -133,6 +137,7 @@ class ImpersonationMiddleware(BaseHTTPMiddleware):
                     or path.startswith("/api/fno/atlas/entitlement-orders")
                     or path.startswith("/api/features")
                     or path.startswith("/api/feature-flags")
+                    or bool(_VIDEO_WATCH_PATH_RE.match(path))
                 )
                 if not is_allowed_post:
                     logger.warning(

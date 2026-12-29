@@ -53,12 +53,43 @@ export function buildDeliveryConfiguration(ctx: ExportContext): DeliveryInfo {
     };
 }
 
+/** Select option whose export code is `value`. A "0" key is a hidden-field sentinel, not an option. */
+export function optionForExportCode(
+    exportCodeByOption: Record<string, number>,
+    value: unknown,
+): unknown {
+    if (value == null || value === "") return value;
+    const saved = String(value).trim();
+    return (
+        Object.keys(exportCodeByOption).find(
+            (option) => option !== "0" && String(exportCodeByOption[option]) === saved,
+        ) ?? value
+    );
+}
+
 export abstract class BaseConfigExporter<TFormData = any> {
     
     /**
      * Finalize the export configuration through custom field updates, computed values, and any necessary transformations that are specific to the form being exported.
      */
     abstract finalizeConfig(formData: ComputedData, ctx: ExportContext): any;
+
+    /**
+     * Map one stored export value back to the option the form shows.
+     * Saved configs keep the encoded value.
+     */
+    decodePersistedValue(_questionId: string, value: unknown): unknown {
+        return value;
+    }
+
+    decodePersistedFormValues(values: Record<string, unknown>): Record<string, unknown> {
+        return Object.fromEntries(
+            Object.entries(values).map(([questionId, value]) => [
+                questionId,
+                this.decodePersistedValue(questionId, value),
+            ]),
+        );
+    }
 
     protected cleanRawFormData(rawFormData: ComputedData, ctx: ExportContext): ComputedData {
         const schema = (ctx as any).formSchema as FormSchema | undefined;

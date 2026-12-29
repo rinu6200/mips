@@ -29,9 +29,7 @@ class Settings(BaseSettings):
     GITHUB_CLIENT_ID: Optional[str] = None
     GITHUB_CLIENT_SECRET: Optional[str] = None
 
-    # JFrog Artifactory Configuration
-    JFROG_BASE_URL: Optional[str] = None
-    JFROG_TOKEN: Optional[str] = None
+    # JFrog Artifactory Configuration (static path prefix)
     ARTIFACTORY_STATIC_INCLUDE_PATH: str = "LMD/**"
     ARTIFACTORY_PERMISSION_REPO_NAME: str = (
         "pr-artifacts-prod,pr-partner-generic-prod-remote"
@@ -82,6 +80,10 @@ class Settings(BaseSettings):
     NOVA_API_KEY: Optional[str] = None
     NOVA_API_BASE_URL: Optional[str] = None
     NOVA_REQUEST_TIMEOUT_SECONDS: float = 60.0
+    # Tropos uses its own Nova address and key, so Config Studio chat keeps NOVA_API_*.
+    # When NOVA_TROPOS_API_KEY_SECRET_ID is set, the key is loaded from that secret instead.
+    NOVA_TROPOS_BASE_URL: Optional[str] = None
+    NOVA_TROPOS_API_KEY: Optional[str] = None
 
     # FlexNet Operations (FNO) API Credentials
     # FNO_SITE_ID: Optional[str] = None
@@ -93,7 +95,6 @@ class Settings(BaseSettings):
     JFROG_ACCESS_BASE_URL: Optional[str] = None
     JFROG_TOKEN: Optional[str] = None
     ARTIFACTORY_REPO: Optional[str] = None
-    ARTIFACTORY_PERMISSION_REPO_NAME: Optional[str] = None
 
     # AWS Configuration
     AWS_REGION: Optional[str] = None
@@ -165,14 +166,35 @@ class Settings(BaseSettings):
     S3_TRAINING_NDA_AUDIT_BUCKET: Optional[str] = None
     DYNAMODB_TRAINING_NDA_AUDIT_TABLE: Optional[str] = None
     DYNAMODB_EVAL_REQUEST_VERSIONS_TABLE: str = "starling-eval-request-versions"
+    DYNAMODB_EVAL_REQUEST_DRAFTS_TABLE: str = "starling-eval-request-drafts"
+    DYNAMODB_EVAL_REQUEST_INTAKE_TABLE: str = "starling-eval-request-intake"
+    # Object key (in S3_BUCKET_NAME) of the GF Combined EPCI and Attestation Template v4.0
+    # that secondary customers download, complete and return.
+    S3_EVAL_SECONDARY_TEMPLATE_KEY: Optional[str] = None
+    # Jira Forms used as the source of truth for the online questionnaires when the
+    # EVAL_JIRA_QUESTIONNAIRE feature flag is on (UAT values: see docs/eval-jira-forms.md).
+    EVAL_JIRA_FORM_FULL_EPCI_ID: Optional[str] = None
+    EVAL_JIRA_FORM_US_PERSON_ID: Optional[str] = None
+    EVAL_JIRA_FORM_CACHE_SECONDS: int = 300
+    # Feature-flag table environment (development / staging / production). Defaults to ENVIRONMENT.
+    FEATURE_FLAG_ENV: Optional[str] = None
+    # Number of trusted reverse proxies that append to X-Forwarded-For in front of this process.
+    # Unset = server-side IP verification is not configured (no insecure fallback).
+    EVAL_TRUSTED_PROXY_HOPS: Optional[int] = None
+    # Local development only (ENVIRONMENT=development, not on Elastic Beanstalk). Supported: US.
+    EVAL_DEV_GEOLOCATION_COUNTRY: Optional[str] = None
     DYNAMODB_ACCOUNT_MASTER_TABLE: str = "starling-account-master"
     DYNAMODB_PROD_ACCOUNT_MASTER_TABLE: str = "prod-starling-account-master"
     DYNAMODB_IMPERSONATION_AUDIT_TABLE: str = "starling-impersonation-audit-log"
     DYNAMODB_TICKET_LABELS_TABLE: str = "starling-ticket-labels"
     DYNAMODB_JIRA_LINKED_PRODUCT_HIERARCHY_TABLE: Optional[str] = None
-    # Per-user "What's New" feed (partition key pk, sort key sk, TTL attribute "ttl"); see features/notifications.
-    DYNAMODB_USER_NOTIFICATIONS_TABLE: str = "starling-user-notifications"
-    USER_NOTIFICATIONS_RETENTION_DAYS: int = 90
+
+    # Video Hub Configuration
+    VIDEO_HUB_S3_BUCKET: Optional[str] = None
+    VIDEO_HUB_S3_PREFIX: Optional[str] = None
+    VIDEO_HUB_PRESIGN_EXPIRY: int = 7200
+
+
 
     # JIRA Service Management Configuration
     JIRA_BASE_URL: Optional[str] = None  # e.g., https://your-domain.atlassian.net
@@ -200,9 +222,6 @@ class Settings(BaseSettings):
     JIRA_ACCESS_REQUEST_TYPE_ID: Optional[str] = (
         None  # Request type ID for access request tickets
     )
-    JIRA_GF_EVAL_REQUEST_TYPE_ID: Optional[str] = (
-        None  # Request type ID for GF evaluation requests
-    )
     # Entra groups (defaults; override via env only if a different tenant/group is needed)
     ACCESS_REQUEST_USERS_GROUP_ID: str = (
         "ecfa50c5-d405-44a0-9f36-ccbcddf70a19"  # AccessRequestUsers
@@ -213,6 +232,8 @@ class Settings(BaseSettings):
     READONLY_AGENT_GROUP_ID: str = (
         "268f736c-de3f-4544-9bbc-7dbb965d5068"  # AtlasPortalTicketsReadOnly
     )
+    TROPOS_GROUP_ID: str = "ddcddd5f-7148-48dc-98bd-bd8bee354738"  # tropos-internal
+    # ASIPDesignerTrainingAccess Entra group ID (backend-only; exposed to frontend as canViewTrainingVideos via /api/auth/session)
     ACCESS_ONLINE_ASIP_DESIGNER_TRAINING_GROUP_ID: Optional[str] = None
     JIRA_SUPPORT_REQUEST_TYPE_ID: Optional[str] = (
         None  # Request type ID for support tickets
@@ -252,7 +273,6 @@ class Settings(BaseSettings):
     JIRA_CUSTOMER_LOGO_FIELD_ID: Optional[str] = None
     JIRA_SUPPORT_CASE_FIELD_ID: Optional[str] = None
     JIRA_OCCURRED_AT_FIELD_ID: Optional[str] = None
-    ARTIFACTORY_PERMISSION_REPO_NAME: Optional[str] = None
     JIRA_TIME_TO_FIRST_RESPONSE_CUSTOM_FIELD: Optional[str] = None
 
     # Datadog APM Configuration
@@ -337,6 +357,15 @@ class Settings(BaseSettings):
             return "prod"
 
         return env
+
+    def get_feature_flag_env(self) -> str:
+        """Return canonical feature-flag environment name ('development', 'staging', 'production')."""
+        short_env = self.get_env()
+        return {
+            "dev": "development",
+            "staging": "staging",
+            "prod": "production",
+        }.get(short_env, short_env)
 
 
 # Global settings instance

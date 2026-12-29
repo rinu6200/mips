@@ -93,6 +93,7 @@ _IMPORTED_TIMESTAMP_FORMATS = (
     "%m/%d/%Y, %H:%M:%S",
     "%m/%d/%Y %H:%M:%S %p",
     "%Y-%m-%dT%H:%M:%S",
+    "%Y-%m-%d %H:%M:%S",     # 2026-10-05 16:10:38 (historical import)
 )
 
 
@@ -1810,9 +1811,6 @@ class JiraClient:
             forms_data = None
             if is_eval or is_gf_eval or is_training:
                 forms_data = await self.get_jsm_forms_data(issue_key)
-
-            # Log properties for debugging
-            logger.info(f"DEBUG: Properties for {issue_key}: {issue.get('properties')}")
 
             logger.debug(f"Available fields for {issue_key}: {list(fields.keys())}")
             

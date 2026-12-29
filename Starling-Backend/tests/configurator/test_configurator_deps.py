@@ -269,6 +269,10 @@ def test_user_token_with_app_role_keeps_partner_group_checks():
 
     async def run() -> None:
         with patch("configurator.deps.verify_access_token", return_value=payload), patch(
+            "configurator.deps.require_token_owns_email",
+            new_callable=AsyncMock,
+            return_value={"id": "user-oid"},
+        ), patch(
             "configurator.deps._resolve_logo_entitlements",
             new_callable=AsyncMock,
             return_value=(None, frozenset({"ip2401"}), frozenset()),

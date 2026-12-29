@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import FormRenderer from '@/components/formConfigurator/FormRenderer';
 import { useConfiguratorHeader } from '@/components/configurator/header/ConfiguratorHeaderContext';
@@ -21,6 +21,7 @@ import {
   isConfiguratorUnauthorizedError,
   postStarling,
 } from '@/utils/configurator/embedAuth';
+import { useConfiguratorAuthRevision } from '@/utils/configurator/useConfiguratorAuthRevision';
 import { mergePersistedConfigDataIntoFormValues } from '@/utils/formConfigurator/formValuesFromPersistedConfig';
 import { getConfiguratorReadOnlyReason } from '@/utils/configurator/ownership';
 import type { ConfigurationRead } from '@/types/configurator/configuratorApiSchemas';
@@ -29,6 +30,8 @@ export function EmbedConfiguratorClient({ configId }: { configId: string }) {
   const router = useRouter();
   const { setHeader, invokeSave, formHasUnsavedChanges } = useConfiguratorHeader();
   const viewerEmail = useConfiguratorViewerEmail();
+  const authRevision = useConfiguratorAuthRevision();
+  const loadedConfigIdRef = useRef<string | null>(null);
   const [configuration, setConfiguration] = useState<ConfigurationRead | null>(null);
   const [formId, setFormId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -36,6 +39,9 @@ export function EmbedConfiguratorClient({ configId }: { configId: string }) {
   const [saveAsOpen, setSaveAsOpen] = useState(false);
 
   useEffect(() => {
+    // A new token for the same email should retry a failed load, not remount a form that already loaded.
+    if (loadedConfigIdRef.current === configId) return;
+
     let cancelled = false;
 
     async function load() {
@@ -59,6 +65,7 @@ export function EmbedConfiguratorClient({ configId }: { configId: string }) {
           return;
         }
 
+        loadedConfigIdRef.current = configId;
         setConfiguration(data);
         setFormId(resolvedFormId);
         setHeader({ title: data.name, createConfigHref: null });
@@ -85,7 +92,7 @@ export function EmbedConfiguratorClient({ configId }: { configId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [configId, setHeader, viewerEmail]);
+  }, [configId, setHeader, viewerEmail, authRevision]);
 
   useEffect(() => {
     if (formHasUnsavedChanges) postStarling('dirty', { configId });

@@ -13,6 +13,7 @@ import traceback
 import re
 
 from utils.token_verification import verify_id_token, extract_user_info, get_account_ids_from_groups
+from utils.account_binding import require_token_owns_email
 from utils.logger import logger
 from utils.session import create_session_token, decode_session_token, validate_user_session, get_user_session_data
 from config.group_mapping import get_groups_for_email
@@ -31,6 +32,8 @@ from services.customer_invitation_service import (
 from services.saved_columnfilters_repo import get_saved_filters_repo
 from utils.jira_client import get_jira_client
 from config.jira_mapping import is_jira_enabled
+from features.tropos.access import has_tropos_access
+from routes.video_hub import has_training_video_access
 import json
 from pathlib import Path
 
@@ -509,6 +512,9 @@ async def create_session(request: SessionCreateRequest, response: Response):
                 logger.error(f"Traceback: {traceback.format_exc()}")
                 raise
         
+        # INC1570589: the token's oid must be the Entra account that owns this email
+        await require_token_owns_email(payload, user_email)
+
         tenant_type = "External"
         client = external_graph_client
         
@@ -785,7 +791,9 @@ async def check_session(
             "registrationPending": registration_pending,
             "sessionToken": session_token,
             "isImpersonating": session_data.get("isImpersonating", False),
-            "impersonatedUserId": email if session_data.get("isImpersonating", False) else None
+            "impersonatedUserId": email if session_data.get("isImpersonating", False) else None,
+            "canViewTrainingVideos": has_training_video_access(session_data),
+            "canAccessTropos": has_tropos_access(session_data),
         }
         
     except ValueError as e:

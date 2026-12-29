@@ -17,6 +17,7 @@ from configurator.ip_names import IpNamesRegistry
 from configurator.partner_groups import logo_memberships_from_display_names
 from configurator.service import ConfiguratorService
 from configurator.types import CurrentUser
+from utils.account_binding import require_token_owns_email
 from utils.graph_client import resolve_graph_client_and_user_for_email
 from utils.session import decode_session_token
 from utils.token_verification import extract_user_info, verify_access_token
@@ -212,6 +213,7 @@ async def get_current_user(
 
         try:
             user_info = extract_user_info(token_payload)
+            await require_token_owns_email(token_payload, user_info["mail"])
         except ValueError as e:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,

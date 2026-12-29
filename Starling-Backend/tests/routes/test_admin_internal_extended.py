@@ -599,6 +599,7 @@ async def test_get_admin_context_flow():
         mock_req.cookies = {}
         with patch("routes.admin.verify_id_token", return_value={}), \
              patch("routes.admin.extract_user_info", return_value={"mail": "admin@mips.com", "displayName": "Admin"}), \
+             patch("routes.admin.require_token_owns_email", new_callable=AsyncMock, return_value={"id": "uid"}), \
              patch("routes.admin.get_managed_groups_for_admin", return_value=[]):
             ctx = await admin_module.get_admin_context(mock_req, idToken="id_tok")
             assert ctx["role"] == "super_admin"

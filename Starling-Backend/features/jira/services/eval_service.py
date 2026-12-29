@@ -2,7 +2,7 @@ import asyncio
 
 import json
 import traceback
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -51,6 +51,8 @@ from services.evaluation_agreement_repo import get_evaluation_agreement_repo
 from services.agreement_acceptance_audit_service import (get_agreement_acceptance_audit_service,jira_timestamp_to_utc_iso)
 from services.activity_logger import ActivityLogger
 from services.dynamodb_crud_template import get_table_repo
+from features.jira.services.evaluation.intake_repo import get_draft_store
+from features.jira.helpers.submission import post_agreement_acceptance_comment
 from utils.jira_client import compute_days_in_status, get_jira_client
 from utils.logger import logger
 
@@ -353,9 +355,45 @@ async def fetch_evaluation_agreement(version: Optional[str] = None):
         logger.error(f"[eval_service] [fetch_evaluation_agreement] ✗ {e}")
         raise HTTPException(status_code=500, detail="Failed to fetch evaluation agreement")
 
+async def _existing_submission_response(jira_client: Any, existing: Dict[str, Any], submission_id: str, owner: str):
+    """Answer a repeated submit: the ticket already created for it, or 409 while it is still being created."""
+    issue_key = existing.get("issueKey")
+    if existing.get("status") != "created" or not issue_key:
+        logger.info(f"[eval_service] [create_eval_license_request] submission={submission_id} still in progress")
+        return JSONResponse(
+            status_code=409,
+            content={
+                "success": False,
+                "code": "submission_in_progress",
+                "error": "This evaluation request is still being submitted. Please wait a few minutes, then check My Tickets before submitting again.",
+            },
+        )
+    logger.info(f"[eval_service] [create_eval_license_request][{issue_key}] submission={submission_id} already created; returning it")
+    # The wizard may have re-saved the draft after the first response was lost; it is submitted now.
+    try:
+        get_draft_store().delete(owner, "new")
+    except Exception as exc:
+        logger.warning(f"[eval_service] [create_eval_license_request][{issue_key}] draft cleanup failed: {exc}")
+    response: Dict[str, Any] = {
+        "success": True,
+        "message": "Evaluation request already created",
+        "data": {"issueKey": issue_key},
+        "ticketCreatedAt": None,
+        "duplicateSubmission": True,
+        # The first attempt already wrote the agreement comment.
+        "agreementCommentPosted": True,
+    }
+    try:
+        response["ticketCreatedAt"] = await jira_client.get_issue_created(issue_key)
+    except Exception as exc:
+        logger.warning(f"[eval_service] [create_eval_license_request][{issue_key}] created date lookup failed: {exc}")
+    return response
+
+
 async def create_eval_license_request(
     request: CreateEvalRequest,
     session_data: Dict[str, Any],
+    http_request: Optional[Request] = None,
 ):
     """
     Create a new Evaluation Request in JIRA
@@ -375,6 +413,10 @@ async def create_eval_license_request(
         body.pop("licenseType", None)
         # Not a Jira field - captured for our own audit record only, strip before sending to Jira.
         agreement_version = body.pop("agreementVersion", None)
+        agreement_time_zone = body.pop("agreementTimeZone", None)
+        body.pop("submissionId", None)
+        # APINTAKE-49 intake is stored by Atlas, not sent to Jira as-is.
+        body.pop("intake", None)
 
         logger.info(f"[eval_service] [create_eval_license_request] payload serviceDeskId={body.get('serviceDeskId')} requestTypeId={body.get('requestTypeId')} raiseOnBehalfOf={body.get('raiseOnBehalfOf')} requestFieldValues={body.get('requestFieldValues')}")
 
@@ -399,6 +441,20 @@ async def create_eval_license_request(
                 },
             )
 
+        intake_payload = None
+        intake_template = None
+        jira_form_state = None
+        if request.intake is not None:
+            from features.jira.services.evaluation.intake_service import prepare_intake
+
+            intake_payload, intake_template, intake_error = await prepare_intake(request.intake, session_data, http_request=http_request)
+            if intake_error:
+                return intake_error
+            # The intake replaces the legacy ProForma questionnaire. The summary description is
+            # written after creation because the Eval request type may not expose Description
+            # on its portal request form, and Jira rejects the whole create in that case.
+            body.pop("form", None)
+
         # Resolve numeric media IDs in description ADF to UUIDs if it is ADF
         if isinstance(body, dict) and "requestFieldValues" in body:
             desc = body["requestFieldValues"].get("description")
@@ -420,8 +476,41 @@ async def create_eval_license_request(
                 f"raiseOnBehalfOf={body.get('raiseOnBehalfOf')}"
             )
 
+        submission_id = request.submissionId
+        submission_owner = (user_email or "").strip().lower()
+        submission_claimed = False
+        if submission_id and submission_owner:
+            try:
+                existing_submission = get_draft_store().claim_submission(submission_owner, submission_id)
+            except Exception as exc:
+                # Never block ticket creation on the idempotency store.
+                logger.error(f"[eval_service] [create_eval_license_request] ✗ submission claim submission={submission_id} {exc}")
+            else:
+                if existing_submission is not None:
+                    return await _existing_submission_response(jira_client, existing_submission, submission_id, submission_owner)
+                submission_claimed = True
+
+        def _settle_submission(created_key: Optional[str]) -> None:
+            if not submission_claimed:
+                return
+            try:
+                if created_key:
+                    get_draft_store().complete_submission(submission_owner, submission_id, created_key)
+                else:
+                    get_draft_store().release_submission(submission_owner, submission_id)
+            except Exception as exc:
+                logger.error(f"[eval_service] [create_eval_license_request] ✗ submission record submission={submission_id} issue={created_key} {exc}")
+
         # Create eval request
         created_request = await jira_client.create_service_desk_ticket(body)
+        created_key = created_request.get("issueKey") if created_request and "error" not in created_request else None
+        if created_key:
+            # Record the ticket before the slow follow-up steps so a repeated submit returns it.
+            _settle_submission(created_key)
+        elif (created_request or {}).get("type") != "CONNECTION_ERROR":
+            _settle_submission(None)
+        # A timed-out/reset create may still have created the ticket in Jira: keep the claim pending
+        # so repeats get 409 until its lease expires instead of creating a possible duplicate.
 
         if created_request and not "error" in created_request:
             issue_key = created_request.get("issueKey")
@@ -467,12 +556,56 @@ async def create_eval_license_request(
                     )
             
             # Submit JSM Form answers if provided
-            if issue_key and request.form and request.form.answers:
+            if issue_key and intake_payload is None and request.form and request.form.answers:
                 logger.info(f"[eval_service] [create_eval_license_request][{issue_key}] submitting form answers")
                 # Convert answers to dict for the client
                 answers_dict = {k: v.model_dump(exclude_none=True) for k, v in request.form.answers.items()}
                 await jira_client.submit_jsm_form(issue_key, answers_dict)
                 await ensure_original_submission(jira_client, issue_key)
+
+            if issue_key and intake_payload is not None:
+                from features.jira.services.evaluation.intake_service import (
+                    attach_secondary_document,
+                    finalize_created_intake,
+                    persist_jira_form,
+                    write_description,
+                )
+
+                # Attach the secondary-customer PDF first so the description can show it,
+                # keeping the draft S3 object until finalize_created_intake persists DynamoDB.
+                source_to_delete = None
+                try:
+                    source_to_delete = await attach_secondary_document(jira_client, issue_key, intake_payload, delete_source=False)
+                except Exception as exc:
+                    logger.error(f"[eval_service] [create_eval_license_request][{issue_key}] ✗ secondary document {exc}")
+
+                async def _put_description(doc: Dict[str, Any]) -> bool:
+                    try:
+                        desc_res = await jira_client._make_request(
+                            "PUT",
+                            f"/rest/api/3/issue/{issue_key}",
+                            json_data={"fields": {"description": doc}},
+                            force_basic=False,
+                        )
+                    except Exception as exc:
+                        logger.warning(f"[eval_service] [create_eval_license_request][{issue_key}] description not set: {exc}")
+                        return False
+                    if isinstance(desc_res, dict) and desc_res.get("error"):
+                        logger.warning(f"[eval_service] [create_eval_license_request][{issue_key}] description not set: {desc_res.get('error')}")
+                        return False
+                    return True
+
+                await write_description(intake_payload, intake_template, _put_description)
+                # The ticket exists either way; a failed form save is stored as a retryable state.
+                jira_form_state = await persist_jira_form(issue_key, intake_payload, intake_template)
+                await finalize_created_intake(
+                    jira_client,
+                    issue_key,
+                    intake_payload,
+                    session_data,
+                    jira_form=jira_form_state,
+                    source_to_delete=source_to_delete,
+                )
 
         if not created_request or "error" in created_request:
             logger.info(f"[eval_service] [create_eval_license_request] ✗ create failed user={user_display_name} email={user_email} response={created_request}")
@@ -537,12 +670,26 @@ async def create_eval_license_request(
                 f"[eval_service] [create_eval_license_request][{issue_key}] no agreementVersion; audit skipped"
             )
 
-        return {
+        agreement_comment_posted = False
+        if agreement_version:
+            # Written here, not by the browser, so it is not lost when the create response times out.
+            agreement_comment_posted = await post_agreement_acceptance_comment(
+                jira_client, issue_key, session_data, "Software Evaluation Agreement",
+                agreement_version, ticket_created_raw, agreement_time_zone,
+            )
+
+        response = {
             "success": True,
             "message": "Evaluation request created successfully",
             "data": created_request,
             "ticketCreatedAt": ticket_created_raw,
+            "agreementCommentPosted": agreement_comment_posted,
         }
+        if jira_form_state:
+            from features.jira.services.evaluation.jira_form_submission import public_state
+
+            response["jiraForm"] = public_state(jira_form_state)
+        return response
 
     except HTTPException:
         raise

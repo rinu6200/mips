@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import {
   TicketOrganization,
   Ticket,
@@ -22,6 +22,7 @@ import {
 
 import { logger } from "@/lib/logger";
 import { http } from "@/lib/http";
+import { SUBMISSION_TIMEOUT_MESSAGE, newIdempotencyKey, sendIdempotent } from "@/lib/idempotentRequest";
 
 import { useJira } from "@/context/JiraContext";
 import { useS3Upload } from "./useS3Upload";
@@ -101,6 +102,14 @@ export function useTicketService(): UseTicketServiceReturn {
     setError(null);
   }, []);
 
+  // One Idempotency-Key per create endpoint, kept after a failure so a retry cannot duplicate a
+  // ticket that was created behind a timed-out response; dropped once the create succeeds.
+  const createKeys = useRef<Record<string, string>>({});
+  const createKeyFor = useCallback((scope: string) => (createKeys.current[scope] ??= newIdempotencyKey()), []);
+  const settleCreateKey = useCallback((scope: string) => {
+    delete createKeys.current[scope];
+  }, []);
+
   const handleResponse = useCallback(async <T>(response: Response, type?: 'create' | 'update'): Promise<T> => {
     if (!response.ok) {
       if (response.status === 401) {
@@ -128,6 +137,8 @@ export function useTicketService(): UseTicketServiceReturn {
       if (!errorMessage) {
         if (response.status === 413) {
           errorMessage = "Unable to submit your request now. Please check your network connection and try again.";
+        } else if (type === 'create' && response.status >= 500) {
+          errorMessage = SUBMISSION_TIMEOUT_MESSAGE;
         } else {
           errorMessage = `Request failed: ${response.status}`;
         }
@@ -231,11 +242,12 @@ export function useTicketService(): UseTicketServiceReturn {
       setError(null);
 
       try {
-        const response = await http.post("/api/jira/tickets", ticketData);
+        const response = await sendIdempotent("post", "/api/jira/tickets", ticketData, createKeyFor("tickets"));
 
         const data = await handleResponse<CreateTicketResponse>(response, 'create');
 
         if (data.success && data.ticket) {
+          settleCreateKey("tickets");
           await fetchTickets();
           return data.ticket;
         } else {
@@ -258,11 +270,12 @@ export function useTicketService(): UseTicketServiceReturn {
       setError(null);
 
       try {
-        const response = await http.post("/api/jira/eval-request", evalData);
+        const response = await sendIdempotent("post", "/api/jira/eval-request", evalData, createKeyFor("eval-request"));
 
         const data = await handleResponse<any>(response, 'create');
 
         if (data.success) {
+          settleCreateKey("eval-request");
           await fetchTickets();
           return data;
         } else {
@@ -285,11 +298,12 @@ export function useTicketService(): UseTicketServiceReturn {
       setError(null);
 
       try {
-        const response = await http.post("/api/jira/gf-eval-request", gfEvalData);
+        const response = await sendIdempotent("post", "/api/jira/gf-eval-request", gfEvalData, createKeyFor("gf-eval-request"));
 
         const data = await handleResponse<any>(response, 'create');
 
         if (data.success) {
+          settleCreateKey("gf-eval-request");
           await fetchTickets();
           return data;
         } else {
@@ -312,11 +326,12 @@ export function useTicketService(): UseTicketServiceReturn {
       setError(null);
 
       try {
-        const response = await http.post("/api/jira/training-request", trainingData);
+        const response = await sendIdempotent("post", "/api/jira/training-request", trainingData, createKeyFor("training-request"));
 
         const data = await handleResponse<any>(response, 'create');
 
         if (data.success) {
+          settleCreateKey("training-request");
           await fetchTickets();
           return data;
         } else {

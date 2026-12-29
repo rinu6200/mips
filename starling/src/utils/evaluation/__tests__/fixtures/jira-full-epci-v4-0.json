@@ -1,0 +1,730 @@
+{
+ "schemaVersion": 1,
+ "source": "jira_forms",
+ "templateId": "full_epci_v4_0",
+ "formId": "bf75357b-7c91-45bb-80a0-670a15152a7d",
+ "name": "Eval License – Full EPCI Questionnaire v4.0",
+ "updated": "2026-12-11T08:30:59.162Z",
+ "fetchedAt": "2026-12-11T00:00:00Z",
+ "settings": {
+  "submit": {
+   "lock": false,
+   "pdf": false
+  },
+  "locale": "en-US"
+ },
+ "intro": [],
+ "sections": [
+  {
+   "id": "1",
+   "name": "Section I – Restricted Activities",
+   "elements": [
+    {
+     "type": "heading",
+     "level": 3,
+     "content": [
+      {
+       "text": "Section I – Restricted Activities"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "content": [
+      {
+       "text": "Indicate whether your company is engaged, directly or indirectly, in any of the following activities."
+      }
+     ]
+    },
+    {
+     "type": "field",
+     "fieldId": "1"
+    },
+    {
+     "type": "field",
+     "fieldId": "2"
+    },
+    {
+     "type": "field",
+     "fieldId": "3"
+    }
+   ],
+   "fieldIds": [
+    "1",
+    "2",
+    "3"
+   ],
+   "conditionIds": [],
+   "conditional": false,
+   "groupId": "s1"
+  },
+  {
+   "id": "2",
+   "name": "S1 Question #8 Condition",
+   "elements": [
+    {
+     "type": "field",
+     "fieldId": "4"
+    }
+   ],
+   "fieldIds": [
+    "4"
+   ],
+   "conditionIds": [
+    "5"
+   ],
+   "conditional": true,
+   "groupId": "s1"
+  },
+  {
+   "id": "3",
+   "name": "Section II – Business & End Use",
+   "elements": [
+    {
+     "type": "paragraph",
+     "content": [
+      {
+       "text": "General nature of your business and the specific end use of the GF MIPS items."
+      }
+     ]
+    },
+    {
+     "type": "field",
+     "fieldId": "6"
+    },
+    {
+     "type": "field",
+     "fieldId": "7"
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "content": [
+         {
+          "text": "The company/organization who is the purchaser of the Subject Item from GF MIPS is:"
+         }
+        ]
+       }
+      ]
+     ],
+     "start": 3
+    },
+    {
+     "type": "columns",
+     "columns": [
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "13"
+        }
+       ]
+      },
+      {
+       "width": 50.0,
+       "content": []
+      }
+     ]
+    },
+    {
+     "type": "field",
+     "fieldId": "10"
+    },
+    {
+     "type": "columns",
+     "columns": [
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "11"
+        }
+       ]
+      },
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "12"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "columns",
+     "columns": [
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "14"
+        }
+       ]
+      },
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "16"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "field",
+     "fieldId": "18"
+    },
+    {
+     "type": "field",
+     "fieldId": "20"
+    },
+    {
+     "type": "field",
+     "fieldId": "21"
+    }
+   ],
+   "fieldIds": [
+    "6",
+    "7",
+    "13",
+    "10",
+    "11",
+    "12",
+    "14",
+    "16",
+    "18",
+    "20",
+    "21"
+   ],
+   "conditionIds": [],
+   "conditional": false,
+   "groupId": "s2"
+  },
+  {
+   "id": "4",
+   "name": "S2 Question #6 Condition",
+   "elements": [
+    {
+     "type": "field",
+     "fieldId": "22"
+    },
+    {
+     "type": "field",
+     "fieldId": "23"
+    }
+   ],
+   "fieldIds": [
+    "22",
+    "23"
+   ],
+   "conditionIds": [],
+   "conditional": false,
+   "groupId": "s2"
+  },
+  {
+   "id": "5",
+   "name": "S2 Question #8 Condition",
+   "elements": [
+    {
+     "type": "field",
+     "fieldId": "25"
+    }
+   ],
+   "fieldIds": [
+    "25"
+   ],
+   "conditionIds": [
+    "26"
+   ],
+   "conditional": true,
+   "groupId": "s2"
+  },
+  {
+   "id": "6",
+   "name": "S2 Question #8 Condition Ends",
+   "elements": [
+    {
+     "type": "field",
+     "fieldId": "24"
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "content": [
+         {
+          "text": "The party who will integrate the Subject Item into the item, assembly, module, or system listed above, or who will develop or produce it, is expected to be:"
+         }
+        ]
+       }
+      ]
+     ],
+     "start": 10
+    }
+   ],
+   "fieldIds": [
+    "24"
+   ],
+   "conditionIds": [],
+   "conditional": false,
+   "groupId": "s2"
+  }
+ ],
+ "groups": [
+  {
+   "id": "s1",
+   "prefix": "s1",
+   "title": "Section I – Restricted Activities",
+   "sectionIds": [
+    "1",
+    "2"
+   ]
+  },
+  {
+   "id": "s2",
+   "prefix": "s2",
+   "title": "Section II – Business & End Use",
+   "sectionIds": [
+    "3",
+    "4",
+    "5",
+    "6"
+   ]
+  }
+ ],
+ "fields": {
+  "12": {
+   "id": "12",
+   "key": "s2.q3d",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "State / province",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "3"
+  },
+  "23": {
+   "id": "23",
+   "key": "s2.q7",
+   "jiraType": "cs",
+   "type": "radio",
+   "number": "7",
+   "label": "Will the Subject Item support or contribute to the operation, installation, maintenance, repair, overhaul, refurbishing, \"development,\" or \"production,\" of military items described on the United States Munitions List (\"USML\"), or items classified under ECCNs ending in \"A018\" or under \"600 series\" ECCNs?",
+   "help": "",
+   "note": "600 series ECCNs are in the \"xY6zz\" format on the Commerce Control List (CCL) and control items previously controlled on the USML or covered by the Wassenaar Arrangement Munitions List.",
+   "required": true,
+   "choices": [
+    {
+     "id": "1",
+     "label": "Yes",
+     "other": false
+    },
+    {
+     "id": "2",
+     "label": "No",
+     "other": false
+    }
+   ],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "4"
+  },
+  "4": {
+   "id": "4",
+   "key": "s1.q8a",
+   "jiraType": "tl",
+   "type": "textarea",
+   "number": "8a",
+   "label": "Describe the activities, products/services, customers/end users, and the business units or facilities involved.",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "2"
+  },
+  "11": {
+   "id": "11",
+   "key": "s2.q3c",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "City",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "3"
+  },
+  "22": {
+   "id": "22",
+   "key": "s2.q6a",
+   "jiraType": "tl",
+   "type": "textarea",
+   "number": "6a",
+   "label": "Please explain.",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "4"
+  },
+  "13": {
+   "id": "13",
+   "key": "s2.q3a",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "Legal name",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "3"
+  },
+  "10": {
+   "id": "10",
+   "key": "s2.q3b",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "Street address",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "3"
+  },
+  "21": {
+   "id": "21",
+   "key": "s2.q6",
+   "jiraType": "cs",
+   "type": "radio",
+   "number": "6",
+   "label": "Is the program or mission funded, sponsored, directed, or controlled by a government space, defense, or intelligence organization?",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [
+    {
+     "id": "1",
+     "label": "Yes",
+     "other": false
+    },
+    {
+     "id": "2",
+     "label": "No",
+     "other": false
+    }
+   ],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "3"
+  },
+  "20": {
+   "id": "20",
+   "key": "s2.q5",
+   "jiraType": "ts",
+   "type": "text",
+   "number": "5",
+   "label": "The Subject Item will be evaluated/purchased for the following program or mission:",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "3"
+  },
+  "2": {
+   "id": "2",
+   "key": "s1.q2",
+   "jiraType": "cs",
+   "type": "radio",
+   "number": "2",
+   "label": "Designing, constructing, fabricating or operating facilities (or components for such facilities) for the chemical processing of irradiated special nuclear or source material.",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [
+    {
+     "id": "1",
+     "label": "Yes",
+     "other": false
+    },
+    {
+     "id": "2",
+     "label": "No",
+     "other": false
+    }
+   ],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "1"
+  },
+  "18": {
+   "id": "18",
+   "key": "s2.q4",
+   "jiraType": "cm",
+   "type": "checkbox",
+   "number": "4",
+   "label": "The Subject Item will be evaluated/purchased for the following end use (select all that apply):",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [
+    {
+     "id": "1",
+     "label": "Commercial",
+     "other": false
+    },
+    {
+     "id": "2",
+     "label": "Dual Use (i.e., commercial and military or proliferation applications)",
+     "other": false
+    },
+    {
+     "id": "3",
+     "label": "Military",
+     "other": false
+    },
+    {
+     "id": "4",
+     "label": "Space",
+     "other": false
+    }
+   ],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "3"
+  },
+  "7": {
+   "id": "7",
+   "key": "s2.q2",
+   "jiraType": "tl",
+   "type": "textarea",
+   "number": "2",
+   "label": "Describe, in great detail, how the Subject Item and any related defense articles, commodities, equipment, materials, software (including source code), technical data/technology, and services will be used.",
+   "help": "",
+   "note": "Please be as detailed as possible to allow for accurate determination of export licensing requirements. Vague or incomplete answers will not be accepted.",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "3"
+  },
+  "3": {
+   "id": "3",
+   "key": "s1.q8",
+   "jiraType": "cs",
+   "type": "radio",
+   "number": "8",
+   "label": "Military, defense, or military-intelligence: conducting any business involving military, defense, or military-intelligence products, applications, customers, or end users?",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [
+    {
+     "id": "1",
+     "label": "Yes",
+     "other": false
+    },
+    {
+     "id": "2",
+     "label": "No",
+     "other": false
+    }
+   ],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "1"
+  },
+  "24": {
+   "id": "24",
+   "key": "s2.q8",
+   "jiraType": "ts",
+   "type": "text",
+   "number": "8",
+   "label": "The Subject Item will be evaluated/purchased for incorporation into, use with, or development or production of, the following item, assembly, module, or system:",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "6"
+  },
+  "16": {
+   "id": "16",
+   "key": "s2.q3f",
+   "jiraType": "cd",
+   "type": "dropdown",
+   "number": null,
+   "label": "Country",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "3"
+  },
+  "6": {
+   "id": "6",
+   "key": "s2.q1",
+   "jiraType": "tl",
+   "type": "textarea",
+   "number": "1",
+   "label": "Describe in detail the nature of your company's business, including the types of customers your business supports.",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "3"
+  },
+  "1": {
+   "id": "1",
+   "key": "s1.q1",
+   "jiraType": "cs",
+   "type": "radio",
+   "number": "1",
+   "label": "Nuclear weapons: designing, developing, fabrication or testing nuclear weapons or nuclear explosive devices.",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [
+    {
+     "id": "1",
+     "label": "Yes",
+     "other": false
+    },
+    {
+     "id": "2",
+     "label": "No",
+     "other": false
+    }
+   ],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "1"
+  },
+  "25": {
+   "id": "25",
+   "key": "s2.q7a",
+   "jiraType": "tl",
+   "type": "textarea",
+   "number": "7a",
+   "label": "Please explain.",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "5"
+  },
+  "14": {
+   "id": "14",
+   "key": "s2.q3e",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "ZIP / postal code",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "3"
+  }
+ },
+ "conditions": {
+  "26": {
+   "id": "26",
+   "effect": "show",
+   "sectionIds": [
+    "5"
+   ],
+   "operator": "OR",
+   "groups": [
+    {
+     "operator": "AND",
+     "checks": [
+      {
+       "fieldId": "23",
+       "type": "SOME_OF",
+       "values": [
+        "1"
+       ],
+       "fieldKey": "s2.q7"
+      }
+     ]
+    }
+   ],
+   "supported": true
+  },
+  "5": {
+   "id": "5",
+   "effect": "show",
+   "sectionIds": [
+    "2"
+   ],
+   "operator": "OR",
+   "groups": [
+    {
+     "operator": "AND",
+     "checks": [
+      {
+       "fieldId": "3",
+       "type": "SOME_OF",
+       "values": [
+        "1"
+       ],
+       "fieldKey": "s1.q8"
+      }
+     ]
+    }
+   ],
+   "supported": true
+  }
+ },
+ "warnings": [
+  {
+   "code": "choices_missing",
+   "message": "Question 16 (cd) has no answer options in Jira.",
+   "ref": "16"
+  }
+ ],
+ "errors": []
+}

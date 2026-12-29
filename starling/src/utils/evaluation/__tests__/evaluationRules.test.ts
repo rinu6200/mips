@@ -86,7 +86,6 @@ function completeDraft(): EvaluationDraft {
     draft.customer = {
         ...draft.customer,
         requestor: { firstName: "Ada", lastName: "Lee", email: "ada@acme.example", phone: "+1 512 555 0100", jobTitle: "" },
-        organizationType: "distributor",
         receivesAndUses: "no",
         requestingOrg: org,
         receivingOrgSameAsRequesting: false,
@@ -106,6 +105,12 @@ describe("intake rules", () => {
         expect(validateCustomer(draft.customer).map((i) => i.questionId)).toEqual([
             "tradeComplianceContact.name", "tradeComplianceContact.title", "tradeComplianceContact.phone", "tradeComplianceContact.email",
         ]);
+    });
+
+    it("does not ask for an organization type", () => {
+        const draft = completeDraft();
+        expect(draft.customer).not.toHaveProperty("organizationType");
+        expect(validateCustomer(draft.customer)).toEqual([]);
     });
 
     it("blocks submission when geolocation failed and asks for the secondary PDF", () => {

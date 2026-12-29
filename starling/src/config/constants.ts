@@ -76,6 +76,9 @@ export const ACCOUNT_TYPE_CUSTOMER = "customer";
 // RUM action events
 // ---------------------------------------------------------------------------
 export const RUM_ACTION_EVENTS = {
+    TROPOS_REQUEST_SUBMITTED: "tropos_request_submitted",
+    TROPOS_REQUEST_CANCELLED: "tropos_request_cancelled",
+    TROPOS_ARTIFACT_DOWNLOADED: "tropos_artifact_downloaded",
     ARTICLE_VIEWED: "article_viewed",
     DOCUMENT_VIEWED: "document_viewed",
     SUPPORT_TICKET_CREATED: "support_ticket_created",

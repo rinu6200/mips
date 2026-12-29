@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Layout, Loader2 } from "lucide-react";
 import { Select, Option, Input, Textarea, Avatar, Button, Modal, Label, Priority, useToast } from "@/components/ui";
 import { useTicketOptions } from "@/hooks/useTicketOptions";
 import { IssueTypeIcon } from "./issueTypeUtils";
-import { http } from '@/lib/http';
+import { SUBMISSION_TIMEOUT_MESSAGE, newIdempotencyKey, sendIdempotent } from "@/lib/idempotentRequest";
 import { useUserSession } from "@/hooks/useUserSession";
 import { isReadOnlyAgentAccount } from "@/lib/accountRole";
 
@@ -47,6 +47,8 @@ export const CreateLinkedRequestModal: React.FC<CreateLinkedRequestModalProps> =
     const isReadOnly = isReadOnlyAgentAccount(user?.accountType);
 
     const [isLoading, setIsLoading] = useState(false);
+    // Kept after a failed create so a retry cannot duplicate a request created behind a timeout.
+    const idempotencyKeyRef = useRef<string | null>(null);
     const [isProjectsLoading, setIsProjectsLoading] = useState(false);
     const [isHierarchyLoading, setIsHierarchyLoading] = useState(false);
     const [isIssueTypesLoading, setIsIssueTypesLoading] = useState(false);
@@ -392,16 +394,20 @@ export const CreateLinkedRequestModal: React.FC<CreateLinkedRequestModalProps> =
                 payload.productL2 = productL2;
             }
 
-            const response = await http.post(`/api/jira/tickets/${ticketKey}/linked-requests`, payload);
+            idempotencyKeyRef.current ??= newIdempotencyKey();
+            const response = await sendIdempotent("post", `/api/jira/tickets/${ticketKey}/linked-requests`, payload, idempotencyKeyRef.current);
 
-            const data = await response.json();
-            if (data.success) {
+            const data = await response.json().catch(() => null);
+            if (!data && response.status >= 500) {
+                showToast(SUBMISSION_TIMEOUT_MESSAGE, "error");
+            } else if (data?.success) {
+                idempotencyKeyRef.current = null;
                 showToast("Linked request created successfully", "success");
                 resetForm();
                 onClose();
                 if (onSuccess) onSuccess();
             } else {
-                const errorMsg = parseErrorMessage(data);
+                const errorMsg = parseErrorMessage(data ?? {});
                 showToast(errorMsg, "error");
             }
         } catch (err) {

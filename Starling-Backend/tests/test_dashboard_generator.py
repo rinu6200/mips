@@ -7,15 +7,47 @@ import os
 import json
 import pytest
 from pathlib import Path
+from scripts import generate_dashboard_data as dashboard
 from scripts.generate_dashboard_data import (
     get_git_info,
     process_coverage_data,
     update_history_data,
     generate_dashboard,
-    PROJECT_ROOT,
-    DASHBOARD_JSON_PATH,
-    HTML_DASHBOARD_PATH,
 )
+
+
+@pytest.fixture
+def dashboard_reports(tmp_path, monkeypatch):
+    coverage = {
+        "files": {
+            "app/example.py": {
+                "summary": {
+                    "num_statements": 10,
+                    "covered_lines": 8,
+                    "missing_lines": 2,
+                    "num_branches": 4,
+                    "covered_branches": 3,
+                    "missing_branches": 1,
+                },
+                "missing_lines": [9, 10],
+                "missing_branches": [[1, 2]],
+            }
+        }
+    }
+    (tmp_path / "coverage.json").write_text(json.dumps(coverage), encoding="utf-8")
+    (tmp_path / "report.xml").write_text(
+        '<testsuites><testsuite><testcase classname="tests.example" name="test_example" />'
+        '</testsuite></testsuites>',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(dashboard, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(dashboard, "COVERAGE_JSON_PATH", tmp_path / "coverage.json")
+    monkeypatch.setattr(dashboard, "REPORT_XML_PATH", tmp_path / "report.xml")
+    monkeypatch.setattr(dashboard, "HISTORY_FILE_PATH", tmp_path / "coverage_history.json")
+    monkeypatch.setattr(dashboard, "DASHBOARD_JSON_PATH", tmp_path / "dashboard_data.json")
+    monkeypatch.setattr(dashboard, "HTML_DASHBOARD_PATH", tmp_path / "htmlcov" / "dashboard.html")
+    monkeypatch.setattr(dashboard, "ROOT_HTML_PATH", tmp_path / "dashboard.html")
+    return tmp_path
 
 
 def test_get_git_info_returns_valid_structure():
@@ -28,8 +60,8 @@ def test_get_git_info_returns_valid_structure():
     assert len(git_info["branch"]) > 0
 
 
-def test_process_coverage_data_with_actual_json():
-    cov_json_path = PROJECT_ROOT / "coverage.json"
+def test_process_coverage_data_with_actual_json(dashboard_reports):
+    cov_json_path = dashboard_reports / "coverage.json"
     assert cov_json_path.exists()
     
     with open(cov_json_path, "r", encoding="utf-8") as f:
@@ -66,7 +98,7 @@ def test_process_coverage_data_with_actual_json():
     assert "missing_branches_list" in first_file
 
 
-def test_update_history_data():
+def test_update_history_data(dashboard_reports):
     sample_summary = {
         "statement_pct": 31.0,
         "branch_pct": 94.0,
@@ -84,24 +116,32 @@ def test_update_history_data():
     assert last_entry["branch_pct"] == 94.0
 
 
-def test_generate_dashboard_pipeline():
+def test_generate_dashboard_pipeline(dashboard_reports, monkeypatch):
+    def unexpected_pytest(*args, **kwargs):
+        pytest.fail("Dashboard must use the existing reports, not run pytest")
+
+    monkeypatch.setattr(dashboard, "get_git_info", lambda: {
+        "commit": "#test123", "branch": "main", "author": "", "message": "",
+        "environment": "test",
+    })
+    monkeypatch.setattr(dashboard.subprocess, "run", unexpected_pytest)
     result = generate_dashboard()
     assert isinstance(result, dict)
     assert "timestamp" in result
     assert "coverage" in result
     assert "test_results" in result
 
-    assert DASHBOARD_JSON_PATH.exists()
-    assert HTML_DASHBOARD_PATH.exists()
+    assert dashboard.DASHBOARD_JSON_PATH.exists()
+    assert dashboard.HTML_DASHBOARD_PATH.exists()
 
-    with open(DASHBOARD_JSON_PATH, "r", encoding="utf-8") as f:
+    with open(dashboard.DASHBOARD_JSON_PATH, "r", encoding="utf-8") as f:
         data = json.load(f)
 
-    assert data["test_results"]["passed"] >= 0
-    assert data["test_results"]["failed"] >= 0
-    assert data["test_results"]["total_tests"] > 0
-    assert data["coverage"]["total_statements"] > 0
-    assert data["coverage"]["total_branches"] > 0
+    assert data["test_results"]["passed"] == 1
+    assert data["test_results"]["failed"] == 0
+    assert data["test_results"]["total_tests"] == 1
+    assert data["coverage"]["total_statements"] == 10
+    assert data["coverage"]["total_branches"] == 4
 
 
 def test_threshold_pass_fail_evaluation():

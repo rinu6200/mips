@@ -56,6 +56,7 @@ describe("useUserSession", () => {
         groups: ["BackendDevs"],
         companyName: "MIPS Tech",
         jobTitle: "Senior Architect",
+        canViewTrainingVideos: true,
       }),
     });
 
@@ -80,6 +81,8 @@ describe("useUserSession", () => {
       isImpersonating: false,
       impersonatedUserId: null,
       impersonatedUserEmail: null,
+      canViewTrainingVideos: true,
+      canAccessTropos: false,
     });
 
     expect(result.current.sessionToken).toBe("sec-token-123");
@@ -205,6 +208,8 @@ describe("useUserSession", () => {
       isImpersonating: false,
       impersonatedUserId: null,
       impersonatedUserEmail: null,
+      canViewTrainingVideos: false,
+      canAccessTropos: false,
     });
   });
 
@@ -273,7 +278,7 @@ describe("useUserSession", () => {
   });
 
   it("covers clearSessionCache with att_log keys, refreshSession failure, concurrent fetches, and module init", async () => {
-    const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation(() => { });
 
     // 1. clearSessionCache removes att_log keys (lines 53-54)
     sessionStorage.setItem("att_log:test1", "abc");

@@ -494,6 +494,16 @@ async def update_ticket(
 ):
     """Update an existing JIRA ticket and manage participants."""
     try:
+        fields = request.fields or {}
+        if "tracking_number" in fields or (TRACKING_NUMBER_CUSTOM_FIELD and TRACKING_NUMBER_CUSTOM_FIELD in fields):
+            account_type, _ = await _resolve_account_info(session_data, jira_client)
+            if account_type == "readonlyagent":
+                logger.warning(f"[ticket_update_service] [update_ticket][{ticket_key}] Read-only agent denied tracking number update")
+                return JSONResponse(
+                    status_code=403,
+                    content={"status": "error", "message": "Read-only agents cannot modify Tracking Number"},
+                )
+
         dynamo_db_service = DynamoDbService()
 
         # Duration-only updates skip the full ticket pipeline (fetch + option lists + activity log).
@@ -667,7 +677,14 @@ async def _apply_ticket_transition(
 
     if _normalize_workflow_status(to_status) == RESUBMITTED_FOR_REVIEW:
         try:
-            await commit_eval_submission_on_resubmit(jira_client, ticket_key)
+            from features.jira.services.evaluation.intake_service import has_authoritative_eval_intake
+            if has_authoritative_eval_intake(ticket_key):
+                logger.info(
+                    f"[ticket_update_service] [_apply_ticket_transition][{ticket_key}] "
+                    f"Skipping legacy ProForma snapshot for APINTAKE-49 ticket"
+                )
+            else:
+                await commit_eval_submission_on_resubmit(jira_client, ticket_key)
         except Exception:
             logger.error(
                 f"[ticket_update_service] [_apply_ticket_transition][{ticket_key}] "

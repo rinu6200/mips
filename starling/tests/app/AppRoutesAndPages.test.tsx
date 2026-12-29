@@ -29,9 +29,13 @@ jest.mock("@/lib/auth-server", () => ({
   requireFeatureFlag: jest.fn(),
 }));
 
-jest.mock("@/components/dashboard/DashboardPage", () => () => (
-  <div data-testid="dashboard-page">Dashboard Component</div>
-));
+jest.mock("@/lib/jiraConfig", () => ({
+  getJiraConfig: jest.fn().mockResolvedValue(null),
+}));
+
+jest.mock("@/components/dashboard/DashboardPage", () => function DashboardPage() {
+  return <div data-testid="dashboard-page">Dashboard Component</div>;
+});
 
 jest.mock("@/components/tickets/TicketsView", () => ({
   TicketsView: () => <div data-testid="tickets-view">Tickets Component</div>,
@@ -45,9 +49,9 @@ jest.mock("@/components/activity/ActivityPage", () => ({
   ActivityPage: () => <div data-testid="activity-page">Activity Component</div>,
 }));
 
-jest.mock("@/components/AdminPanel", () => () => (
-  <div data-testid="admin-panel">Admin Component</div>
-));
+jest.mock("@/components/AdminPanel", () => function AdminPanel() {
+  return <div data-testid="admin-panel">Admin Component</div>;
+});
 
 jest.mock("@/components/access-approvals/AccessApprovalsPage", () => ({
   AccessApprovalsPage: () => <div data-testid="access-approvals">Approvals Component</div>,
@@ -70,9 +74,9 @@ jest.mock("@/components/download-hub/ProductDetailClient", () => ({
   default: ({ productId }: any) => <div data-testid="download-hub">Download Hub: {productId}</div>,
 }));
 
-jest.mock("@/modules/knowledge-base/pages/KnowledgeBasePage", () => () => (
-  <div data-testid="knowledge-base">Knowledge Base Component</div>
-));
+jest.mock("@/modules/knowledge-base/pages/KnowledgeBasePage", () => function KnowledgeBasePage() {
+  return <div data-testid="knowledge-base">Knowledge Base Component</div>;
+});
 
 jest.mock("@/components/layout/DashboardLayout", () => ({
   DashboardLayout: ({ children }: any) => <div data-testid="dashboard-layout">{children}</div>,

@@ -54,7 +54,9 @@ export function getNavAccessType(
   groups?: string[] | null,
   config?: Pick<
     JiraConfig,
-    "eval_license_requester_group_id" | "access_request_users_group_id"
+    | "eval_license_requester_group_id"
+    | "access_request_users_group_id"
+    | "training_video_access_group_id"
   > | null,
 ): NavAccessType {
   if (!groups?.length) {
@@ -71,7 +73,16 @@ export function getNavAccessType(
     return "NORMAL";
   }
 
-  const normalizedGroups = groups.map((group) => group.trim());
+  const trainingGroupId =
+    config?.training_video_access_group_id?.trim().toLowerCase();
+
+  const normalizedGroups = groups
+    .map((group) => group.trim())
+    .filter((group) => !trainingGroupId || group.toLowerCase() !== trainingGroupId);
+
+  if (normalizedGroups.length === 0) {
+    return "NORMAL";
+  }
 
   const isOnlyAccessRequestUser =
     normalizedGroups.length === 1 &&

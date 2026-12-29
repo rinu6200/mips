@@ -6,6 +6,7 @@ live feedback. The backend remains authoritative at submission time.
 
 import json
 import re
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -128,8 +129,13 @@ def value_issue(template: Dict[str, Any], question: Dict[str, Any], value: Any) 
             return "must be a valid email address"
         if qtype == "phone" and len(re.sub(r"\D", "", text)) < 7:
             return "must be a valid phone number"
-        if qtype == "date" and not DATE_RE.match(text):
-            return "must be a valid date"
+        if qtype == "date":
+            if not DATE_RE.match(text):
+                return "must be a valid date"
+            try:
+                date.fromisoformat(text)
+            except ValueError:
+                return "must be a valid date"
         if qtype == "number":
             try:
                 if float(text) < 0:

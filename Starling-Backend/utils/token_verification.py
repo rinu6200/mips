@@ -5,7 +5,7 @@ Port of TypeScript tokenVerification.ts
 
 import jwt
 from jwt import PyJWKClient
-from typing import Dict, Any, List, NamedTuple, Optional, Union, Iterable
+from typing import Dict, Any, FrozenSet, List, NamedTuple, Optional, Union, Iterable
 from config.settings import settings
 from utils.logger import logger
 from utils.graph_client import external_graph_client, resolve_graph_client_and_user_for_email
@@ -29,6 +29,51 @@ _V1_ISSUER = re.compile(
     rf"^https://sts\.windows\.net/(?P<tenant>{_TENANT_ID})/?$",
     re.IGNORECASE,
 )
+
+
+# Claims every token must carry (INC1570589)
+REQUIRED_CLAIMS = ["iss", "aud", "tid", "exp", "nbf"]
+
+
+def get_trusted_tenant_id() -> str:
+    """Return the only tenant whose tokens are accepted, from server configuration."""
+    tenant_id = (settings.EXTERNAL_AZURE_TENANT_ID or "").strip().lower()
+    if not tenant_id:
+        raise ValueError("EXTERNAL_AZURE_TENANT_ID is not configured")
+    return tenant_id
+
+
+def trusted_id_token_issuers() -> FrozenSet[str]:
+    """The exact issuer of ID tokens from our tenant."""
+    tenant_id = get_trusted_tenant_id()
+    return frozenset({f"https://{tenant_id}.ciamlogin.com/{tenant_id}/v2.0"})
+
+
+def trusted_access_token_issuers() -> FrozenSet[str]:
+    """Exact issuers of access tokens from our tenant (CIAM v2, Entra v2, Entra v1)."""
+    tenant_id = get_trusted_tenant_id()
+    return trusted_id_token_issuers() | {
+        f"https://login.microsoftonline.com/{tenant_id}/v2.0",
+        f"https://sts.windows.net/{tenant_id}/",
+    }
+
+
+def require_trusted_issuer(issuer: Any, trusted: FrozenSet[str]) -> str:
+    """Return the issuer only if it exactly matches configuration. Run before fetching keys.
+
+    A Microsoft host is not enough: every Entra customer shares those hosts.
+    """
+    if not isinstance(issuer, str) or issuer not in trusted:
+        logger.warning(f"Rejected token from untrusted issuer: {str(issuer)[:200]!r}")
+        raise ValueError("Untrusted token issuer")
+    return issuer
+
+
+def require_trusted_tenant(payload: Dict[str, Any]) -> None:
+    """Raise if a verified token's tid is not the configured tenant."""
+    if payload.get("tid") != get_trusted_tenant_id():
+        logger.warning(f"Rejected token from untrusted tenant: {str(payload.get('tid'))[:64]!r}")
+        raise ValueError("Untrusted token tenant")
 
 
 class EntraIssuer(NamedTuple):
@@ -70,15 +115,6 @@ def parse_entra_issuer(issuer: str) -> EntraIssuer:
         )
 
     raise ValueError("Token issuer is not a trusted Entra authority")
-
-
-def supported_entra_tenant_ids() -> set[str]:
-    """Tenant ids this service is configured to accept on access tokens."""
-    tenants: set[str] = set()
-    for raw in (settings.EXTERNAL_AZURE_TENANT_ID, settings.NEXT_PUBLIC_AZURE_TENANT_ID):
-        if isinstance(raw, str) and raw.strip():
-            tenants.add(raw.strip().lower())
-    return tenants
 
 
 def get_jwks_client(issuer: str) -> PyJWKClient:
@@ -123,11 +159,9 @@ def verify_id_token(id_token: str, expected_client_id: str = None) -> Dict[str, 
         unverified_header = jwt.get_unverified_header(id_token)
         unverified_payload = jwt.decode(id_token, options={"verify_signature": False})
         
-        # Issuer host must be an Entra authority. ID tokens may come from any
-        # tenant on that host; access tokens are held to the configured tenants.
-        parsed_issuer = parse_entra_issuer(unverified_payload.get("iss"))
-        issuer = parsed_issuer.issuer
-        token_tenant_id = parsed_issuer.tenant_id
+        issuer = unverified_payload.get("iss")
+        if not issuer:
+            raise ValueError("Token missing issuer claim")
         
         # Determine which client ID to expect
         if expected_client_id:
@@ -142,25 +176,26 @@ def verify_id_token(id_token: str, expected_client_id: str = None) -> Dict[str, 
         # Log token details in development
         if settings.ENVIRONMENT != "production":
             logger.info(f"Token issuer: {issuer}")
-            logger.info(f"Token tenant ID: {token_tenant_id}")
+            logger.info(f"Token tenant ID: {unverified_payload.get('tid')}")
             logger.info(f"Token audience: {unverified_payload.get('aud')}")
             logger.info(f"Expected audience: {expected_audience}")
             logger.info(f"Token kid (key ID): {unverified_header.get('kid')}")
         
-        # Get signing key from JWKS endpoint
-        jwks_client = get_jwks_client(issuer)
+        # Reject any other issuer before fetching keys
+        trusted_issuer = require_trusted_issuer(issuer, trusted_id_token_issuers())
+        jwks_client = get_jwks_client(trusted_issuer)
         signing_key = jwks_client.get_signing_key_from_jwt(id_token)
         
-        # Verify the token with correct audience
+        # Verify signature, audience, issuer and expiry
         verified_payload = jwt.decode(
             id_token,
             signing_key.key,
             algorithms=["RS256"],
             audience=expected_audience,
-            # Any Entra tenant may sign an ID token. The issuer string itself must
-            # be the trusted authority whose keys we just fetched.
-            issuer=issuer,
+            issuer=trusted_issuer,
+            options={"require": REQUIRED_CLAIMS},
         )
+        require_trusted_tenant(verified_payload)
         
         if settings.ENVIRONMENT != "production":
             logger.info("✅ Token verified successfully")
@@ -181,34 +216,28 @@ def verify_id_token(id_token: str, expected_client_id: str = None) -> Dict[str, 
 
 
 def verify_access_token(access_token: str, aud: str) -> Dict[str, Any]:
-    """Verify an Entra access token for this API.
-
-    Signing keys are loaded only from a trusted Entra authority, and the issuer
-    tenant must be ``EXTERNAL_AZURE_TENANT_ID`` or ``NEXT_PUBLIC_AZURE_TENANT_ID``.
-    """
+    """Verify an Entra access token for this API. Only our own tenant's tokens are accepted."""
     try:
         unverified_payload = jwt.decode(access_token, options={"verify_signature": False})
-        parsed_issuer = parse_entra_issuer(unverified_payload.get("iss"))
-        allowed_tenants = supported_entra_tenant_ids()
-        if parsed_issuer.tenant_id not in allowed_tenants:
-            raise ValueError("Token issuer is not a supported Entra tenant")
-        if str(unverified_payload.get("tid") or "").strip().lower() != parsed_issuer.tenant_id:
-            raise ValueError("Token tenant does not match issuer")
+        issuer = unverified_payload.get("iss")
+        if not issuer:
+            raise ValueError("Token missing issuer claim")
 
-        signing_key = get_jwks_client(parsed_issuer.issuer).get_signing_key_from_jwt(access_token)
+        trusted_issuer = require_trusted_issuer(issuer, trusted_access_token_issuers())
+        signing_key = get_jwks_client(trusted_issuer).get_signing_key_from_jwt(access_token)
         payload = jwt.decode(
             access_token,
             signing_key.key,
             algorithms=["RS256"],
             audience=aud,
-            issuer=parsed_issuer.issuer,
+            issuer=trusted_issuer,
+            options={"require": REQUIRED_CLAIMS},
         )
-        if str(payload.get("tid") or "").strip().lower() != parsed_issuer.tenant_id:
-            raise ValueError("Token tenant does not match issuer")
+        require_trusted_tenant(payload)
         return payload
     except jwt.ExpiredSignatureError:
         raise ValueError("Token has expired")
-    except jwt.InvalidTokenError as e:
+    except jwt.PyJWTError as e:
         raise ValueError(f"Token verification failed: {str(e)}")
 
 

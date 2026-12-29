@@ -13,6 +13,7 @@ import {
   processInlineContainer,
   groupSiblingsIntoBlocks,
   normalizeS3DownloadUrl,
+  toEditableDescriptionHtml,
 } from "@/utils/jiraAdapter";
 
 describe("jiraAdapter", () => {
@@ -914,6 +915,50 @@ describe("jiraAdapter", () => {
     });
   });
 
+  describe("toEditableDescriptionHtml", () => {
+    const pdf = { id: "22096", filename: "GF Template v4.0.pdf", mimeType: "application/pdf" };
+
+    it("collapses a rendered file card into a single plain filename link", () => {
+      const rendered = adfToHtml({
+        type: "doc",
+        content: [
+          { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Completed questionnaire" }] },
+          { type: "mediaGroup", content: [{ type: "media", attrs: { id: "22096", type: "file" } }] },
+          { type: "paragraph", content: [{ type: "text", text: "After" }] },
+        ],
+      }, [pdf], "UN-8090");
+
+      const doc = new DOMParser().parseFromString(toEditableDescriptionHtml(rendered), "text/html");
+      const links = doc.querySelectorAll("a");
+
+      expect(links).toHaveLength(1);
+      expect(links[0].textContent).toBe("GF Template v4.0.pdf");
+      expect(links[0].getAttribute("href")).toContain("/api/jira/attachments/22096");
+      expect(links[0].parentElement?.tagName).toBe("P");
+      expect(doc.querySelector("br, svg, div")).toBeNull();
+      expect(doc.body.lastElementChild?.textContent).toBe("After");
+    });
+
+    it("collapses a linked attachment card into a filename link", () => {
+      const rendered = adfToHtml({
+        type: "paragraph",
+        content: [{ type: "text", text: "GF Template v4.0.pdf", marks: [{ type: "link", attrs: { href: "https://jira/attachments/22096" } }] }],
+      }, [pdf], "UN-8090");
+
+      const doc = new DOMParser().parseFromString(toEditableDescriptionHtml(rendered), "text/html");
+      const links = doc.querySelectorAll("a");
+
+      expect(links).toHaveLength(1);
+      expect(links[0].textContent).toBe("GF Template v4.0.pdf");
+      expect(doc.querySelector("br, svg")).toBeNull();
+    });
+
+    it("turns text newlines into line breaks except inside code blocks", () => {
+      expect(toEditableDescriptionHtml("<p>one\ntwo</p><pre><code>a\nb</code></pre>"))
+        .toBe("<p>one<br>two</p><pre><code>a\nb</code></pre>");
+    });
+  });
+
   describe("Jira attachment URL ticketKey propagation", () => {
     it("appends ticketKey to mapped Jira attachment URLs in description, comments, and attachments", () => {
       const mapped = mapJiraTicketToTicketData({
@@ -1037,6 +1082,101 @@ describe("jiraAdapter", () => {
     it("handles single objects with value or name", () => {
       expect(parseCustomLabels({ value: "SingleLabel" })).toEqual(["SingleLabel"]);
       expect(parseCustomLabels({ name: "NamedLabel" })).toEqual(["NamedLabel"]);
+    });
+  });
+
+  describe("adfToHtml XSS sanitization and formatting preservation", () => {
+    it("escapes script/html payloads in text nodes and unsafe attributes while preserving valid ADF formatting", () => {
+      const adf = {
+        type: "doc",
+        content: [
+          {
+            type: "heading",
+            attrs: { level: "2><script>alert(1)</script>" },
+            content: [{ type: "text", text: "Section <Title>" }],
+          },
+          {
+            type: "paragraph",
+            content: [
+              {
+                type: "text",
+                text: 'Safe <script>alert(1)</script>',
+                marks: [
+                  { type: "strong" },
+                  { type: "link", attrs: { href: "https://example.com/docs" } },
+                  { type: "textColor", attrs: { color: "#134E48" } },
+                ],
+              },
+              {
+                type: "text",
+                text: "Blocked JS Link",
+                marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }],
+              },
+              {
+                type: "text",
+                text: "Blocked Color",
+                marks: [{ type: "textColor", attrs: { color: "red; background:url(javascript:alert(1))" } }],
+              },
+            ],
+          },
+          {
+            type: "paragraph",
+            content: [
+              { type: "mention", attrs: { id: 'u1" onclick="alert(1)', text: "@Alice<img src=x onerror=alert(1)>" } },
+              { type: "inlineCard", attrs: { url: "<img src=x onerror=alert(1)>" } },
+            ],
+          },
+        ],
+      };
+
+      const html = adfToHtml(adf);
+
+      expect(html).toContain("<h1 ");
+      expect(html).toContain("Section &lt;Title&gt;");
+      expect(html).toContain('<strong class="font-semibold text-neutral-600 dark:text-neutral-500">');
+      expect(html).toContain('href="https://example.com/docs"');
+      expect(html).toContain('style="color: #134E48"');
+      expect(html).not.toContain("<script>");
+      expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+      expect(html).not.toContain("javascript:");
+      expect(html).toContain("Blocked JS Link");
+      expect(html).not.toContain("background:url");
+      expect(html).toContain("Blocked Color");
+      expect(html).not.toContain('onclick="alert(1)"');
+      expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
+    });
+
+    it("sanitizes raw string fallback HTML while keeping legitimate markup and wikitext images", () => {
+      const attachments = [{ id: "101", filename: 'pic".png' }];
+      const dirty = '<p><strong>Intro</strong></p><script>alert(1)</script><style>body{display:none}</style><img src="x" onerror="alert(1)" /><a href="javascript:alert(1)">bad</a>!pic".png!';
+
+      const html = adfToHtml(dirty, attachments, "TICK-1");
+
+      expect(html).toContain("<p><strong>Intro</strong></p>");
+      expect(html).not.toContain("<script>");
+      expect(html).not.toContain("<style>");
+      expect(html).not.toContain("onerror");
+      expect(html).not.toContain("javascript:");
+      expect(html).toContain("/api/jira/attachments/101?filename=pic%22.png&amp;ticketKey=TICK-1");
+    });
+
+    it("ignores non-numeric media height to prevent style attribute breakouts", () => {
+      const html = adfToHtml(
+        {
+          type: "doc",
+          content: [
+            {
+              type: "media",
+              attrs: { id: "m1", width: "200", height: '100px" onerror="alert(1)' },
+            },
+          ],
+        },
+        [{ id: "att-1", mediaId: "m1", filename: "shot.png", mimeType: "image/png" }],
+        "TICK-9"
+      );
+
+      expect(html).toContain("width: 200px; height: auto;");
+      expect(html).not.toContain("onerror");
     });
   });
 

@@ -131,3 +131,109 @@ def test_bof_paginated_filters_on_given_fields_and_returns_last_key():
     assert expression == "contains(#n0, :v0)"
     assert names == {"#n0": "Version_Description"}
     assert values == {":v0": "SRM 2025"}
+
+
+# ---------------- Teamcenter feed write ----------------
+
+def _master_repo_for_update(**update_item):
+    repo = ProductMasterRepo.__new__(ProductMasterRepo)
+    repo.table = MagicMock()
+    repo.table.update_item.configure_mock(**update_item)
+    return repo
+
+
+def _apply(repo):
+    return repo.apply_feed_update(
+        product_id="M1",
+        columns={"Name": "New name", "Country_of_ Origin": "US"},
+        defaults={"Name": "", "Lifecycle": "", "IsDeleted": "N"},
+        message_time="2026-12-17T10:32:28",
+    )
+
+
+def test_apply_feed_update_overwrites_sent_columns_and_only_fills_absent_ones():
+    repo = _master_repo_for_update(return_value={"Attributes": {"ProductId": "M1"}})
+
+    assert _apply(repo) == "Updated"
+
+    call = repo.table.update_item.call_args.kwargs
+    assert call["Key"] == {"ProductId": "M1"}
+    assert call["UpdateExpression"] == (
+        "SET #time = :time, #c0 = :c0, #c1 = :c1, "
+        "#d0 = if_not_exists(#d0, :d0), #d1 = if_not_exists(#d1, :d1)"
+    )
+    assert call["ExpressionAttributeNames"] == {
+        "#time": "TeamcenterMessageTime", "#c0": "Name", "#c1": "Country_of_ Origin",
+        "#d0": "Lifecycle", "#d1": "IsDeleted",
+    }
+    assert call["ExpressionAttributeValues"] == {
+        ":time": "2026-12-17T10:32:28", ":c0": "New name", ":c1": "US", ":d0": "", ":d1": "N",
+    }
+    assert call["ConditionExpression"] == "attribute_not_exists(#time) OR #time <= :time"
+
+
+def test_apply_feed_update_reports_created_when_there_was_no_record():
+    assert _apply(_master_repo_for_update(return_value={})) == "Created"
+
+
+def test_apply_feed_update_ignores_a_message_older_than_the_last_one():
+    from botocore.exceptions import ClientError
+
+    error = ClientError({"Error": {"Code": "ConditionalCheckFailedException"}}, "UpdateItem")
+
+    assert _apply(_master_repo_for_update(side_effect=error)) == "Ignored"
+
+
+def test_apply_feed_update_raises_other_dynamodb_errors():
+    import pytest
+    from botocore.exceptions import ClientError
+
+    error = ClientError({"Error": {"Code": "AccessDeniedException"}}, "UpdateItem")
+
+    with pytest.raises(ClientError):
+        _apply(_master_repo_for_update(side_effect=error))
+
+
+def test_bom_feed_update_uses_parent_and_component_as_key():
+    from services.product_repo import ProductBomRepo
+
+    repo = ProductBomRepo.__new__(ProductBomRepo)
+    repo.table = MagicMock()
+    repo.table.update_item.return_value = {}
+
+    status = repo.apply_feed_update(
+        parent_product_id="M1",
+        component_product_id="M1-L",
+        columns={"ComponentDescription": "LIC"},
+        defaults={"ComponentDescription": "", "RecStatus": "Active"},
+        message_time="2026-12-17T10:32:28",
+    )
+
+    assert status == "Created"
+    call = repo.table.update_item.call_args.kwargs
+    assert call["Key"] == {"ParentProductId": "M1", "ComponentProductId": "M1-L"}
+    assert call["ExpressionAttributeNames"] == {
+        "#time": "TeamcenterMessageTime", "#c0": "ComponentDescription", "#d0": "RecStatus",
+    }
+    assert call["ConditionExpression"] == "attribute_not_exists(#time) OR #time <= :time"
+
+
+def test_bof_feed_update_uses_material_and_feature_name_as_key():
+    from services.product_repo import ProductBofRepo
+
+    repo = ProductBofRepo.__new__(ProductBofRepo)
+    repo.table = MagicMock()
+    repo.table.update_item.return_value = {"Attributes": {"Material": "M1"}}
+
+    status = repo.apply_feed_update(
+        material="M1",
+        feature_name="Feature_1",
+        columns={"Qty": 2},
+        defaults={"Qty": "", "IsDeleted": ""},
+        message_time="2026-12-17T10:32:28",
+    )
+
+    assert status == "Updated"
+    call = repo.table.update_item.call_args.kwargs
+    assert call["Key"] == {"Material": "M1", "Feature_Name": "Feature_1"}
+    assert call["ExpressionAttributeValues"] == {":time": "2026-12-17T10:32:28", ":c0": 2, ":d0": ""}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   FlaskConical,
@@ -32,7 +32,7 @@ import { FormState, NoSiteIdOption } from "@/types/accessRequestTypes";
 import { buildAccessRequestPayload } from "@/utils/payload";
 import { getSubmitDisabledState, getWebsiteValidationError } from "@/utils/validation";
 import { API_ENDPOINTS } from "@/config/api";
-import { http } from "@/lib/http";
+import { SUBMISSION_TIMEOUT_MESSAGE, newIdempotencyKey, sendIdempotent } from "@/lib/idempotentRequest";
 import { productsList, SuccessState, AccessTextarea } from "./components/SharedUI";
 import { InternalAccessRequest } from "./InternalAccessRequest";
 import { isInternalRequestEmail, hasNoEffectiveGroups } from "@/lib/accountRole";
@@ -108,6 +108,8 @@ export function AccessRequestPage() {
   const [selectedType, setSelectedType] = useState<RequestTypeId>(null);
   const [formState, setFormState] = useState<FormState>(INITIAL_FORM_STATE);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Kept after a failed create so a retry cannot duplicate a ticket created behind a timeout.
+  const idempotencyKeyRef = useRef<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
   const [ticketId, setTicketId] = useState<string | null>(null);
 
@@ -171,7 +173,8 @@ export function AccessRequestPage() {
         user
       );
 
-      const response = await http.post(API_ENDPOINTS.ACCESS_REQUEST, payload);
+      idempotencyKeyRef.current ??= newIdempotencyKey();
+      const response = await sendIdempotent("post", API_ENDPOINTS.ACCESS_REQUEST, payload, idempotencyKeyRef.current);
 
       const rawText = await response.text();
       let data: any = {};
@@ -204,6 +207,7 @@ export function AccessRequestPage() {
           ticket_updated_duration: 0
 
         });
+        idempotencyKeyRef.current = null;
         setTicketId(extractedIssueKey);
 
         if (selectedType === "eval") {
@@ -239,6 +243,7 @@ export function AccessRequestPage() {
         );
 
         throw new Error(
+          (response.status >= 500 && !rawText.trim().startsWith("{") ? SUBMISSION_TIMEOUT_MESSAGE : "") ||
           data?.message ||
           data?.detail ||
           rawText ||

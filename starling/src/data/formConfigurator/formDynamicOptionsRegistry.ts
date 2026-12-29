@@ -3,6 +3,11 @@ import {
   dynamicDependsOn as m8500DynamicDependsOn,
   getDynamicOptions as m8500GetDynamicOptions,
 } from './M8500/m8500_dynamicOptions';
+import { S8200_IP } from './S8200';
+import {
+  dynamicDependsOn as s8200DynamicDependsOn,
+  getDynamicOptions as s8200GetDynamicOptions,
+} from './S8200/s8200_dynamicOptions';
 
 type DynamicOptionsFn = (
   questionId: string,
@@ -11,10 +16,12 @@ type DynamicOptionsFn = (
 
 const dynamicOptionsByForm: Record<string, DynamicOptionsFn> = {
   [M8500_IP.formId]: m8500GetDynamicOptions,
+  [S8200_IP.formId]: s8200GetDynamicOptions,
 };
 
 const dynamicDependsOnByForm: Record<string, Record<string, string[]>> = {
   [M8500_IP.formId]: m8500DynamicDependsOn,
+  [S8200_IP.formId]: s8200DynamicDependsOn,
 };
 
 /**

@@ -9,6 +9,7 @@ import type {
     SectionDefinition,
     ValidationIssue,
 } from "@/types/evaluation";
+import { isValidIsoDate } from "./jiraFormEngine";
 
 // Keep in sync with Starling-Backend/features/jira/services/evaluation/questionnaire_engine.py.
 // The backend re-validates every submission; these rules drive live feedback and progress.
@@ -103,7 +104,7 @@ export function valueIssue(template: QuestionnaireTemplate, question: QuestionDe
             if (t.length > limit) return `exceeds ${limit} characters`;
             if (question.type === "email" && !EMAIL_RE.test(t)) return "must be a valid email address";
             if (question.type === "phone" && t.replace(/\D/g, "").length < 7) return "must be a valid phone number";
-            if (question.type === "date" && !DATE_RE.test(t)) return "must be a valid date";
+            if (question.type === "date" && !isValidIsoDate(t)) return "must be a valid date";
             if (question.type === "number") {
                 const n = Number(t);
                 if (Number.isNaN(n)) return "must be a number";

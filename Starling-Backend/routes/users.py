@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from typing import Optional, Dict, Any
 import asyncio
 from utils.token_verification import verify_id_token, extract_user_info
+from utils.account_binding import require_token_owns_email
 from utils.security import rate_limit, get_client_ip, is_valid_email, sanitize_input
 from utils.graph_client import external_graph_client
 from utils.logger import logger
@@ -40,8 +41,9 @@ async def onboard_user(request: Request, body: OnboardRequest):
     
     try:
         # Validate input
-        if not body.idToken and not body.user:
-            raise HTTPException(status_code=400, detail="idToken or user required")
+        # INC1570589: never act on a caller-supplied identity, only on a verified token
+        if not body.idToken:
+            raise HTTPException(status_code=401, detail="ID token required")
         
         # Check for required environment variables
         required_env_vars = [
@@ -73,6 +75,7 @@ async def onboard_user(request: Request, body: OnboardRequest):
                 user_info = extract_user_info(verified_payload)
                 display_name = sanitize_input(user_info["displayName"])
                 mail = user_info["mail"]
+                await require_token_owns_email(verified_payload, mail)
                 
                 if not is_valid_email(mail):
                     raise HTTPException(status_code=400, detail="Invalid email address format")
@@ -83,21 +86,6 @@ async def onboard_user(request: Request, body: OnboardRequest):
                 logger.error(f"ID token verification failed: {str(verify_err)}")
                 error_detail = str(verify_err) if settings.ENVIRONMENT != "production" else "Invalid or expired ID token"
                 raise HTTPException(status_code=401, detail=error_detail)
-        
-        elif body.user:
-            display_name = sanitize_input(
-                body.user.name or body.user.displayName or body.user.username or "Unknown"
-            )
-            mail = body.user.email or body.user.userPrincipalName or body.user.username
-            
-            if not mail or not is_valid_email(mail):
-                raise HTTPException(status_code=400, detail="Invalid email address format")
-            
-            if settings.ENVIRONMENT != "production":
-                logger.warning("Using unverified user object - ID token verification recommended")
-        
-        else:
-            raise HTTPException(status_code=400, detail="idToken or user required")
         
         logger.info(f"Resolved user email/displayName: mail={mail}, displayName={display_name}")
         

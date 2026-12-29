@@ -41,6 +41,14 @@ class _no_session:
 # ===========================================================================
 
 class TestEvaluationAgreementUpload:
+    @pytest.fixture(autouse=True)
+    def mock_super_admin_context(self):
+        with patch(
+            "routes.admin.get_admin_context",
+            new_callable=AsyncMock,
+            return_value={"role": "super_admin"},
+        ):
+            yield
 
     def test_requires_auth(self):
         with _no_session():
@@ -49,6 +57,19 @@ class TestEvaluationAgreementUpload:
                 files={"file": ("test.docx", b"content", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
             )
         assert resp.status_code == 401
+
+    def test_rejects_non_super_admin(self):
+        with patch(
+            "routes.admin.get_admin_context",
+            new_callable=AsyncMock,
+            return_value={"role": "group_admin"},
+        ):
+            resp = client.post(
+                "/api/admin/evaluation-agreement/upload",
+                files={"file": ("agreement.docx", b"valid docx bytes", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+            )
+        assert resp.status_code == 403
+        assert resp.json()["detail"] == "Only super admins can upload the evaluation agreement"
 
     def test_rejects_non_docx_file(self):
         resp = client.post(

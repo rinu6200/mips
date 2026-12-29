@@ -34,6 +34,7 @@ def mock_onboard_deps():
     with (
         patch("routes.users.rate_limit", return_value=True) as mock_rate,
         patch("routes.users.verify_id_token", return_value={"sub": "uid-1"}) as mock_verify,
+        patch("routes.users.require_token_owns_email", new_callable=AsyncMock, return_value={"id": "uid-1"}),
         patch("routes.users.extract_user_info", return_value={
             "displayName": "New User",
             "mail": "new@example.com",
@@ -87,10 +88,10 @@ class TestOnboardUser:
         assert data["created"] is False
         assert "Welcome back" in data.get("message", "")
 
-    def test_missing_body_returns_400(self, mock_onboard_deps):
-        """Request with neither idToken nor user must return 400."""
+    def test_missing_body_returns_401(self, mock_onboard_deps):
+        """Request with neither idToken nor user must return 401."""
         resp = client.post("/api/onboard", json={})
-        assert resp.status_code == 400
+        assert resp.status_code == 401
 
     def test_rate_limit_exceeded_returns_429(self, mock_onboard_deps):
         """When rate limit is exceeded the endpoint must return 429."""
@@ -110,15 +111,15 @@ class TestOnboardUser:
             resp = client.post("/api/onboard", json={"idToken": "valid-jwt"})
         assert resp.status_code == 500
 
-    def test_user_object_path_accepted(self, mock_onboard_deps):
-        """Onboarding via user object (no idToken) must succeed."""
+    def test_user_object_without_token_rejected(self, mock_onboard_deps):
+        """Onboarding via user object without an idToken must be rejected."""
         resp = client.post("/api/onboard", json={
             "user": {
                 "email": "external@company.com",
                 "name": "External User",
             }
         })
-        assert resp.status_code == 200
+        assert resp.status_code == 401
 
     def test_existing_user_added_to_missing_groups(self, mock_onboard_deps):
         """Existing user missing from some groups should have them added."""
@@ -157,12 +158,11 @@ class TestOnboardUser:
         resp = client.post("/api/onboard", json={"idToken": "valid-jwt"})
         assert resp.status_code == 500
 
-    def test_invalid_email_format_returns_400(self, mock_onboard_deps):
-        """Invalid email address format must return 400."""
+    def test_invalid_email_format_returns_401(self, mock_onboard_deps):
+        """An invalid email extracted from a token must be rejected."""
         with patch("routes.users.is_valid_email", return_value=False):
-            resp = client.post("/api/onboard", json={"user": {"email": "invalid-email"}})
-            assert resp.status_code == 400
-            assert "Invalid email address format" in resp.json()["detail"]
+            resp = client.post("/api/onboard", json={"idToken": "valid-jwt"})
+            assert resp.status_code == 401
 
 
     def test_unauthorized_group_security_check(self, mock_onboard_deps):

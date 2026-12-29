@@ -1,11 +1,10 @@
 "use client";
 
 import React from "react";
-import { Alert, Label, Select, Text } from "../../../ui";
+import { Alert, Label, Text } from "../../../ui";
 import { RadioGroup } from "../../../ui/Radio/Radio";
 import { PhoneNumberInput } from "../../PhoneNumberInput";
 import type { CustomerInfo, EndUserSameAs, TradeComplianceContact, YesNo } from "@/types/evaluation";
-import { ORGANIZATION_TYPES } from "@/utils/evaluation/intake";
 import { FieldError, OrganizationFields, SameAsToggle, TextField } from "../fields";
 
 interface Props {
@@ -53,15 +52,12 @@ export function CustomerStep({ customer, onChange, errorFor }: Props) {
             </Block>
 
             <Block title="Requesting organization" description="Your organization's legal details.">
-                <div className="flex flex-col gap-1.5 md:w-1/2">
-                    <Label htmlFor="organization-type" required>Organization type</Label>
-                    <Select id="organization-type" placeholder="Select organization type" value={customer.organizationType} onValueChange={(v) => update({ organizationType: v })} options={ORGANIZATION_TYPES} additionalClassName="w-full" />
-                    <FieldError message={errorFor("organizationType")} />
-                </div>
                 <OrganizationFields idPrefix="requestingOrg" value={customer.requestingOrg} onChange={(org) => update({ requestingOrg: org })} errorFor={errorFor} />
                 <div className="flex flex-col gap-2">
-                    <Label required>Will your organization receive and actually use or incorporate the GF MIPS items?</Label>
+                    <Label id="receives-and-uses-label" required>Will your organization receive and actually use or incorporate the GF MIPS items?</Label>
                     <RadioGroup
+                        name="receivesAndUses"
+                        ariaLabelledBy="receives-and-uses-label"
                         options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No – another organization will receive and use them" }]}
                         value={customer.receivesAndUses}
                         onChange={(v: YesNo) => update({
@@ -98,7 +94,7 @@ export function CustomerStep({ customer, onChange, errorFor }: Props) {
             </Block>
 
             <Block title="Ultimate end user" description="The organization that will own and operate the end item.">
-                <RadioGroup options={endUserOptions} value={customer.endUserSameAs} onChange={(v: EndUserSameAs) => update({ endUserSameAs: v })} direction="vertical" />
+                <RadioGroup name="endUserSameAs" ariaLabel="Ultimate end user" options={endUserOptions} value={customer.endUserSameAs} onChange={(v: EndUserSameAs) => update({ endUserSameAs: v })} direction="vertical" />
                 <FieldError message={errorFor("endUserSameAs")} />
                 {customer.endUserSameAs === "other" && (
                     <OrganizationFields idPrefix="endUser" value={customer.endUser} onChange={(org) => update({ endUser: org })} errorFor={errorFor} />

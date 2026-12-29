@@ -1,9 +1,12 @@
 /** In-memory Entra JWT for Atlas Explorer. Never persist this. */
 
 let configuratorAccessToken: string | null = null;
+let configuratorAuthRevision = 0;
+const authRevisionListeners = new Set<() => void>();
 
 export const ATLAS_TOKEN_MESSAGE = 'atlasExplorer:token';
 export const ATLAS_THEME_MESSAGE = 'atlasExplorer:theme';
+export const ATLAS_GET_FORM_CONTEXT_MESSAGE = 'atlasExplorer:get-form-context';
 
 export type EmbedColorTheme = 'light' | 'dark';
 
@@ -23,16 +26,32 @@ export type StarlingEvent =
   | 'unauthorized'
   | 'ready'
   | 'dirty'
+  | 'config'
   | 'saved'
   | 'save-failed'
-  | 'deleted';
+  | 'deleted'
+  | 'form-context';
 
 export function setConfiguratorAccessToken(token: string | null): void {
+  if (configuratorAccessToken === token) return;
   configuratorAccessToken = token;
+  if (!token) return;
+  configuratorAuthRevision += 1;
+  authRevisionListeners.forEach((listener) => listener());
 }
 
 export function getConfiguratorAccessToken(): string | null {
   return configuratorAccessToken;
+}
+
+/** Bumps when a new embed token replaces the previous one. Failed loads subscribe and retry. */
+export function getConfiguratorAuthRevision(): number {
+  return configuratorAuthRevision;
+}
+
+export function subscribeConfiguratorAuthRevision(listener: () => void): () => void {
+  authRevisionListeners.add(listener);
+  return () => authRevisionListeners.delete(listener);
 }
 
 export function postStarling(type: StarlingEvent, extra?: Record<string, unknown>): void {

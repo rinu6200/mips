@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import KnowledgeBasePage from '@/modules/knowledge-base/pages/KnowledgeBasePage';
 
 // Mock next/navigation
@@ -32,25 +32,14 @@ describe('KnowledgeBasePage Component', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Knowledge Base' })).toBeInTheDocument();
   });
 
-  it('renders category cards for Articles and Documents', () => {
+  // STARLINGEX-752: Articles and Documents are temporarily hidden on the
+  // Knowledge Base page (synopsis content not ready to go live).
+  it('does not render category cards for Articles and Documents', () => {
     render(<KnowledgeBasePage />);
-    expect(screen.getByRole('button', { name: /Articles/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Documents/i })).toBeInTheDocument();
-    expect(screen.getByText(/Browse technical guides, how-tos, and reference documentation\./i)).toBeInTheDocument();
-    expect(screen.getByText(/Access datasheets, specifications, and official product documents\./i)).toBeInTheDocument();
-  });
-
-  it('navigates to the correct href when a category card is clicked', () => {
-    const pushMock = jest.fn();
-    jest.spyOn(require('next/navigation'), 'useRouter').mockReturnValue({ push: pushMock });
-
-    render(<KnowledgeBasePage />);
-
-    fireEvent.click(screen.getByRole('button', { name: /Articles/i }));
-    expect(pushMock).toHaveBeenCalledWith('/knowledge-base/articles');
-
-    fireEvent.click(screen.getByRole('button', { name: /Documents/i }));
-    expect(pushMock).toHaveBeenCalledWith('/knowledge-base/documents');
+    expect(screen.queryByRole('button', { name: /Articles/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Documents/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Browse technical guides, how-tos, and reference documentation\./i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Access datasheets, specifications, and official product documents\./i)).not.toBeInTheDocument();
   });
 
   // Regression guard: the "Jump Right to what you Need" subtitle and the

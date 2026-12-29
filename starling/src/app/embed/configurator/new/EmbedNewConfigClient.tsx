@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import FormRenderer from '@/components/formConfigurator/FormRenderer';
 import { Badge } from '@/components/ui';
@@ -23,6 +23,7 @@ import {
   isConfiguratorUnauthorizedError,
   postStarling,
 } from '@/utils/configurator/embedAuth';
+import { useConfiguratorAuthRevision } from '@/utils/configurator/useConfiguratorAuthRevision';
 
 type DraftState =
   | { status: 'loading' }
@@ -80,8 +81,11 @@ function EmbedNewConfigEditor({
   initialConfigName: string;
 }) {
   const { setHeader, invokeSave, formHasUnsavedChanges } = useConfiguratorHeader();
+  const authRevision = useConfiguratorAuthRevision();
+  const readyKeyRef = useRef<string | null>(null);
   const [draft, setDraft] = useState<DraftState>({ status: 'loading' });
   const title = initialConfigName.trim() || UNTITLED_CONFIG_NAME;
+  const readyKey = `${projectId}:${ipId}`;
 
   useEffect(() => {
     setHeader({ title, createConfigHref: null });
@@ -92,6 +96,8 @@ function EmbedNewConfigEditor({
   }, [formHasUnsavedChanges]);
 
   useEffect(() => {
+    if (readyKeyRef.current === readyKey) return;
+
     let cancelled = false;
 
     async function load() {
@@ -119,6 +125,7 @@ function EmbedNewConfigEditor({
           return;
         }
 
+        readyKeyRef.current = readyKey;
         setDraft({ status: 'ready', formId, projectName: project.project.name });
       } catch (err: unknown) {
         if (cancelled) return;
@@ -136,7 +143,7 @@ function EmbedNewConfigEditor({
     return () => {
       cancelled = true;
     };
-  }, [ipId, projectId]);
+  }, [ipId, projectId, authRevision, readyKey]);
 
   if (draft.status === 'error') {
     return (

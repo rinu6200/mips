@@ -21,3 +21,16 @@ htmlcov/
 set_env_command.txt
 prod_vars.txt
 printenv_to_setenv.py
+
+# Not needed on servers (tests, reports, tooling)
+sitecustomize.py
+tests/
+scripts/
+docs/
+.coveragerc
+coverage.json
+coverage.xml
+coverage_history.json
+dashboard.html
+dashboard_data.json
+report.xml

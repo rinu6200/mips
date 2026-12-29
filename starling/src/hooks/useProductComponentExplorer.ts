@@ -220,6 +220,9 @@ const fetchBofFeatures = async (
   return data.features;
 };
 
+const getBofMaterial = (productId:string): string =>
+    productId.replace(/-1$/ , "-0")
+
 export function useProductComponentExplorer(
   searchQuery: string,
   selectedProductId: string,
@@ -259,9 +262,9 @@ export function useProductComponentExplorer(
   });
 
   const bofFeaturesQuery = useQuery({
-    queryKey: ["product-component-explorer-bof", selectedProductId],
+    queryKey: ["product-component-explorer-bof", getBofMaterial(selectedProductId)],
     queryFn: ({ signal }) =>
-      fetchBofFeatures(selectedProductId, signal),
+      fetchBofFeatures(getBofMaterial(selectedProductId), signal),
     enabled: Boolean(selectedProductId),
     staleTime: 0,
   });

@@ -493,6 +493,7 @@ async def test_create_eval_license_request_with_audit_and_license():
     mock_jira._make_request = AsyncMock(return_value={})
     mock_jira.submit_jsm_form = AsyncMock(return_value=True)
     mock_jira.get_issue_created = AsyncMock(return_value="2026-11-01T12:00:00.000+0000")
+    mock_jira.add_platform_comment = AsyncMock(return_value={"success": True})
 
     mock_audit = MagicMock()
 
@@ -503,6 +504,7 @@ async def test_create_eval_license_request_with_audit_and_license():
          patch("features.jira.services.eval_service.activity_logger") as mock_logger, \
          patch("features.jira.services.eval_service.ORGANIZATIONS_CUSTOM_FIELD", "organizations"), \
          patch("features.jira.services.eval_service.EVAL_LICENSE_TYPE_CUSTOM_FIELD", "customfield_license"), \
+         patch("services.activity_logger.log_comment_activity", new_callable=AsyncMock), \
          patch("features.jira.services.eval_service.get_agreement_acceptance_audit_service", return_value=mock_audit):
         mock_logger.log = AsyncMock()
 
@@ -510,6 +512,9 @@ async def test_create_eval_license_request_with_audit_and_license():
         assert res["success"] is True
         assert res["data"]["issueKey"] == "ATLPORTAL-888"
         mock_audit.record_acceptance.assert_called_once()
+        assert res["agreementCommentPosted"] is True
+        comment = str(mock_jira.add_platform_comment.call_args.kwargs["body_adf"])
+        assert "user@mips.com accepted the Software Evaluation Agreement on Nov 1, 2026, 12:00:00 PM UTC (Agreement Version: 2.0)" in comment
 
 
 @pytest.mark.asyncio
@@ -528,3 +533,118 @@ async def test_create_eval_license_request_ticket_creation_error():
          patch("features.jira.services.eval_service._ensure_requester_account_id", new_callable=AsyncMock, return_value="acc-88"):
         res = await create_eval_license_request(req, {"email": "user@mips.com", "displayName": "User"})
         assert res.status_code == 400
+
+
+def _submission_request():
+    return CreateEvalRequest(
+        serviceDeskId="100",
+        requestTypeId="200",
+        requestFieldValues=RequestFieldValuesModel(summary="Eval Request"),
+        submissionId="4f1c2b3a-9d8e-4c7b-a6f5-0e1d2c3b4a59",
+    )
+
+
+async def _create_with_store(store, create_result):
+    mock_jira = MagicMock()
+    mock_jira.create_service_desk_ticket = AsyncMock(return_value=create_result)
+    mock_jira._make_request = AsyncMock(return_value={})
+    mock_jira.get_issue_created = AsyncMock(return_value="2026-12-21T08:00:00.000+0000")
+    with patch("features.jira.services.eval_service.is_jira_enabled", return_value=True), \
+         patch("features.jira.services.eval_service.get_jira_client", return_value=mock_jira), \
+         patch("features.jira.services.eval_service._check_eval_license_request_eligibility", new_callable=AsyncMock, return_value={"canCreateEval": True}), \
+         patch("features.jira.services.eval_service._ensure_requester_account_id", new_callable=AsyncMock, return_value="acc-88"), \
+         patch("features.jira.services.eval_service.get_draft_store", return_value=store), \
+         patch("features.jira.services.eval_service.activity_logger") as mock_logger:
+        mock_logger.log = AsyncMock()
+        res = await create_eval_license_request(_submission_request(), {"email": "User@mips.com", "displayName": "User"})
+    return res, mock_jira
+
+
+@pytest.mark.asyncio
+async def test_create_eval_license_request_records_submission_right_after_create():
+    store = MagicMock()
+    store.claim_submission.return_value = None
+
+    res, jira = await _create_with_store(store, {"issueKey": "UN-8082"})
+
+    assert res["success"] is True and res["data"]["issueKey"] == "UN-8082"
+    store.claim_submission.assert_called_once_with("user@mips.com", "4f1c2b3a-9d8e-4c7b-a6f5-0e1d2c3b4a59")
+    store.complete_submission.assert_called_once_with("user@mips.com", "4f1c2b3a-9d8e-4c7b-a6f5-0e1d2c3b4a59", "UN-8082")
+    assert "submissionId" not in jira.create_service_desk_ticket.call_args.args[0]
+
+
+@pytest.mark.asyncio
+async def test_create_eval_license_request_repeated_submission_returns_existing_ticket():
+    store = MagicMock()
+    store.claim_submission.return_value = {"status": "created", "issueKey": "UN-8082"}
+
+    res, jira = await _create_with_store(store, {"issueKey": "UN-8083"})
+
+    jira.create_service_desk_ticket.assert_not_called()
+    assert res["success"] is True and res["data"]["issueKey"] == "UN-8082"
+    assert res["duplicateSubmission"] is True
+    store.delete.assert_called_once_with("user@mips.com", "new")
+
+
+@pytest.mark.asyncio
+async def test_create_eval_license_request_connection_error_keeps_submission_pending():
+    store = MagicMock()
+    store.claim_submission.return_value = None
+
+    res, _ = await _create_with_store(store, {"error": "ReadTimeout", "status_code": 500, "type": "CONNECTION_ERROR"})
+
+    assert res.status_code == 500
+    store.release_submission.assert_not_called()
+    store.complete_submission.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_create_eval_license_request_submission_in_progress_returns_409():
+    store = MagicMock()
+    store.claim_submission.return_value = {"status": "pending"}
+
+    res, jira = await _create_with_store(store, {"issueKey": "UN-8083"})
+
+    jira.create_service_desk_ticket.assert_not_called()
+    assert res.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_create_eval_license_request_failed_create_releases_submission():
+    store = MagicMock()
+    store.claim_submission.return_value = None
+
+    res, _ = await _create_with_store(store, {"error": "INVALID_INPUT", "status_code": 400})
+
+    assert res.status_code == 400
+    store.release_submission.assert_called_once_with("user@mips.com", "4f1c2b3a-9d8e-4c7b-a6f5-0e1d2c3b4a59")
+    store.complete_submission.assert_not_called()
+
+
+def test_claim_submission_returns_existing_record_when_already_claimed():
+    from botocore.exceptions import ClientError
+    from features.jira.services.evaluation.intake_repo import EvalDraftStore
+
+    repo = MagicMock()
+    repo.create_item.side_effect = ClientError({"Error": {"Code": "ConditionalCheckFailedException"}}, "PutItem")
+    repo.get_item.return_value = {"status": "created", "issueKey": "UN-8082"}
+    store = EvalDraftStore(repo)
+
+    assert store.claim_submission("user@mips.com", "sub-12345678") == {"status": "created", "issueKey": "UN-8082"}
+    repo.get_item.assert_called_once_with(key={"pk": "user@mips.com", "sk": "SUBMISSION#sub-12345678"})
+
+    repo.create_item.side_effect = None
+    assert store.claim_submission("user@mips.com", "sub-87654321") is None
+
+
+def test_release_submission_defines_condition_placeholders():
+    from features.jira.services.evaluation.intake_repo import EvalDraftStore
+
+    repo = MagicMock()
+    EvalDraftStore(repo).release_submission("user@mips.com", "sub-12345678")
+
+    kwargs = repo.delete_item.call_args.kwargs
+    assert kwargs["key"] == {"pk": "user@mips.com", "sk": "SUBMISSION#sub-12345678"}
+    assert "#status" in kwargs["condition_expression"] and ":pending" in kwargs["condition_expression"]
+    assert kwargs["expression_attribute_names"] == {"#status": "status"}
+    assert kwargs["expression_attribute_values"] == {":pending": "pending"}

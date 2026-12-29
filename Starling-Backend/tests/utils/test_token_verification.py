@@ -35,8 +35,9 @@ def test_verify_id_token_missing_issuer():
 
 def test_verify_id_token_no_tenant_id():
     with patch("jwt.get_unverified_header", return_value={"kid": "k1"}), \
-         patch("jwt.decode", return_value={"iss": "https://example.com/no-tenant"}):
-        with pytest.raises(ValueError, match="trusted Entra authority"):
+         patch("jwt.decode", return_value={"iss": "https://example.com/no-tenant"}), \
+         patch("utils.token_verification.settings.EXTERNAL_AZURE_TENANT_ID", "12345678-1234-1234-1234-123456789abc"):
+        with pytest.raises(ValueError, match="Untrusted token issuer"):
             verify_id_token("fake_token")
 
 
@@ -51,8 +52,10 @@ def test_verify_id_token_missing_client_id():
 
 
 def test_verify_id_token_success():
+    tenant = "12345678-1234-1234-1234-123456789abc"
     token_payload = {
-        "iss": "https://login.microsoftonline.com/12345678-1234-1234-1234-123456789abc/v2.0",
+        "iss": f"https://{tenant}.ciamlogin.com/{tenant}/v2.0",
+        "tid": tenant,
         "aud": "my-client-id",
         "sub": "user-sub",
     }
@@ -61,6 +64,7 @@ def test_verify_id_token_success():
          patch("utils.token_verification.get_jwks_client") as mock_jwks, \
          patch("utils.token_verification.settings") as mock_settings:
         mock_settings.EXTERNAL_AZURE_CLIENT_ID = "my-client-id"
+        mock_settings.EXTERNAL_AZURE_TENANT_ID = tenant
         mock_settings.ENVIRONMENT = "test"
 
         mock_signing_key = MagicMock()
@@ -72,8 +76,10 @@ def test_verify_id_token_success():
 
 
 def test_verify_id_token_expired():
+    tenant = "12345678-1234-1234-1234-123456789abc"
     token_payload = {
-        "iss": "https://login.microsoftonline.com/12345678-1234-1234-1234-123456789abc/v2.0",
+        "iss": f"https://{tenant}.ciamlogin.com/{tenant}/v2.0",
+        "tid": tenant,
         "aud": "my-client-id",
     }
     with patch("jwt.get_unverified_header", return_value={"kid": "k1"}), \
@@ -81,6 +87,7 @@ def test_verify_id_token_expired():
          patch("utils.token_verification.get_jwks_client"), \
          patch("utils.token_verification.settings") as mock_settings:
         mock_settings.EXTERNAL_AZURE_CLIENT_ID = "my-client-id"
+        mock_settings.EXTERNAL_AZURE_TENANT_ID = tenant
         mock_settings.ENVIRONMENT = "test"
 
         with pytest.raises(ValueError, match="Token has expired"):

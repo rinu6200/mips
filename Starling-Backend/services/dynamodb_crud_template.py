@@ -184,10 +184,16 @@ class DynamoCrudTemplateRepo:
         *,
         key: Dict[str, Any],
         condition_expression: Optional[str] = None,
+        expression_attribute_names: Optional[Dict[str, str]] = None,
+        expression_attribute_values: Optional[Dict[str, Any]] = None,
     ) -> bool:
         kwargs: Dict[str, Any] = {"Key": key}
         if condition_expression:
             kwargs["ConditionExpression"] = condition_expression
+        if expression_attribute_names:
+            kwargs["ExpressionAttributeNames"] = expression_attribute_names
+        if expression_attribute_values:
+            kwargs["ExpressionAttributeValues"] = expression_attribute_values
 
         self.table.delete_item(**kwargs)
         return True

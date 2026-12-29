@@ -1,0 +1,1813 @@
+{
+ "schemaVersion": 1,
+ "source": "jira_forms",
+ "templateId": "full_epci_v4_0",
+ "formId": "bf75357b-7c91-45bb-80a0-670a15152a7d",
+ "name": "Eval License – Full EPCI Questionnaire v4.0",
+ "updated": "2026-12-14T18:38:52.052Z",
+ "fetchedAt": "2026-12-14T19:27:20.561004Z",
+ "settings": {
+  "submit": {
+   "lock": false,
+   "pdf": false
+  },
+  "locale": "en-US"
+ },
+ "intro": [],
+ "sections": [
+  {
+   "id": "4",
+   "name": "Section II – Business & End Use",
+   "elements": [
+    {
+     "type": "heading",
+     "level": 3,
+     "content": [
+      {
+       "text": "Section II – Business & End Use"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "content": [
+      {
+       "text": "1. General Nature of Your Company’s Business"
+      }
+     ]
+    },
+    {
+     "type": "field",
+     "fieldId": "38"
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "content": [
+      {
+       "text": "2. Specific End-use of GF MIPS Items"
+      }
+     ]
+    },
+    {
+     "type": "field",
+     "fieldId": "39"
+    },
+    {
+     "type": "paragraph",
+     "content": [
+      {
+       "text": "3. The company/organization who is the "
+      },
+      {
+       "text": "purchaser ",
+       "marks": [
+        "em",
+        "strong"
+       ]
+      },
+      {
+       "text": "of the Subject Item from GF MIPS is"
+      }
+     ]
+    },
+    {
+     "type": "columns",
+     "columns": [
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "40"
+        }
+       ]
+      },
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "41"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "columns",
+     "columns": [
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "43"
+        }
+       ]
+      },
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "44"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "columns",
+     "columns": [
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "42"
+        }
+       ]
+      },
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "45"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "field",
+     "fieldId": "46"
+    },
+    {
+     "type": "field",
+     "fieldId": "47"
+    },
+    {
+     "type": "field",
+     "fieldId": "48"
+    }
+   ],
+   "fieldIds": [
+    "38",
+    "39",
+    "40",
+    "41",
+    "43",
+    "44",
+    "42",
+    "45",
+    "46",
+    "47",
+    "48"
+   ],
+   "conditionIds": [],
+   "conditional": false,
+   "groupId": "s2"
+  },
+  {
+   "id": "5",
+   "name": "SII 6.Conditional Start",
+   "elements": [
+    {
+     "type": "field",
+     "fieldId": "49"
+    }
+   ],
+   "fieldIds": [
+    "49"
+   ],
+   "conditionIds": [
+    "50"
+   ],
+   "conditional": true,
+   "groupId": "s2"
+  },
+  {
+   "id": "6",
+   "name": "SII 6.Conditional End",
+   "elements": [
+    {
+     "type": "field",
+     "fieldId": "51"
+    }
+   ],
+   "fieldIds": [
+    "51"
+   ],
+   "conditionIds": [],
+   "conditional": false,
+   "groupId": "s2"
+  },
+  {
+   "id": "7",
+   "name": "SII 7.Conditional Start",
+   "elements": [
+    {
+     "type": "field",
+     "fieldId": "52"
+    }
+   ],
+   "fieldIds": [
+    "52"
+   ],
+   "conditionIds": [
+    "53"
+   ],
+   "conditional": true,
+   "groupId": "s2"
+  },
+  {
+   "id": "8",
+   "name": "",
+   "elements": [
+    {
+     "type": "field",
+     "fieldId": "54"
+    },
+    {
+     "type": "paragraph",
+     "content": [
+      {
+       "text": "9. The party who will"
+      },
+      {
+       "text": " integrate",
+       "marks": [
+        "em",
+        "strong"
+       ]
+      },
+      {
+       "text": " the Subject Item into the "
+      },
+      {
+       "text": "item, assembly, module, or system",
+       "marks": [
+        "em",
+        "strong"
+       ]
+      },
+      {
+       "text": " listed above, or who will "
+      },
+      {
+       "text": "develop or produce",
+       "marks": [
+        "em",
+        "strong"
+       ]
+      },
+      {
+       "text": " the "
+      },
+      {
+       "text": "item, assembly, module, or system",
+       "marks": [
+        "em",
+        "strong"
+       ]
+      },
+      {
+       "text": " listed above, is expected to be:"
+      }
+     ]
+    },
+    {
+     "type": "columns",
+     "columns": [
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "55"
+        }
+       ]
+      },
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "56"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "columns",
+     "columns": [
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "57"
+        }
+       ]
+      },
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "58"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "columns",
+     "columns": [
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "59"
+        }
+       ]
+      },
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "60"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "field",
+     "fieldId": "62"
+    }
+   ],
+   "fieldIds": [
+    "54",
+    "55",
+    "56",
+    "57",
+    "58",
+    "59",
+    "60",
+    "62"
+   ],
+   "conditionIds": [],
+   "conditional": false,
+   "groupId": "s2"
+  },
+  {
+   "id": "9",
+   "name": "SII 9a.Conditional Start",
+   "elements": [
+    {
+     "type": "field",
+     "fieldId": "63"
+    }
+   ],
+   "fieldIds": [
+    "63"
+   ],
+   "conditionIds": [
+    "65"
+   ],
+   "conditional": true,
+   "groupId": "s2"
+  },
+  {
+   "id": "10",
+   "name": "SII 9b.Conditional Start",
+   "elements": [
+    {
+     "type": "field",
+     "fieldId": "64"
+    }
+   ],
+   "fieldIds": [
+    "64"
+   ],
+   "conditionIds": [
+    "66"
+   ],
+   "conditional": true,
+   "groupId": "s2"
+  },
+  {
+   "id": "11",
+   "name": "SII 9.Conditional End",
+   "elements": [
+    {
+     "type": "paragraph",
+     "content": [
+      {
+       "text": "11. Complete list of the legal entity "
+      },
+      {
+       "text": "names and addresses",
+       "marks": [
+        "em",
+        "strong"
+       ]
+      },
+      {
+       "text": " of "
+      },
+      {
+       "text": "all",
+       "marks": [
+        "strong",
+        "underline"
+       ]
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "consignees",
+       "marks": [
+        "em",
+        "strong"
+       ]
+      },
+      {
+       "text": " who will be taking possession of the Subject Item, any subsequent item into which the Subject Item will be incorporated, and/or any item for which the Subject Item will be used (including, but not limited to, distributors, contractors, subcontractors, and testing facilities): "
+      }
+     ]
+    }
+   ],
+   "fieldIds": [],
+   "conditionIds": [],
+   "conditional": false,
+   "groupId": "s2"
+  },
+  {
+   "id": "12",
+   "name": "Consignee Start",
+   "elements": [
+    {
+     "type": "columns",
+     "columns": [
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "67"
+        }
+       ]
+      },
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "68"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "field",
+     "fieldId": "69"
+    },
+    {
+     "type": "columns",
+     "columns": [
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "70"
+        }
+       ]
+      },
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "71"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "columns",
+     "columns": [
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "72"
+        }
+       ]
+      },
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "73"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "fieldIds": [
+    "67",
+    "68",
+    "69",
+    "70",
+    "71",
+    "72",
+    "73"
+   ],
+   "conditionIds": [],
+   "conditional": false,
+   "groupId": "s2"
+  },
+  {
+   "id": "13",
+   "name": "Consignee End",
+   "elements": [
+    {
+     "type": "field",
+     "fieldId": "74"
+    },
+    {
+     "type": "field",
+     "fieldId": "75"
+    },
+    {
+     "type": "field",
+     "fieldId": "76"
+    },
+    {
+     "type": "paragraph",
+     "content": [
+      {
+       "text": "15. The "
+      },
+      {
+       "text": "ultimate end-user",
+       "marks": [
+        "em",
+        "strong"
+       ]
+      },
+      {
+       "text": " ",
+       "marks": [
+        "em"
+       ]
+      },
+      {
+       "text": "of the end item will be (i.e., who will own and operate the end item):"
+      }
+     ]
+    },
+    {
+     "type": "columns",
+     "columns": [
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "77"
+        }
+       ]
+      },
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "78"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "columns",
+     "columns": [
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "79"
+        }
+       ]
+      },
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "80"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "columns",
+     "columns": [
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "81"
+        }
+       ]
+      },
+      {
+       "width": 50.0,
+       "content": [
+        {
+         "type": "field",
+         "fieldId": "82"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "field",
+     "fieldId": "83"
+    },
+    {
+     "type": "field",
+     "fieldId": "84"
+    }
+   ],
+   "fieldIds": [
+    "74",
+    "75",
+    "76",
+    "77",
+    "78",
+    "79",
+    "80",
+    "81",
+    "82",
+    "83",
+    "84"
+   ],
+   "conditionIds": [],
+   "conditional": false,
+   "groupId": "s2"
+  },
+  {
+   "id": "14",
+   "name": "SII 17.Conditional Start",
+   "elements": [
+    {
+     "type": "field",
+     "fieldId": "85"
+    },
+    {
+     "type": "field",
+     "fieldId": "86"
+    }
+   ],
+   "fieldIds": [
+    "85",
+    "86"
+   ],
+   "conditionIds": [
+    "89"
+   ],
+   "conditional": true,
+   "groupId": "s2"
+  },
+  {
+   "id": "15",
+   "name": "",
+   "elements": [
+    {
+     "type": "field",
+     "fieldId": "87"
+    }
+   ],
+   "fieldIds": [
+    "87"
+   ],
+   "conditionIds": [],
+   "conditional": false,
+   "groupId": "s2"
+  },
+  {
+   "id": "16",
+   "name": "SII 18.Conditional Start",
+   "elements": [
+    {
+     "type": "field",
+     "fieldId": "88"
+    },
+    {
+     "type": "field",
+     "fieldId": "91"
+    },
+    {
+     "type": "field",
+     "fieldId": "92"
+    },
+    {
+     "type": "field",
+     "fieldId": "93"
+    },
+    {
+     "type": "field",
+     "fieldId": "94"
+    },
+    {
+     "type": "field",
+     "fieldId": "95"
+    }
+   ],
+   "fieldIds": [
+    "88",
+    "91",
+    "92",
+    "93",
+    "94",
+    "95"
+   ],
+   "conditionIds": [
+    "90"
+   ],
+   "conditional": true,
+   "groupId": "s2"
+  },
+  {
+   "id": "17",
+   "name": "Section II – Business & End Use Ends",
+   "elements": [],
+   "fieldIds": [],
+   "conditionIds": [],
+   "conditional": false,
+   "groupId": "s2"
+  }
+ ],
+ "groups": [
+  {
+   "id": "s2",
+   "prefix": "s2",
+   "title": "Section II – Business & End Use",
+   "sectionIds": [
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17"
+   ]
+  }
+ ],
+ "fields": {
+  "45": {
+   "id": "45",
+   "key": "s2.q3f",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "Country",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "4"
+  },
+  "67": {
+   "id": "67",
+   "key": "s2.q11a",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "Legal Name",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "12"
+  },
+  "93": {
+   "id": "93",
+   "key": "s2.q18d",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "18d. Who will be the launch provider?",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "16"
+  },
+  "51": {
+   "id": "51",
+   "key": "s2.q7",
+   "jiraType": "cs",
+   "type": "radio",
+   "number": null,
+   "label": "7. Will the Subject Item support or contribute to the operation, installation, maintenance, repair, overhaul, refurbishing, “development,”1 or “production,”2 of military items described on the United States Munitions List (“USML”), or items classified under Export Control Classification Numbers (“ECCNs”) ending in “A018” or under “600 series”3 ECCNs?",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [
+    {
+     "id": "1",
+     "label": "Yes",
+     "other": false
+    },
+    {
+     "id": "2",
+     "label": "No",
+     "other": false
+    }
+   ],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "6"
+  },
+  "73": {
+   "id": "73",
+   "key": "s2.q11g",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "Country",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "12"
+  },
+  "78": {
+   "id": "78",
+   "key": "s2.q15b",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "Street address",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "13"
+  },
+  "84": {
+   "id": "84",
+   "key": "s2.q17",
+   "jiraType": "cs",
+   "type": "radio",
+   "number": null,
+   "label": "17. Will the Subject Items be evaluated or used, directly or indirectly, for the design, “development,”1 “production,”2 operation, installation (including on-site installation), maintenance (checking), repair, overhaul, or refurbishing of rocket systems or unmanned aerial vehicles?1",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [
+    {
+     "id": "1",
+     "label": "Yes",
+     "other": false
+    },
+    {
+     "id": "2",
+     "label": "No",
+     "other": false
+    }
+   ],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "13"
+  },
+  "62": {
+   "id": "62",
+   "key": "s2.q10",
+   "jiraType": "cs",
+   "type": "radio",
+   "number": null,
+   "label": "10. The item, assembly, module, or system for which Subject Item will be evaluated/purchased is:",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [
+    {
+     "id": "1",
+     "label": "Subject to the International Traffic in Arms Regulations (“ITAR”) and controlled under USML Category",
+     "other": false
+    },
+    {
+     "id": "2",
+     "label": "Subject to the Export Administration Regulations (“EAR”) and controlled under ECCN",
+     "other": false
+    },
+    {
+     "id": "3",
+     "label": "Subject to the Export Administration Regulations (“EAR”) and designated as EAR99",
+     "other": false
+    }
+   ],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "8"
+  },
+  "88": {
+   "id": "88",
+   "key": "s2.q18a",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "18a. Please identify and explain",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "16"
+  },
+  "77": {
+   "id": "77",
+   "key": "s2.q15a",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "Legal name",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "13"
+  },
+  "40": {
+   "id": "40",
+   "key": "s2.q3a",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "Legal name",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "4"
+  },
+  "44": {
+   "id": "44",
+   "key": "s2.q3d",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "State / province",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "4"
+  },
+  "56": {
+   "id": "56",
+   "key": "s2.q9b",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "Street address",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "8"
+  },
+  "55": {
+   "id": "55",
+   "key": "s2.q9a",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "Legal name",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "8"
+  },
+  "68": {
+   "id": "68",
+   "key": "s2.q11b",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "Role",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "12"
+  },
+  "46": {
+   "id": "46",
+   "key": "s2.q4",
+   "jiraType": "cm",
+   "type": "checkbox",
+   "number": null,
+   "label": "4. Subject Item will be evaluated/purchased for the following end use (select all that apply):",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [
+    {
+     "id": "1",
+     "label": "Commercial",
+     "other": false
+    },
+    {
+     "id": "2",
+     "label": "Dual Use (i.e., commercial and military or proliferation applications)",
+     "other": false
+    },
+    {
+     "id": "3",
+     "label": "Military",
+     "other": false
+    },
+    {
+     "id": "4",
+     "label": "Space",
+     "other": false
+    }
+   ],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "4"
+  },
+  "94": {
+   "id": "94",
+   "key": "s2.q18e",
+   "jiraType": "da",
+   "type": "date",
+   "number": null,
+   "label": "18e. What is the expected launch date?",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "16"
+  },
+  "83": {
+   "id": "83",
+   "key": "s2.q16",
+   "jiraType": "cs",
+   "type": "radio",
+   "number": null,
+   "label": "16. Is the ultimate end-user owned, funded or controlled by one of these government entities: Army, Navy, Marine, Air Force, Coast Guard National Guard, Police or Intelligence or Reconnaissance organization?",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [
+    {
+     "id": "1",
+     "label": "Yes",
+     "other": false
+    },
+    {
+     "id": "2",
+     "label": "No",
+     "other": false
+    }
+   ],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "13"
+  },
+  "79": {
+   "id": "79",
+   "key": "s2.q15c",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "City",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "13"
+  },
+  "72": {
+   "id": "72",
+   "key": "s2.q11f",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "ZIP / postal code",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "12"
+  },
+  "59": {
+   "id": "59",
+   "key": "s2.q9e",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "ZIP / postal code",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "8"
+  },
+  "87": {
+   "id": "87",
+   "key": "s2.q18",
+   "jiraType": "cs",
+   "type": "radio",
+   "number": null,
+   "label": "18. If the Subject Item is being evaluated/purchased for use in or with space applications: Will the item, assembly, module, or system be incorporated, or used directly or indirectly in, a launch vehicle, missile, sounding rocket, reusable launch system, or launch support equipment?",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [
+    {
+     "id": "1",
+     "label": "Yes",
+     "other": false
+    },
+    {
+     "id": "2",
+     "label": "No",
+     "other": false
+    }
+   ],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "15"
+  },
+  "48": {
+   "id": "48",
+   "key": "s2.q6",
+   "jiraType": "cs",
+   "type": "radio",
+   "number": null,
+   "label": "6. Is the program or mission funded, sponsored, directed, or controlled by a government space, defense, or intelligence organization?",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [
+    {
+     "id": "1",
+     "label": "Yes",
+     "other": false
+    },
+    {
+     "id": "2",
+     "label": "No",
+     "other": false
+    }
+   ],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "4"
+  },
+  "76": {
+   "id": "76",
+   "key": "s2.q14",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "14. The specific end item platform for which the Subject Item will be evaluated/purchased is:",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "13"
+  },
+  "54": {
+   "id": "54",
+   "key": "s2.q8",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "8. The Subject Item will be evaluated/purchased for incorporation into, use with, or development or productions of, the following item, assembly, module, or system:",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "8"
+  },
+  "43": {
+   "id": "43",
+   "key": "s2.q3c",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "City",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "4"
+  },
+  "71": {
+   "id": "71",
+   "key": "s2.qde",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "State / province",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "12"
+  },
+  "57": {
+   "id": "57",
+   "key": "s2.q9c",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "City",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "8"
+  },
+  "80": {
+   "id": "80",
+   "key": "s2.q15d",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "State / province",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "13"
+  },
+  "39": {
+   "id": "39",
+   "key": "s2.q2",
+   "jiraType": "tl",
+   "type": "textarea",
+   "number": null,
+   "label": "Describe, in great detail, how the Subject Item and any related defense articles, commodities, equipment, materials, software (including source code), technical data/technology, and services will be used. Please be as detailed as possible to allow for accurate determination of export licensing requirements if required. Vague or incomplete answers will not be accepted.",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "4"
+  },
+  "82": {
+   "id": "82",
+   "key": "s2.q15f",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "Country",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "13"
+  },
+  "49": {
+   "id": "49",
+   "key": "s2.q6a",
+   "jiraType": "tl",
+   "type": "textarea",
+   "number": null,
+   "label": "6a. Please explain:",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "5"
+  },
+  "60": {
+   "id": "60",
+   "key": "s2.q9f",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "Country",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "8"
+  },
+  "47": {
+   "id": "47",
+   "key": "s2.q5",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "5. The Subject Item will be evaluated/purchased for the following program or mission:",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "4"
+  },
+  "95": {
+   "id": "95",
+   "key": "s2.q18f",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "18f. What is the expected launch vehicle?",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "16"
+  },
+  "69": {
+   "id": "69",
+   "key": "s2.q11c",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "Street Address",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "12"
+  },
+  "58": {
+   "id": "58",
+   "key": "s2.q9d",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "State / province",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "8"
+  },
+  "64": {
+   "id": "64",
+   "key": "s2.q10b",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "10b. ECCN",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "10"
+  },
+  "42": {
+   "id": "42",
+   "key": "s2.q3e",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "ZIP / postal code",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "4"
+  },
+  "75": {
+   "id": "75",
+   "key": "s2.q13",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "13. The ultimate end use application of the end item for which the Subject Item will be evaluated/purchased is:",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "13"
+  },
+  "70": {
+   "id": "70",
+   "key": "s2.q11d",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "City",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "12"
+  },
+  "86": {
+   "id": "86",
+   "key": "s2.q17b",
+   "jiraType": "cs",
+   "type": "radio",
+   "number": null,
+   "label": "17b. Will the rocket systems or unmanned aerial vehicles4 be used for the delivery of chemical, biological, or nuclear weapons?",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [
+    {
+     "id": "1",
+     "label": "Yes",
+     "other": false
+    },
+    {
+     "id": "2",
+     "label": "No",
+     "other": false
+    }
+   ],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "14"
+  },
+  "38": {
+   "id": "38",
+   "key": "s2.q1",
+   "jiraType": "tl",
+   "type": "textarea",
+   "number": null,
+   "label": "Describe in detail the nature of your company’s business including the types of customers your business supports.",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "4"
+  },
+  "81": {
+   "id": "81",
+   "key": "s2.q15e",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "ZIP / postal code",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "13"
+  },
+  "92": {
+   "id": "92",
+   "key": "s2.q18c",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "18c. What is the purpose/intent of the space program/project?",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "16"
+  },
+  "41": {
+   "id": "41",
+   "key": "s2.q3b",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "Street address",
+   "help": "",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "4"
+  },
+  "63": {
+   "id": "63",
+   "key": "s2.q10a",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "10a. USML",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "9"
+  },
+  "74": {
+   "id": "74",
+   "key": "s2.q12",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "12. The end item for which the Subject Item will be evaluated/purchased is:",
+   "help": "Note: End item is defined as a system, equipment or assembled commodity ready for its intended use. Only ammunition, or fuel or other energy source is required to place it in an operating state. Examples of end items include ships, aircraft, computers, firearms, and milling machines.",
+   "note": "",
+   "required": true,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "13"
+  },
+  "91": {
+   "id": "91",
+   "key": "s2.q18b",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "18b. What function will the Subject Item support on or in the space platform?",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "16"
+  },
+  "52": {
+   "id": "52",
+   "key": "s2.q7a",
+   "jiraType": "tl",
+   "type": "textarea",
+   "number": null,
+   "label": "7a. Please explain:",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "7"
+  },
+  "85": {
+   "id": "85",
+   "key": "s2.q17a",
+   "jiraType": "ts",
+   "type": "text",
+   "number": null,
+   "label": "17a. What will be the range capabilities of the rocket systems or unmanned aerial vehicles,4 in kilometers?",
+   "help": "",
+   "note": "",
+   "required": false,
+   "choices": [],
+   "validation": {},
+   "keySource": "questionKey",
+   "sectionId": "14"
+  }
+ },
+ "conditions": {
+  "65": {
+   "id": "65",
+   "effect": "show",
+   "sectionIds": [
+    "9"
+   ],
+   "operator": "OR",
+   "groups": [
+    {
+     "operator": "AND",
+     "checks": [
+      {
+       "fieldId": "62",
+       "type": "SOME_OF",
+       "values": [
+        "1"
+       ],
+       "fieldKey": "s2.q10"
+      }
+     ]
+    }
+   ],
+   "supported": true
+  },
+  "66": {
+   "id": "66",
+   "effect": "show",
+   "sectionIds": [
+    "10"
+   ],
+   "operator": "OR",
+   "groups": [
+    {
+     "operator": "AND",
+     "checks": [
+      {
+       "fieldId": "62",
+       "type": "SOME_OF",
+       "values": [
+        "2"
+       ],
+       "fieldKey": "s2.q10"
+      }
+     ]
+    }
+   ],
+   "supported": true
+  },
+  "89": {
+   "id": "89",
+   "effect": "show",
+   "sectionIds": [
+    "14"
+   ],
+   "operator": "OR",
+   "groups": [
+    {
+     "operator": "AND",
+     "checks": [
+      {
+       "fieldId": "84",
+       "type": "SOME_OF",
+       "values": [
+        "1"
+       ],
+       "fieldKey": "s2.q17"
+      }
+     ]
+    }
+   ],
+   "supported": true
+  },
+  "90": {
+   "id": "90",
+   "effect": "show",
+   "sectionIds": [
+    "16"
+   ],
+   "operator": "OR",
+   "groups": [
+    {
+     "operator": "AND",
+     "checks": [
+      {
+       "fieldId": "87",
+       "type": "SOME_OF",
+       "values": [
+        "1"
+       ],
+       "fieldKey": "s2.q18"
+      }
+     ]
+    }
+   ],
+   "supported": true
+  },
+  "50": {
+   "id": "50",
+   "effect": "show",
+   "sectionIds": [
+    "5"
+   ],
+   "operator": "OR",
+   "groups": [
+    {
+     "operator": "AND",
+     "checks": [
+      {
+       "fieldId": "48",
+       "type": "SOME_OF",
+       "values": [
+        "1"
+       ],
+       "fieldKey": "s2.q6"
+      }
+     ]
+    }
+   ],
+   "supported": true
+  },
+  "53": {
+   "id": "53",
+   "effect": "show",
+   "sectionIds": [
+    "7"
+   ],
+   "operator": "OR",
+   "groups": [
+    {
+     "operator": "AND",
+     "checks": [
+      {
+       "fieldId": "51",
+       "type": "SOME_OF",
+       "values": [
+        "1"
+       ],
+       "fieldKey": "s2.q7"
+      }
+     ]
+    }
+   ],
+   "supported": true
+  }
+ },
+ "warnings": [],
+ "errors": []
+}

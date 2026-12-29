@@ -10,10 +10,11 @@ import CreateKnowledgeBase from "@/app/knowledge-base/create/page";
 import { getServerSession, requireFeatureFlag } from "@/lib/auth-server";
 import { getJiraConfig } from "@/lib/jiraConfig";
 import { getNavAccessType } from "@/utils/navAccess";
-import { redirect } from "next/navigation";
+import { redirect, notFound } from "next/navigation";
 
 jest.mock("next/navigation", () => ({
   redirect: jest.fn(),
+  notFound: jest.fn(),
   useRouter: () => ({ push: jest.fn() }),
   useSearchParams: () => ({ get: () => null }),
   usePathname: () => "/knowledge-base",
@@ -113,37 +114,30 @@ describe("Knowledge Base App Routes", () => {
     });
   });
 
-  describe("Subpages", () => {
-    it("renders ArticlesPage", async () => {
-      const Component = await ArticlesPage();
-      render(Component);
-      expect(screen.getByTestId("articles-component")).toBeInTheDocument();
+  describe("Subpages (STARLINGEX-752: articles/documents routes disabled)", () => {
+    it("disables the Articles list route", async () => {
+      await ArticlesPage();
+      expect(notFound).toHaveBeenCalled();
     });
 
-    it("renders DocumentsPage", async () => {
-      const Component = await DocumentsPage();
-      render(Component);
-      expect(screen.getByTestId("documents-component")).toBeInTheDocument();
+    it("disables the Documents list route", async () => {
+      await DocumentsPage();
+      expect(notFound).toHaveBeenCalled();
     });
 
-    it("renders ArticleViewPage", async () => {
-      const Component = await ArticleViewPage();
-      render(Component);
-      expect(screen.getByTestId("article-view-component")).toBeInTheDocument();
+    it("disables the Article view route", async () => {
+      await ArticleViewPage();
+      expect(notFound).toHaveBeenCalled();
     });
 
-    it("renders DocumentViewPage", async () => {
-      const Component = await DocumentViewPage();
-      render(Component);
-      expect(screen.getByTestId("document-view-component")).toBeInTheDocument();
+    it("disables the Document view route", async () => {
+      await DocumentViewPage();
+      expect(notFound).toHaveBeenCalled();
     });
 
-    it("renders KnowledgeBaseSlugPage", async () => {
-      const Component = await KnowledgeBaseSlugPage({
-        params: Promise.resolve({ slug: ["guides", "setup"] }),
-      });
-      render(Component);
-      expect(screen.getByText("Slug Article: guides/setup")).toBeInTheDocument();
+    it("disables the Knowledge Base slug (article) route", async () => {
+      await KnowledgeBaseSlugPage();
+      expect(notFound).toHaveBeenCalled();
     });
 
     it("renders CreateKnowledgeBase client component", () => {

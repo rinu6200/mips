@@ -7,6 +7,7 @@ import { DatePicker } from "../../../ui/DatePicker/DatePicker";
 import type { RequestDetails } from "@/types/evaluation";
 import type { LicenseSpecs } from "@/utils/licenseUtils";
 import { OPERATING_SYSTEMS } from "@/utils/evaluation/intake";
+import { isValidIsoDate } from "@/utils/evaluation/jiraFormEngine";
 import { TEXTAREA_MAX } from "@/utils/evaluation/questionnaireEngine";
 import { FieldError } from "../fields";
 import { fromDate } from "../questionnaire/QuestionField";
@@ -40,7 +41,9 @@ export function RequestDetailsStep({
 }: Props) {
     const set = <K extends keyof RequestDetails>(key: K) => (value: RequestDetails[K]) => onChange({ ...request, [key]: value });
     const osOptions = OPERATING_SYSTEMS.filter((os) => !(restrictedOs && os === "Windows")).map((os) => ({ value: os, label: os }));
-    const startDate = request.licenseStartDate ? new Date(`${request.licenseStartDate}T00:00:00`) : undefined;
+    const startDate = request.licenseStartDate && isValidIsoDate(request.licenseStartDate)
+        ? new Date(`${request.licenseStartDate}T00:00:00`)
+        : undefined;
 
     return (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-5">
@@ -76,8 +79,8 @@ export function RequestDetailsStep({
                 <Input id="eval-host-id" placeholder="Enter Host ID" value={request.hostId} onChange={(e) => set("hostId")(e.target.value)} error={errorFor("hostId")} />
             </div>
             <div className="flex flex-col gap-1.5">
-                <Label required>License Start Date</Label>
-                <DatePicker value={startDate} onChange={(d) => set("licenseStartDate")(fromDate(d))} error={errorFor("licenseStartDate")} />
+                <Label htmlFor="eval-start-date" required>License Start Date</Label>
+                <DatePicker id="eval-start-date" value={startDate} onChange={(d) => set("licenseStartDate")(fromDate(d))} onClear={() => set("licenseStartDate")("")} error={errorFor("licenseStartDate")} />
             </div>
             <div className={`flex flex-col gap-1.5 ${durationEditable ? "" : "opacity-60"}`}>
                 <Label htmlFor="eval-duration">License Duration</Label>
@@ -92,21 +95,21 @@ export function RequestDetailsStep({
                 />
             </div>
             <div className="flex flex-col gap-1.5 opacity-60">
-                <Label>License Quantity</Label>
-                <Input value={licenseSpecs.quantity} disabled />
+                <Label htmlFor="eval-quantity">License Quantity</Label>
+                <Input id="eval-quantity" value={licenseSpecs.quantity} disabled />
             </div>
             <div className="flex flex-col gap-1.5">
-                <Label>License Type</Label>
+                <Label htmlFor="eval-license-type">License Type</Label>
                 {licenseTypeEditable ? (
-                    <Select placeholder="Select License Type" value={licenseType} onValueChange={set("licenseType")} options={licenseTypeOptions} additionalClassName="w-full" />
+                    <Select id="eval-license-type" placeholder="Select License Type" value={licenseType} onValueChange={set("licenseType")} options={licenseTypeOptions} additionalClassName="w-full" />
                 ) : (
-                    <Input value={licenseSpecs.type} disabled />
+                    <Input id="eval-license-type" value={licenseSpecs.type} disabled />
                 )}
                 <FieldError message={errorFor("licenseType")} />
             </div>
             <div className="flex flex-col gap-1.5 opacity-60">
-                <Label>License Use</Label>
-                <Input value={licenseSpecs.use} disabled />
+                <Label htmlFor="eval-license-use">License Use</Label>
+                <Input id="eval-license-use" value={licenseSpecs.use} disabled />
             </div>
             <div className="flex flex-col gap-1.5 lg:col-span-2">
                 <Label htmlFor="eval-comments">Comments</Label>

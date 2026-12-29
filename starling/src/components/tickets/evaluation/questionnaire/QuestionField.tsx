@@ -6,12 +6,14 @@ import { Button, Checkbox, Input, Label, Textarea, Text } from "../../../ui";
 import { RadioGroup } from "../../../ui/Radio/Radio";
 import { DatePicker } from "../../../ui/DatePicker/DatePicker";
 import type { AnswerValue, Party, QuestionDefinition, QuestionnaireTemplate } from "@/types/evaluation";
+import { isValidIsoDate } from "@/utils/evaluation/jiraFormEngine";
 import { questionOptions, TEXT_MAX, TEXTAREA_MAX } from "@/utils/evaluation/questionnaireEngine";
 import { emptyParty, FieldError, PartyFields } from "../fields";
 
 const toDate = (value: string) => {
+    if (!isValidIsoDate(value)) return undefined;
     const [y, m, d] = value.split("-").map(Number);
-    return y && m && d ? new Date(y, m - 1, d) : undefined;
+    return new Date(y, m - 1, d);
 };
 
 export const fromDate = (date?: Date) => {
@@ -52,7 +54,7 @@ export function QuestionField({ template, question, value, onChange, error, numb
             );
             break;
         case "date":
-            control = <DatePicker value={stringValue ? toDate(stringValue) : undefined} onChange={(d) => onChange(fromDate(d))} />;
+            control = <DatePicker id={id} value={stringValue ? toDate(stringValue) : undefined} onChange={(d) => onChange(fromDate(d))} onClear={() => onChange("")} />;
             break;
         case "yes_no":
         case "certification":
@@ -60,6 +62,8 @@ export function QuestionField({ template, question, value, onChange, error, numb
         case "single_choice":
             control = (
                 <RadioGroup
+                    name={id}
+                    ariaLabel={question.label}
                     options={options}
                     value={stringValue}
                     onChange={onChange}

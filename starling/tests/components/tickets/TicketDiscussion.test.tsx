@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
-import { TicketDiscussion } from '@/components/tickets/TicketDiscussion';
+import { TicketDiscussion, highlightDescriptionAnswers } from '@/components/tickets/TicketDiscussion';
 import { useTicketService } from '@/hooks/useTicketService';
 import { useUserSession } from '@/hooks/useUserSession';
 import { useToast } from '@/components/ui/Toast/Toast';
@@ -269,6 +269,22 @@ describe('TicketDiscussion Component', () => {
     expect(screen.getByText('First external comment')).toBeInTheDocument();
     expect(screen.getByText('Internal investigation notes')).toBeInTheDocument();
     expect(screen.getByText('Internal Reply')).toBeInTheDocument();
+  });
+
+  it('styles only the answers in "Question: answer" description lines', () => {
+    const question = 'Designing, developing, production, stockpiling or using chemical or biological weapons, or precursors.';
+    const ticket = createMockTicket({
+      description:
+        `<h3 class="font-medium">Customer</h3>` +
+        `<ul class="list-disc pl-5 mb-2"><li><p class="mb-2">${question}: Yes</p></li></ul>` +
+        `<p class="mb-2">Trade Compliance contact: Rinu, HR  +91 98546130<br />Purpose of use: Research: CPU evaluation</p>`,
+    });
+    render(<TicketDiscussion ticket={ticket} />);
+
+    const description = screen.getByText('Customer').parentElement as HTMLElement;
+    const answers = Array.from(description.querySelectorAll('span.text-neutral-900')).map((el) => el.textContent);
+    expect(answers).toEqual(['Yes', 'Rinu, HR  +91 98546130', 'Research: CPU evaluation']);
+    expect(description.querySelector('span.text-neutral-900')).toHaveClass('dark:text-neutral-800');
   });
 
   it('allows agent to edit ticket description and save it successfully', async () => {
@@ -1271,6 +1287,37 @@ describe('TicketDiscussion Component', () => {
 
     global.fetch = originalFetch;
     global.File = originalFile;
+  });
+
+  it('sanitizes XSS payloads in ticket description and comments while preserving safe formatting', () => {
+    const dirtyHtml = '<p>Question: <strong>Safe answer</strong><script>alert(1)</script><img src="x" onerror="alert(2)" /></p>';
+    const highlighted = highlightDescriptionAnswers(dirtyHtml);
+    expect(highlighted).toContain('<span class="text-neutral-900 dark:text-neutral-800"><strong>Safe answer</strong><img src="x"></span>');
+    expect(highlighted).not.toContain('<script>');
+    expect(highlighted).not.toContain('onerror');
+
+    const ticket = createMockTicket({
+      description: '<p>Label: <strong>Safe description detail</strong><script>window.__descXss=1</script><img src="x" onerror="window.__descImg=1" /></p>',
+      messages: [
+        {
+          id: 'msg-xss',
+          author: { name: 'Bob Agent', email: 'bob@agent.com', initials: 'BA', backgroundColor: '#134E48' },
+          timestamp: 'Just now',
+          content: '<p><em>Comment text</em><style>body{display:none}</style><a href="javascript:alert(1)">Bad link</a><img src="y" onerror="alert(3)" /></p>',
+          isInternal: false,
+          attachments: [],
+        },
+      ],
+    });
+
+    const { container } = render(<TicketDiscussion ticket={ticket} />);
+
+    expect(screen.getByText('Safe description detail')).toBeInTheDocument();
+    expect(screen.getByText('Comment text')).toBeInTheDocument();
+    expect(container.querySelector('script')).toBeNull();
+    expect(container.querySelector('style')).toBeNull();
+    expect(container.innerHTML).not.toContain('onerror');
+    expect(container.innerHTML).not.toContain('javascript:');
   });
 
   it('renders Non-Disclosure Agreement as a clickable link that opens TrainingNDAModal', () => {

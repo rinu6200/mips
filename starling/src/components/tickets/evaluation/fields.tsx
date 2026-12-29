@@ -11,6 +11,16 @@ export function FieldError({ message }: { message?: string }) {
     return <Text size="xs" className="text-red-600 dark:text-red-400" role="alert">{message}</Text>;
 }
 
+export function HighlightedCountryNotice({ code }: { code?: string | null }) {
+    if (!isHighlightedCountry(code)) return null;
+    return (
+        <div className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+            <AlertTriangle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" aria-hidden />
+            <span>This country is subject to additional U.S. export restrictions and will be highlighted for GTC review.</span>
+        </div>
+    );
+}
+
 export function CountrySelect({
     id,
     label,
@@ -39,12 +49,7 @@ export function CountrySelect({
                 additionalClassName="w-full"
                 error={error}
             />
-            {isHighlightedCountry(value) && (
-                <div className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                    <AlertTriangle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" aria-hidden />
-                    <span>This country is subject to additional U.S. export restrictions and will be highlighted for GTC review.</span>
-                </div>
-            )}
+            <HighlightedCountryNotice code={value} />
         </div>
     );
 }

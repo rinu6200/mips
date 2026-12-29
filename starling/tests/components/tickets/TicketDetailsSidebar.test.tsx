@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { TicketDetailsSidebar } from '@/components/tickets/TicketDetailsSidebar';
 import { useTicketOptions } from '@/hooks/useTicketOptions';
 import { useTicketService } from '@/hooks/useTicketService';
@@ -276,6 +276,43 @@ describe('TicketDetailsSidebar Component', () => {
       expect(mockUpdateTicket).toHaveBeenCalled();
     });
     expect(mockShowToast).toHaveBeenCalledWith('Ticket updated successfully!', 'success');
+  });
+
+  it('shows tracking number without an edit control for a read-only agent', async () => {
+    render(
+      <TicketDetailsSidebar
+        ticket={mockTicketData}
+        onUpdateTicket={mockOnUpdateTicket}
+        sessionUser={{ accountType: 'readonlyagent' }}
+      />
+    );
+
+    const trackingSection = (await screen.findByText('Tracking Number')).closest('div')!;
+    expect(within(trackingSection).getByText('TRK-998877')).toBeInTheDocument();
+    expect(within(trackingSection).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('keeps tracking number read-only and omits it from full updates for a read-only requester', async () => {
+    render(
+      <TicketDetailsSidebar
+        ticket={mockTicketData}
+        onUpdateTicket={mockOnUpdateTicket}
+        accountInfo={{ accountId: 'cust-alice' }}
+        sessionUser={{ accountType: 'readonlyagent' }}
+      />
+    );
+
+    await screen.findByText('Tracking Number');
+    fireEvent.click(screen.getByText('Request Details').closest('div')!.querySelector('button')!);
+    expect(screen.getByText('TRK-998877')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Enter tracking number')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Update$/i }));
+
+    await waitFor(() => expect(mockUpdateTicket).toHaveBeenCalled());
+    expect(mockUpdateTicket.mock.calls[0][1].fields).not.toHaveProperty('tracking_number');
+    expect(mockOnUpdateTicket).toHaveBeenCalledWith(expect.objectContaining({
+      trackingNumber: 'TRK-998877',
+    }));
   });
 
   it.each([

@@ -111,8 +111,9 @@ from app.artifactory import close_shared_http_client
 from routes import fno
 from features.jira.routes import router as jira_eval_router
 from features.integrations.routes import router as integrations_router
-from features.notifications.routes import router as notifications_router
+from features.tropos.routes import router as tropos_router
 from middleware.error_handler import add_exception_handlers
+from features.integrations.responses import add_integration_exception_handlers
 from middleware.registration_gate import add_registration_gate
 from middleware.process_time import process_time_middleware
 from utils.logger import logger
@@ -175,6 +176,7 @@ app.middleware("http")(process_time_middleware)
 
 # Add custom exception handlers
 add_exception_handlers(app)
+add_integration_exception_handlers(app)
 
 # Include routers
 app.include_router(health.router, prefix="/api", tags=["Health"])
@@ -183,8 +185,6 @@ app.include_router(users.router, prefix="/api", tags=["Users"])
 app.include_router(session.router, prefix="/api", tags=["Session"])
 app.include_router(chat.router, prefix="/api", tags=["Chat"])
 app.include_router(admin.router, prefix="/api/admin", tags=["Admin"])
-app.include_router(auth.router, prefix="/api", tags=["Authentication"])
-app.include_router(users.router, prefix="/api", tags=["Users"])
 app.include_router(
     notification_preferences.router, prefix="/api", tags=["Notification Preferences"]
 )
@@ -209,10 +209,10 @@ app.include_router(knowledgebase.app.router, tags=["Knowledgebase"])
 app.include_router(articles_index.router, tags=["Knowledgebase"])
 app.include_router(product_master.router, prefix="/api", tags=["Product Master"])
 app.include_router(fno.router, prefix="/api", tags=["FNO"])
-from routes import google_auth, github_auth, feature_flags
+# INC1570589: google_auth and github_auth are not in use and stay unregistered.
+# They need an OAuth state check and a verified-email check before they are re-enabled.
+from routes import feature_flags
 
-app.include_router(google_auth.router, prefix="/api", tags=["Google Auth"])
-app.include_router(github_auth.router, prefix="/api", tags=["GitHub Auth"])
 app.include_router(feature_flags.router, prefix="/api", tags=["Feature Flag"])
 
 from routes import csv_export
@@ -233,11 +233,13 @@ from routes import access_permissions
 app.include_router(
     access_permissions.router, prefix="/api", tags=["Access Permissions"]
 )
+from routes import video_hub
+app.include_router(video_hub.router, prefix="/api", tags=["Video Hub"])
 
 app.include_router(configurator.router, prefix="/api", tags=["Configurator"])
 app.include_router(ae_containers.router, prefix="/api", tags=["AE Containers"])
 app.include_router(integrations_router, prefix="/api", tags=["Integrations"])
-app.include_router(notifications_router, prefix="/api", tags=["Notifications"])
+app.include_router(tropos_router, prefix="/api", tags=["Tropos"])
 
 
 # Minimal /health endpoint for Elastic Beanstalk health checks.

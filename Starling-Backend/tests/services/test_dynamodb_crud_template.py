@@ -108,6 +108,18 @@ def test_update_upsert_delete(mock_resource):
 
         # 5. delete_item
         assert repo.delete_item(key={"pk": "1"}, condition_expression="attribute_exists(pk)") is True
+        repo.delete_item(
+            key={"pk": "1"},
+            condition_expression="#s = :v",
+            expression_attribute_names={"#s": "status"},
+            expression_attribute_values={":v": "pending"},
+        )
+        mock_table.delete_item.assert_called_with(
+            Key={"pk": "1"},
+            ConditionExpression="#s = :v",
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={":v": "pending"},
+        )
 
 
 @patch("boto3.resource")

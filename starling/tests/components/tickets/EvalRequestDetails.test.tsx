@@ -8,6 +8,9 @@ import { useToast } from '@/components/ui/Toast/Toast';
 import { isGtcUser } from '@/utils/gtcAuth';
 import { http } from '@/lib/http';
 import type { TicketData } from '@/components/tickets/types';
+import type { IntakeVersion, JiraQuestionnaire } from '@/types/evaluation';
+import { buildJiraIntake, emptyDraft } from '@/utils/evaluation/intake';
+import usPersonFixture from '@/utils/evaluation/__tests__/fixtures/jira-us-person-groups.json';
 
 jest.setTimeout(25000);
 
@@ -922,5 +925,150 @@ describe('EvalRequestDetails Component', () => {
     await waitFor(() => {
       expect(screen.getByText('Section 6 Ack')).toBeInTheDocument();
     });
+  });
+
+  describe('legacy Acknowledgements and Business & Technical Details', () => {
+    const usPerson = usPersonFixture as unknown as JiraQuestionnaire;
+    // get_jsm_forms_data flattens every form attached to the issue into formData, keyed by label.
+    const legacyTicket: TicketData = {
+      ...mockTicket,
+      formData: {
+        '[1] WE ACKNOWLEDGE the export terms': 'Yes',
+        '[9] Describe the end use': 'Evaluation boards',
+      },
+    };
+
+    const intakeVersion = (source: 'jira_forms' | 'json'): IntakeVersion => {
+      const draft = { ...emptyDraft(), answers: { 's1.q1': '2' } };
+      draft.customer.receivesAndUses = 'yes';
+      const route = { templateId: usPerson.templateId, requiresUsPersonAnswer: false, reason: 'outside_united_states' as const };
+      const intake = buildJiraIntake(draft, { status: 'success', countryCode: 'DE' }, route, usPerson, 'Product');
+      if (source === 'jira_forms') {
+        // Added by the backend when the version is stored; Eval Details renders from it.
+        intake.questionnaireSnapshot = usPerson;
+      } else {
+        intake.questionnaireSource = 'json';
+      }
+      return { version: 1, kind: 'original', submittedAt: '2026-12-15T10:00:00Z', submittedBy: 'alice@customer.com', intake };
+    };
+
+    const withIntake = (versions: IntakeVersion[] | null) => {
+      (http.get as jest.Mock).mockImplementation(async (url: string) => url.endsWith('/eval-intake')
+        ? { ok: !!versions, status: versions ? 200 : 404, json: async () => ({ success: true, versions }) }
+        : { ok: true, status: 200, json: async () => ({ success: true, versions: [] }) });
+    };
+
+    it('come from formData and stay for legacy tickets without an intake', async () => {
+      withIntake(null);
+      render(<EvalRequestDetails ticket={legacyTicket} onUpdated={mockOnUpdated} />);
+      await waitFor(() => expect(screen.getByText('Evaluation boards')).toBeInTheDocument());
+      expect(screen.queryByText('Customer & Compliance Questionnaire')).not.toBeInTheDocument();
+      expect(screen.queryByText('Loading customer and questionnaire information…')).not.toBeInTheDocument();
+      expect(screen.getByText('Acknowledgements')).toBeInTheDocument();
+      expect(screen.getByText('Business & Technical Details')).toBeInTheDocument();
+      expect(screen.getByText('WE ACKNOWLEDGE the export terms')).toBeInTheDocument();
+    });
+
+    it('stay for JSON questionnaire intakes', async () => {
+      withIntake([intakeVersion('json')]);
+      render(<EvalRequestDetails ticket={legacyTicket} onUpdated={mockOnUpdated} />);
+      await screen.findByText('Customer & Compliance Questionnaire');
+      expect(screen.getByText('Acknowledgements')).toBeInTheDocument();
+      expect(screen.getByText('Evaluation boards')).toBeInTheDocument();
+    });
+
+    it('are never shown while the intake is still loading, so a Jira Forms ticket does not flash them', async () => {
+      let respond: (value: unknown) => void = () => undefined;
+      (http.get as jest.Mock).mockImplementation((url: string) => url.endsWith('/eval-intake')
+        ? new Promise((resolve) => { respond = resolve; })
+        : Promise.resolve({ ok: true, status: 200, json: async () => ({ success: true, versions: [] }) }));
+      render(<EvalRequestDetails ticket={legacyTicket} onUpdated={mockOnUpdated} />);
+      await waitFor(() => expect(http.get).toHaveBeenCalledWith(expect.stringContaining('/eval-intake')));
+      expect(screen.getByText('Eval License Request Details')).toBeInTheDocument();
+      expect(screen.queryByText('Acknowledgements')).not.toBeInTheDocument();
+      expect(screen.queryByText('Evaluation boards')).not.toBeInTheDocument();
+      expect(screen.queryByText('No additional form data available for this request.')).not.toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('Loading customer and questionnaire information…');
+
+      respond({ ok: true, status: 200, json: async () => ({ success: true, versions: [intakeVersion('jira_forms')] }) });
+      await screen.findByText('Customer & Compliance Questionnaire');
+      await waitFor(() => expect(screen.queryByText('Loading customer and questionnaire information…')).not.toBeInTheDocument());
+      expect(screen.queryByText('Acknowledgements')).not.toBeInTheDocument();
+      expect(screen.queryByText('Evaluation boards')).not.toBeInTheDocument();
+    });
+
+    it('are not repeated for Jira Forms intakes, which show the questionnaire from the snapshot', async () => {
+      withIntake([intakeVersion('jira_forms')]);
+      render(<EvalRequestDetails ticket={legacyTicket} onUpdated={mockOnUpdated} />);
+      await screen.findByText('Customer & Compliance Questionnaire');
+      await waitFor(() => expect(screen.queryByText('Acknowledgements')).not.toBeInTheDocument());
+      expect(screen.queryByText('Business & Technical Details')).not.toBeInTheDocument();
+      expect(screen.queryByText('Evaluation boards')).not.toBeInTheDocument();
+      expect(screen.queryByText('No additional form data available for this request.')).not.toBeInTheDocument();
+      expect(screen.getByText('Company & Preparer')).toBeInTheDocument();
+      expect(screen.getByText('Parent company, controlling entity and preparer information.')).toBeInTheDocument();
+    });
+
+    it('skips loading legacy eval-submissions and hides its selector for Jira Forms intake tickets', async () => {
+      (isGtcUser as jest.Mock).mockReturnValue(true);
+      withIntake([intakeVersion('jira_forms')]);
+      render(<EvalRequestDetails ticket={legacyTicket} onUpdated={mockOnUpdated} />);
+
+      await screen.findByText('Customer & Compliance Questionnaire');
+      expect(screen.queryByText('Submission History')).not.toBeInTheDocument();
+      expect(http.get).not.toHaveBeenCalledWith(expect.stringContaining('/eval-submissions'));
+    });
+
+    it('still loads legacy eval-submissions and shows Submission History for legacy ProForma tickets', async () => {
+      (isGtcUser as jest.Mock).mockReturnValue(true);
+      (http.get as jest.Mock).mockImplementation(async (url: string) => {
+        if (url.endsWith('/eval-intake')) {
+          return { ok: false, status: 404, json: async () => ({ success: false }) };
+        }
+        if (url.endsWith('/eval-submissions')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              success: true,
+              versions: [{ version: 1, kind: 'original', label: 'Original', summary: 'Legacy summary' }],
+            }),
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({ success: true }) };
+      });
+
+      render(<EvalRequestDetails ticket={legacyTicket} onUpdated={mockOnUpdated} />);
+
+      await screen.findByText('Submission History');
+      expect(http.get).toHaveBeenCalledWith(expect.stringContaining('/eval-submissions'));
+    });
+  });
+
+  it('sanitizes XSS payloads in legacy HTML fields and comments while preserving formatting', async () => {
+    const xssTicket: TicketData = {
+      ...mockTicket,
+      formData: {
+        '[1] Field Label': '<p><strong>Safe detail</strong><script>alert(1)</script><img src="x" onerror="alert(2)" /></p>',
+      },
+      messages: [
+        {
+          id: 'c-xss',
+          author: { name: 'Alice', email: 'alice@example.com', initials: 'AL', backgroundColor: '#134E48' },
+          timestamp: '2026-12-15',
+          content: '<p>General note<style>p{color:red}</style><a href="javascript:alert(1)">Click</a><img src="y" onerror="alert(3)" /></p>',
+          isInternal: false,
+          attachments: [],
+        },
+      ],
+    };
+
+    const { container } = render(<EvalRequestDetails ticket={xssTicket} onUpdated={mockOnUpdated} />);
+
+    await screen.findByText('Safe detail');
+    expect(container.querySelector('script')).toBeNull();
+    expect(container.querySelector('style')).toBeNull();
+    expect(container.innerHTML).not.toContain('onerror');
+    expect(container.innerHTML).not.toContain('javascript:');
   });
 });

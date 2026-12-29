@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/auth-server";
 import { isFullAccessAgentAccount, isReadOnlyAgentAccount } from "@/lib/accountRole";
 import CreateTicketClient from "@/components/tickets/CreateTicketClient";
-import CreateEvalTicketClient from "@/components/tickets/CreateEvalTicketClient";
+import EvalRequestEntry from "@/components/tickets/evaluation/EvalRequestEntry";
 import CreateGFEvalTicketClient from "@/components/tickets/CreateGFEvalTicketClient";
 import CreateTrainingTicketClient from "@/components/tickets/CreateTrainingTicketClient";
 import type { Metadata } from 'next';
@@ -129,7 +129,7 @@ async function checkSupportAccess(
 export default async function CreateTicketPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string }>;
+  searchParams: Promise<{ type?: string; amend?: string }>;
 }) {
   const session = await getServerSession("/tickets/new");
   const params = await searchParams;
@@ -166,7 +166,8 @@ export default async function CreateTicketPage({
       redirect("/unauthorized?reason=submit_request");
     }
 
-    return <CreateEvalTicketClient />;
+    const amendTicketKey = params?.amend && /^[A-Z][A-Z0-9_]*-\d+$/.test(params.amend) ? params.amend : undefined;
+    return <EvalRequestEntry amendTicketKey={amendTicketKey} />;
   }
 
   if (params?.type === "training") {

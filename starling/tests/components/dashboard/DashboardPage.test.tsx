@@ -42,10 +42,6 @@ jest.mock('@/hooks/useAdminAccess', () => ({
     useAdminAccess: () => ({ canAccessAdminPanel: false, canAccessAdminTools: false }),
 }));
 
-jest.mock('@/components/dashboard/WhatsNewCard', () => ({
-    WhatsNewCard: () => <div data-testid="whats-new-card" />,
-}));
-
 describe('DashboardPage Component', () => {
     test('renders welcome message and last login', async () => {
         render(<DashboardPage />);

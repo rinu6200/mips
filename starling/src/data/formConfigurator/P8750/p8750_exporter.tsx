@@ -1,4 +1,4 @@
-import { BaseConfigExporter } from "@/utils/formConfigurator/exporter";
+import { BaseConfigExporter, optionForExportCode } from "@/utils/formConfigurator/exporter";
 import { ExportContext } from "@/types/configurator/formConfigurator/exporterSchemas";
 // define a tighter type later
 export type P8750FormData = any;
@@ -19,6 +19,11 @@ const truMemMap: Record<string, number> = {
 };
 
 export class P8750Exporter extends BaseConfigExporter<P8750FormData> {
+  decodePersistedValue(questionId: string, value: unknown): unknown {
+    if (questionId !== "tru_mem") return value;
+    return optionForExportCode(truMemMap, value);
+  }
+
   protected sectionKeyMap = {
     core_options: ["P8750Configuration.CoreOptions"],
     iocu_options: ["P8750Configuration.IOCUOptions"],

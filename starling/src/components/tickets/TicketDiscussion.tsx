@@ -10,7 +10,8 @@ import { useTicketService } from '@/hooks/useTicketService';
 import { useUserSession } from '@/hooks/useUserSession';
 import { useMentionNotifications } from '@/hooks/useMentionSuggestions';
 import { getUniqueUserIds } from '@/lib/mentions';
-import { groupSiblingsIntoBlocks, normalizeS3DownloadUrl } from '@/utils/jiraAdapter';
+import { groupSiblingsIntoBlocks, normalizeS3DownloadUrl, toEditableDescriptionHtml } from '@/utils/jiraAdapter';
+import { htmlToPlainText, sanitizeRichHtml } from '@/utils/htmlSanitizer';
 import { EvaluationAgreementModal } from './EvaluationAgreementModal';
 import { TrainingNDAModal } from './TrainingNDAModal';
 import { isRichContentEmpty } from '@/utils/validation';
@@ -36,6 +37,19 @@ import {
     ConfirmModal
 } from '../ui';
 import { Card, CardHeader, CardContent, CardTitle } from '@/components/ui';
+
+// Display-only: in each "Question: answer" line (bullet, paragraph or <br>-separated line), the answer
+// after the first ": " gets the answer color. The stored/edited description HTML is left untouched.
+const DESCRIPTION_ANSWER_LINE = /(<p[^>]*>|<li[^>]*>|<br\s*\/?>)([^<]*?:)(\s+)([\s\S]*?)(?=<br\s*\/?>|<\/p>|<\/li>|$)/gi;
+
+export const highlightDescriptionAnswers = (html: string): string => {
+    const cleanHtml = sanitizeRichHtml(html);
+    return cleanHtml.replace(DESCRIPTION_ANSWER_LINE, (match, start: string, label: string, space: string, answer: string) =>
+        label.trim().length > 1 && answer.trim()
+            ? `${start}${label}${space}<span class="text-neutral-900 dark:text-neutral-800">${answer}</span>`
+            : match
+    );
+};
 
 interface TicketDiscussionProps {
     ticket: TicketData;
@@ -76,7 +90,7 @@ export const TicketDiscussion: React.FC<TicketDiscussionProps> = ({
     const [hasMore, setHasMore] = useState(true);
 
     const [isEditingDescription, setIsEditingDescription] = useState(false);
-    const [descriptionValue, setDescriptionValue] = useState(initialTicket.description || '');
+    const [descriptionValue, setDescriptionValue] = useState(() => toEditableDescriptionHtml(initialTicket.description || ''));
     const [isDescriptionUploadConfirmOpen, setIsDescriptionUploadConfirmOpen] = useState(false);
     const { sendMentionNotifications } = useMentionNotifications();
 
@@ -104,14 +118,12 @@ export const TicketDiscussion: React.FC<TicketDiscussionProps> = ({
     useEffect(() => {
         const processed = processMessages(initialTicket.messages);
         setMessages(processed);
-        setDescriptionValue(
-            (initialTicket.description || "").replace(/\n/g, "<br />")
-        );
+        setDescriptionValue(toEditableDescriptionHtml(initialTicket.description || ""));
     }, [initialTicket.messages, initialTicket.description]);
 
     useEffect(() => {
         if (initialTicket?.description) {
-            setDescriptionValue(initialTicket.description);
+            setDescriptionValue(toEditableDescriptionHtml(initialTicket.description));
         }
     }, [initialTicket?.description]);
 
@@ -639,7 +651,7 @@ export const TicketDiscussion: React.FC<TicketDiscussionProps> = ({
                     }
                 }
             }
-        /* istanbul ignore else -- defensive fallback when editedAttachments is not provided */
+            /* istanbul ignore else -- defensive fallback when editedAttachments is not provided */
         } else {
             /* istanbul ignore next -- defensive fallback when editedAttachments is not provided */
             if (targetMessage?.attachments) {
@@ -868,9 +880,7 @@ export const TicketDiscussion: React.FC<TicketDiscussionProps> = ({
                                 <Button
                                     onClick={() => {
                                         setIsEditingDescription(false);
-                                        setDescriptionValue(
-                                            (initialTicket.description || "").replace(/\n/g, "<br />")
-                                        );
+                                        setDescriptionValue(toEditableDescriptionHtml(initialTicket.description || ""));
                                     }}
                                     variant="ghost"
                                     icon={X}
@@ -905,7 +915,7 @@ export const TicketDiscussion: React.FC<TicketDiscussionProps> = ({
                                                         ? `${descriptionRef.current?.scrollHeight || 300}px`
                                                         : '300px'
                                                 }}
-                                                dangerouslySetInnerHTML={{ __html: initialTicket.description }}
+                                                dangerouslySetInnerHTML={{ __html: highlightDescriptionAnswers(initialTicket.description) }}
                                             />
                                             {canExpand && !isDescExpanded && (
                                                 <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-card to-transparent pointer-events-none" />
@@ -1141,13 +1151,7 @@ const MessageCard: React.FC<{ message: TicketMessage, ticketId?: string, onImage
             : 'border-status-success/20 bg-status-success/5';
 
     const renderAgreementComment = (content: string) => {
-        const stripHtml = (html: string) => {
-            if (typeof window === "undefined") return html;
-            const doc = new DOMParser().parseFromString(html, "text/html");
-            return doc.body?.textContent || "";
-        };
-
-        const cleanText = stripHtml(content);
+        const cleanText = htmlToPlainText(content);
         const matchWithVersion = cleanText.match(/^([^\s]+)\s+accepted the Software Evaluation Agreement on\s+(.+?)\s*\(Agreement Version:\s*(.+?)\)$/);
         const matchWithoutVersion = cleanText.match(/^([^\s]+)\s+accepted the Software Evaluation Agreement on\s+(.+)$/);
 
@@ -1236,7 +1240,7 @@ const MessageCard: React.FC<{ message: TicketMessage, ticketId?: string, onImage
             );
         }
 
-        return <div dangerouslySetInnerHTML={{ __html: content }} />;
+        return <div dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(content) }} />;
     };
 
     const authorDisplayName = message.author.email

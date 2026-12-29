@@ -15,6 +15,7 @@ import ChatBot, { useChatBotState } from "../ChatBot";
 import { API_ENDPOINTS } from "@/config/api";
 import { formRegistry, getFormModule } from "@/utils/configurator/ipSocLookup";
 import { getCalculatedValue } from "@/data/formConfigurator/formCalculationsRegistry";
+import { linkedVectorFieldUpdates } from "@/data/formConfigurator/S8200/s8200_linkedFields";
 import { getDynamicOptions, getDynamicDependsOn } from "@/data/formConfigurator/formDynamicOptionsRegistry";
 import { evaluateShowIf } from "@/utils/formConfigurator/formLogic";
 import {
@@ -25,6 +26,11 @@ import {
 } from "@/utils/formConfigurator/formValidationState";
 import { SectionSchema } from "@/types/configurator/formConfigurator/sectionSchema";
 import { useConfiguratorHeader } from '@/components/configurator/header/ConfiguratorHeaderContext';
+import {
+  ATLAS_GET_FORM_CONTEXT_MESSAGE,
+  isAllowedEmbedParentOrigin,
+  postStarling,
+} from '@/utils/configurator/embedAuth';
 import { FormConfiguratorPersistedSkeleton } from "@/components/formConfigurator/FormConfiguratorPersistedSkeleton";
 import {
   buildExportContextForDraft,
@@ -34,6 +40,16 @@ import type { ConfigurationRead } from '@/types/configurator/configuratorApiSche
 
 /** Stable fallback so `visibleTopSections` / effects do not depend on a fresh `{}` each render when watch is empty. */
 const EMPTY_WATCHED_VALUES: Record<string, unknown> = {};
+
+/** Wait for a burst of keystrokes to settle before posting the live config to the embed host. */
+const EMBED_LIVE_CONFIG_DEBOUNCE_MS = 300;
+
+function configRecordFromBuilt(built: unknown): Record<string, unknown> {
+  if (built !== null && typeof built === "object" && !Array.isArray(built)) {
+    return built as Record<string, unknown>;
+  }
+  return { value: built };
+}
 
 /** Place section top at ~25% viewport height (upper-center focus area). */
 const SECTION_SCROLL_VIEWPORT_OFFSET = 0.25;
@@ -106,7 +122,7 @@ export default function FormRenderer({
   /** Frozen editor: fields cannot be changed. */
   readOnly?: boolean;
 }) {
-  const hideChat = usePathname().startsWith('/embed/');
+  const isEmbed = usePathname().startsWith('/embed/');
   const formDefinition = formRegistry[formId].form;
   const formExporter = formRegistry[formId].exporter;
   const sections = formDefinition.sections;
@@ -165,17 +181,20 @@ export default function FormRenderer({
 
   useEffect(() => {
     if (isPersistedDataLoading || !persistedFormValues) return;
-    reset(persistedFormValues, { keepDirty: false, keepDefaultValues: false });
-  }, [isPersistedDataLoading, persistedFormValues, reset]);
+    reset(formExporter.decodePersistedFormValues(persistedFormValues), {
+      keepDirty: false,
+      keepDefaultValues: false,
+    });
+  }, [isPersistedDataLoading, persistedFormValues, reset, formExporter]);
 
   // Open chat by default on desktop
   useEffect(() => {
-    if (hideChat) return;
+    if (isEmbed) return;
     const isDesktop = window.innerWidth >= 1024;
     if (isDesktop) {
       setShowChat(true);
     }
-  }, [hideChat]);
+  }, [isEmbed]);
 
   // Create getter functions that return fresh values when called
   const getFormContext = () => {
@@ -237,6 +256,33 @@ export default function FormRenderer({
   };
 
   const getFormData = () => watch();
+
+  const postEmbedFormContextRef = useRef<() => void>(() => {});
+  postEmbedFormContextRef.current = () => {
+    const configId = studioConfiguration?.configurationId;
+    postStarling('form-context', {
+      ...(configId ? { configId } : {}),
+      formContext: getFormContext(),
+      formData: getFormData(),
+    });
+  };
+
+  useEffect(() => {
+    if (!isEmbed) return;
+    function onMessage(event: MessageEvent) {
+      if (!isAllowedEmbedParentOrigin(event.origin)) return;
+      const data = event.data as { type?: unknown } | null;
+      if (!data || data.type !== ATLAS_GET_FORM_CONTEXT_MESSAGE) return;
+      postEmbedFormContextRef.current();
+    }
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [isEmbed]);
+
+  useEffect(() => {
+    if (!isEmbed || isPersistedDataLoading) return;
+    postEmbedFormContextRef.current();
+  }, [isEmbed, isPersistedDataLoading, persistedFormValues]);
 
   // Shared chat state for both desktop and mobile instances
   const sharedChatState = useChatBotState(
@@ -330,16 +376,37 @@ export default function FormRenderer({
       const ok = await trigger(visibleFieldIds);
       if (!ok) return { ok: false, configData: {}, formValues: {} };
     }
-    const built = formExporter.buildConfig(live, exporterContext);
-    const configData =
-      built !== null && typeof built === "object" && !Array.isArray(built)
-        ? (built as Record<string, unknown>)
-        : ({ value: built } as Record<string, unknown>);
+    const configData = configRecordFromBuilt(formExporter.buildConfig(live, exporterContext));
     return { ok: true, configData, formValues: live };
   }, [flatSections, trigger, watch, formExporter, exporterContext, readOnly]);
 
   const prepareNewConfigPersistRef = useRef(prepareNewConfigPersist);
   prepareNewConfigPersistRef.current = prepareNewConfigPersist;
+
+  const lastPostedConfigRef = useRef<string | null>(null);
+  const watchedValuesKey = isEmbed ? JSON.stringify(values) : "";
+
+  useEffect(() => {
+    if (!isEmbed || isPersistedDataLoading) return;
+    const timer = window.setTimeout(() => {
+      const live = watch() as Record<string, unknown>;
+      const configData = configRecordFromBuilt(formExporter.buildConfig(live, exporterContext));
+      const configId = studioConfiguration?.configurationId;
+      const signature = JSON.stringify({ configId: configId ?? null, configData });
+      if (signature === lastPostedConfigRef.current) return;
+      lastPostedConfigRef.current = signature;
+      postStarling('config', configId ? { configId, configData } : { configData });
+    }, EMBED_LIVE_CONFIG_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [
+    isEmbed,
+    isPersistedDataLoading,
+    watchedValuesKey,
+    watch,
+    formExporter,
+    exporterContext,
+    studioConfiguration?.configurationId,
+  ]);
 
   useEffect(() => {
     if (!configuratorSession) {
@@ -451,6 +518,19 @@ export default function FormRenderer({
     }
   }, [formId, flatSections, values, setValue, methods]);
 
+  const linkedVectorPrevious = useRef<Record<string, unknown> | null>(null);
+  useEffect(() => {
+    const updates = linkedVectorFieldUpdates(formId, linkedVectorPrevious.current, values);
+    linkedVectorPrevious.current = {
+      vlen_width: values.vlen_width,
+      dlen_width: values.dlen_width,
+    };
+    if (!updates) return;
+    for (const [fieldId, value] of Object.entries(updates)) {
+      setValue(fieldId, value, { shouldValidate: false, shouldDirty: false, shouldTouch: false });
+    }
+  }, [formId, values, setValue]);
+
   const showPersistedSkeleton = Boolean(isPersistedDataLoading);
 
   return (
@@ -532,7 +612,7 @@ export default function FormRenderer({
               className={`
                 col-span-1
                 md:col-span-2
-                ${hideChat ? 'lg:col-span-9' : 'lg:col-span-5'}
+                ${isEmbed ? 'lg:col-span-9' : 'lg:col-span-5'}
               `}
             >
               {configuratorSession && !readOnly && !showPersistedSkeleton && (isDirty || hasVisibleValidationErrors) ? (
@@ -651,7 +731,7 @@ export default function FormRenderer({
             </main>
 
             {/* Reserve chat column on desktop so sidebar + form width stay fixed when chat is closed */}
-            {!hideChat ? (
+            {!isEmbed ? (
             <aside className="hidden min-w-0 lg:block lg:col-span-4" aria-hidden={!showChat}>
               {showChat ? (
                 <div className="sticky top-6 w-full">
@@ -674,7 +754,7 @@ export default function FormRenderer({
           </div>
           )}
 
-          {!showPersistedSkeleton && !hideChat ? (
+          {!showPersistedSkeleton && !isEmbed ? (
             <>
           {/* Chat Toggle Button - hidden on mobile when chat is open */}
           <button

@@ -235,8 +235,8 @@ describe('jiraAdapter utils', () => {
       expect(ticketData.status).toBe('In Progress');
       expect(ticketData.assignee.name).toBe('Matt Johnson');
       expect(ticketData.requester).toBe('John Davis');
-      expect(ticketData.attachments.length).toBe(2);
-      expect(ticketData.attachments[0].name).toBe('error.log');
+      expect(ticketData.attachments?.length).toBe(2);
+      expect(ticketData.attachments?.[0].name).toBe('error.log');
       expect(ticketData.messages.length).toBe(1);
       expect(ticketData.messages[0].content).toBe('First comment text');
     });

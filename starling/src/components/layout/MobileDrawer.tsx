@@ -20,6 +20,7 @@ interface MobileDrawerProps {
   loading?: boolean;
   isRestrictedView?: boolean;
   kbEnabled?: boolean;
+  troposEnabled?: boolean;
   isMipsEmployee?: boolean;
   onOpenReleaseNotes?: () => void;
 }
@@ -44,6 +45,7 @@ export const allNavItems: NavItem[] = [
   { name: "Download Hub", path: "/download-hub" },
   { name: "Knowledge Base", path: "/knowledge-base" },
   { name: "Config Studio", path: "/configurator" },
+  { name: "Tropos", path: "/tropos" },
   {
     name: "Licenses",
     path:
@@ -72,6 +74,7 @@ export function MobileDrawer({
   loading = false,
   isRestrictedView,
   kbEnabled = false,
+  troposEnabled = false,
   isMipsEmployee = false,
   onOpenReleaseNotes,
 }: MobileDrawerProps) {
@@ -131,7 +134,7 @@ const canApproveAccess = isAccessApprover && !isImpersonating;
 
       if (navAccessType === "ACCESS_ONLY") {
         if (
-          item.path === "/knowledge-base" ||
+          (item.path === "/knowledge-base" && !user?.canViewTrainingVideos) ||
           item.path === "/download-hub" ||
           item.name === "Licenses"
         ) {
@@ -140,13 +143,18 @@ const canApproveAccess = isAccessApprover && !isImpersonating;
       }
 
       if (navAccessType === "EVAL_USER") {
-        if (item.path === "/knowledge-base") {
+        if (item.path === "/knowledge-base" && !user?.canViewTrainingVideos) {
           return false;
         }
       }
 
       if (item.path === "/knowledge-base") {
         return kbEnabled;
+      }
+
+      // Tropos: feature flag on and in the tropos-internal Entra group.
+      if (item.path === "/tropos") {
+        return troposEnabled && Boolean(user?.canAccessTropos) && !isImpersonating;
       }
 
       if (item.path === "/configurator") {

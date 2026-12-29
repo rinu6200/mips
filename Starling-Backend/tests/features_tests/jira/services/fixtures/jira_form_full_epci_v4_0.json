@@ -1,0 +1,830 @@
+{
+ "id": "bf75357b-7c91-45bb-80a0-670a15152a7d",
+ "updated": "2026-12-11T08:30:59.162Z",
+ "design": {
+  "conditions": {
+   "26": {
+    "i": {
+     "co": {
+      "cIds": {
+       "23": [
+        "1"
+       ]
+      }
+     },
+     "operator": "OR",
+     "groups": [
+      {
+       "operator": "AND",
+       "checks": [
+        {
+         "fieldId": "23",
+         "type": "SOME_OF",
+         "constraint": [
+          "1"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "o": {
+     "sIds": [
+      "5"
+     ],
+     "t": "sh"
+    }
+   },
+   "5": {
+    "i": {
+     "co": {
+      "cIds": {
+       "3": [
+        "1"
+       ]
+      }
+     },
+     "operator": "OR",
+     "groups": [
+      {
+       "operator": "AND",
+       "checks": [
+        {
+         "fieldId": "3",
+         "type": "SOME_OF",
+         "constraint": [
+          "1"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "o": {
+     "sIds": [
+      "2"
+     ],
+     "t": "sh"
+    }
+   }
+  },
+  "layout": [
+   {
+    "version": 1,
+    "type": "doc",
+    "content": []
+   },
+   {
+    "version": 1,
+    "type": "doc",
+    "content": [
+     {
+      "type": "heading",
+      "attrs": {
+       "level": 3,
+       "localId": "04cd39eb-da66-4337-a5a5-8f3cc438321b"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Section I – Restricted Activities"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "attrs": {
+       "localId": "acf2261c-ef80-4a40-888d-8571e3e8595b"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Indicate whether your company is engaged, directly or indirectly, in any of the following activities."
+       }
+      ]
+     },
+     {
+      "type": "extension",
+      "attrs": {
+       "extensionKey": "question",
+       "extensionType": "com.thinktilt.proforma",
+       "parameters": {
+        "id": 1
+       },
+       "text": "",
+       "layout": "default",
+       "localId": "d54854a7-782f-4575-ae56-4d1c3c1e86cd"
+      }
+     },
+     {
+      "type": "extension",
+      "attrs": {
+       "extensionKey": "question",
+       "extensionType": "com.thinktilt.proforma",
+       "parameters": {
+        "id": 2
+       },
+       "text": "",
+       "layout": "default",
+       "localId": "1fb70431-1e62-4ee6-b3d3-f257c4421a71"
+      }
+     },
+     {
+      "type": "extension",
+      "attrs": {
+       "extensionKey": "question",
+       "extensionType": "com.thinktilt.proforma",
+       "parameters": {
+        "id": 3
+       },
+       "text": "",
+       "layout": "default",
+       "localId": "674c0835-e895-46ea-b392-20d44574bf64"
+      }
+     }
+    ]
+   },
+   {
+    "version": 1,
+    "type": "doc",
+    "content": [
+     {
+      "type": "extension",
+      "attrs": {
+       "extensionKey": "question",
+       "extensionType": "com.thinktilt.proforma",
+       "parameters": {
+        "id": 4
+       },
+       "text": "",
+       "layout": "default",
+       "localId": "209293a5-93f5-4bf6-b2cd-2b4ec7c459e9"
+      }
+     }
+    ]
+   },
+   {
+    "version": 1,
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "localId": "56afbaa3-6d87-45a8-af9c-99f27aa97bd0"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "General nature of your business and the specific end use of the GF MIPS items."
+       }
+      ]
+     },
+     {
+      "type": "extension",
+      "attrs": {
+       "extensionKey": "question",
+       "extensionType": "com.thinktilt.proforma",
+       "parameters": {
+        "id": 6
+       },
+       "text": "",
+       "layout": "default",
+       "localId": "e9c0fb0c-70f2-453c-a94b-f39f402f9761"
+      }
+     },
+     {
+      "type": "extension",
+      "attrs": {
+       "extensionKey": "question",
+       "extensionType": "com.thinktilt.proforma",
+       "parameters": {
+        "id": 7
+       },
+       "text": "",
+       "layout": "default",
+       "localId": "5ab8fc2d-a70d-40b0-a845-7ca7510b9779"
+      }
+     },
+     {
+      "type": "orderedList",
+      "attrs": {
+       "order": 3
+      },
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "attrs": {
+           "localId": "a6301d8a-b79e-4922-b7f5-d04291e1fc06"
+          },
+          "content": [
+           {
+            "type": "text",
+            "text": "The company/organization who is the purchaser of the Subject Item from GF MIPS is:"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "layoutSection",
+      "content": [
+       {
+        "type": "layoutColumn",
+        "attrs": {
+         "width": 50
+        },
+        "content": [
+         {
+          "type": "extension",
+          "attrs": {
+           "extensionKey": "question",
+           "extensionType": "com.thinktilt.proforma",
+           "parameters": {
+            "id": 13
+           },
+           "text": "",
+           "layout": "default",
+           "localId": "0ffb2ee3-0c58-4544-b848-5dee3ae101dd"
+          }
+         }
+        ]
+       },
+       {
+        "type": "layoutColumn",
+        "attrs": {
+         "width": 50
+        },
+        "content": [
+         {
+          "type": "paragraph",
+          "content": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "extension",
+      "attrs": {
+       "extensionKey": "question",
+       "extensionType": "com.thinktilt.proforma",
+       "parameters": {
+        "id": 10
+       },
+       "text": "",
+       "layout": "default",
+       "localId": "eeddc593-ef3e-4ad0-8e62-786d35390e2c"
+      }
+     },
+     {
+      "type": "layoutSection",
+      "content": [
+       {
+        "type": "layoutColumn",
+        "attrs": {
+         "width": 50
+        },
+        "content": [
+         {
+          "type": "extension",
+          "attrs": {
+           "extensionKey": "question",
+           "extensionType": "com.thinktilt.proforma",
+           "parameters": {
+            "id": 11
+           },
+           "text": "",
+           "layout": "default",
+           "localId": "1705b55c-e466-432d-a7a1-5967d78a49d3"
+          }
+         }
+        ]
+       },
+       {
+        "type": "layoutColumn",
+        "attrs": {
+         "width": 50
+        },
+        "content": [
+         {
+          "type": "extension",
+          "attrs": {
+           "extensionKey": "question",
+           "extensionType": "com.thinktilt.proforma",
+           "parameters": {
+            "id": 12
+           },
+           "text": "",
+           "layout": "default",
+           "localId": "e5953805-3319-4936-ae61-f8de02e6e8ae"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "layoutSection",
+      "content": [
+       {
+        "type": "layoutColumn",
+        "attrs": {
+         "width": 50
+        },
+        "content": [
+         {
+          "type": "extension",
+          "attrs": {
+           "extensionKey": "question",
+           "extensionType": "com.thinktilt.proforma",
+           "parameters": {
+            "id": 14
+           },
+           "text": "",
+           "layout": "default",
+           "localId": "75cc3c9e-498b-440d-a8bb-cf7cb7f86414"
+          }
+         }
+        ]
+       },
+       {
+        "type": "layoutColumn",
+        "attrs": {
+         "width": 50
+        },
+        "content": [
+         {
+          "type": "extension",
+          "attrs": {
+           "extensionKey": "question",
+           "extensionType": "com.thinktilt.proforma",
+           "parameters": {
+            "id": 16
+           },
+           "text": "",
+           "layout": "default",
+           "localId": "15d36a94-ebea-4772-b799-4192b3fa277e"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "extension",
+      "attrs": {
+       "extensionKey": "question",
+       "extensionType": "com.thinktilt.proforma",
+       "parameters": {
+        "id": 18
+       },
+       "text": "",
+       "layout": "default",
+       "localId": "80a1ce2a-ebe0-43f0-84fb-7ca707c3a7a2"
+      }
+     },
+     {
+      "type": "extension",
+      "attrs": {
+       "extensionKey": "question",
+       "extensionType": "com.thinktilt.proforma",
+       "parameters": {
+        "id": 20
+       },
+       "text": "",
+       "layout": "default",
+       "localId": "9229364b-fd9a-4631-95fa-8de25dc75473"
+      }
+     },
+     {
+      "type": "extension",
+      "attrs": {
+       "extensionKey": "question",
+       "extensionType": "com.thinktilt.proforma",
+       "parameters": {
+        "id": 21
+       },
+       "text": "",
+       "layout": "default",
+       "localId": "f4590d0c-703c-4287-8c5c-73fae5eec635"
+      }
+     }
+    ]
+   },
+   {
+    "version": 1,
+    "type": "doc",
+    "content": [
+     {
+      "type": "extension",
+      "attrs": {
+       "extensionKey": "question",
+       "extensionType": "com.thinktilt.proforma",
+       "parameters": {
+        "id": 22
+       },
+       "text": "",
+       "layout": "default",
+       "localId": "5f397b90-91f8-45f5-a3da-52f45cfb0397"
+      }
+     },
+     {
+      "type": "extension",
+      "attrs": {
+       "extensionKey": "question",
+       "extensionType": "com.thinktilt.proforma",
+       "parameters": {
+        "id": 23
+       },
+       "text": "",
+       "layout": "default",
+       "localId": "2798d251-92ff-417a-814f-aeda813dd538"
+      }
+     }
+    ]
+   },
+   {
+    "version": 1,
+    "type": "doc",
+    "content": [
+     {
+      "type": "extension",
+      "attrs": {
+       "extensionKey": "question",
+       "extensionType": "com.thinktilt.proforma",
+       "parameters": {
+        "id": 25
+       },
+       "text": "",
+       "layout": "default",
+       "localId": "80f0aec7-fa77-4052-96bf-def207062b02"
+      }
+     }
+    ]
+   },
+   {
+    "version": 1,
+    "type": "doc",
+    "content": [
+     {
+      "type": "extension",
+      "attrs": {
+       "extensionKey": "question",
+       "extensionType": "com.thinktilt.proforma",
+       "parameters": {
+        "id": 24
+       },
+       "text": "",
+       "layout": "default",
+       "localId": "7c22c892-c940-4872-9baa-fecd8de80f8a"
+      }
+     },
+     {
+      "type": "orderedList",
+      "attrs": {
+       "order": 10
+      },
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "attrs": {
+           "localId": "7b5a9328-36c3-46a7-b65e-03ac701f931a"
+          },
+          "content": [
+           {
+            "type": "text",
+            "text": "The party who will integrate the Subject Item into the item, assembly, module, or system listed above, or who will develop or produce it, is expected to be:"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "questions": {
+   "12": {
+    "choices": [],
+    "description": "",
+    "label": "State / province",
+    "questionKey": "s2.q3d",
+    "type": "ts",
+    "validation": {
+     "rq": false
+    }
+   },
+   "23": {
+    "choices": [
+     {
+      "id": "1",
+      "label": "Yes",
+      "other": false
+     },
+     {
+      "id": "2",
+      "label": "No",
+      "other": false
+     }
+    ],
+    "description": "Will the Subject Item support or contribute to the operation, installation, maintenance, repair, overhaul, refurbishing, \"development,\" or \"production,\" of military items described on the United States Munitions List (\"USML\"), or items classified under ECCNs ending in \"A018\" or under \"600 series\" ECCNs? <small>600 series ECCNs are in the \"xY6zz\" format on the Commerce Control List (CCL) and control items previously controlled on the USML or covered by the Wassenaar Arrangement Munitions List.</small>",
+    "label": "7.",
+    "questionKey": "s2.q7",
+    "type": "cs",
+    "validation": {
+     "rq": true
+    }
+   },
+   "4": {
+    "choices": [],
+    "description": "Describe the activities, products/services, customers/end users, and the business units or facilities involved.",
+    "label": "8a.",
+    "questionKey": "s1.q8a",
+    "type": "tl",
+    "validation": {
+     "rq": false
+    }
+   },
+   "11": {
+    "choices": [],
+    "description": "",
+    "label": "City",
+    "questionKey": "s2.q3c",
+    "type": "ts",
+    "validation": {
+     "rq": true
+    }
+   },
+   "22": {
+    "choices": [],
+    "description": "Please explain.",
+    "label": "6a.",
+    "questionKey": "s2.q6a",
+    "type": "tl",
+    "validation": {
+     "rq": false
+    }
+   },
+   "13": {
+    "choices": [],
+    "description": "",
+    "label": "Legal name",
+    "questionKey": "s2.q3a",
+    "type": "ts",
+    "validation": {
+     "rq": true
+    }
+   },
+   "10": {
+    "choices": [],
+    "description": "",
+    "label": "Street address",
+    "questionKey": "s2.q3b",
+    "type": "ts",
+    "validation": {
+     "rq": true
+    }
+   },
+   "21": {
+    "choices": [
+     {
+      "id": "1",
+      "label": "Yes",
+      "other": false
+     },
+     {
+      "id": "2",
+      "label": "No",
+      "other": false
+     }
+    ],
+    "description": "Is the program or mission funded, sponsored, directed, or controlled by a government space, defense, or intelligence organization?",
+    "label": "6.",
+    "questionKey": "s2.q6",
+    "type": "cs",
+    "validation": {
+     "rq": true
+    }
+   },
+   "20": {
+    "choices": [],
+    "description": "The Subject Item will be evaluated/purchased for the following program or mission:",
+    "label": "5.",
+    "questionKey": "s2.q5",
+    "type": "ts",
+    "validation": {
+     "rq": true
+    }
+   },
+   "2": {
+    "choices": [
+     {
+      "id": "1",
+      "label": "Yes",
+      "other": false
+     },
+     {
+      "id": "2",
+      "label": "No",
+      "other": false
+     }
+    ],
+    "description": "Designing, constructing, fabricating or operating facilities (or components for such facilities) for the chemical processing of irradiated special nuclear or source material.",
+    "label": "2.",
+    "questionKey": "s1.q2",
+    "type": "cs",
+    "validation": {
+     "rq": true
+    }
+   },
+   "18": {
+    "choices": [
+     {
+      "id": "1",
+      "label": "Commercial",
+      "other": false
+     },
+     {
+      "id": "2",
+      "label": "Dual Use (i.e., commercial and military or proliferation applications)",
+      "other": false
+     },
+     {
+      "id": "3",
+      "label": "Military",
+      "other": false
+     },
+     {
+      "id": "4",
+      "label": "Space",
+      "other": false
+     }
+    ],
+    "description": "The Subject Item will be evaluated/purchased for the following end use (select all that apply):",
+    "label": "4.",
+    "questionKey": "s2.q4",
+    "type": "cm",
+    "validation": {
+     "rq": true
+    }
+   },
+   "7": {
+    "choices": [],
+    "description": "Describe, in great detail, how the Subject Item and any related defense articles, commodities, equipment, materials, software (including source code), technical data/technology, and services will be used. <small>Please be as detailed as possible to allow for accurate determination of export licensing requirements. Vague or incomplete answers will not be accepted.</small>",
+    "label": "2.",
+    "questionKey": "s2.q2",
+    "type": "tl",
+    "validation": {
+     "rq": false
+    }
+   },
+   "3": {
+    "choices": [
+     {
+      "id": "1",
+      "label": "Yes",
+      "other": false
+     },
+     {
+      "id": "2",
+      "label": "No",
+      "other": false
+     }
+    ],
+    "description": "Military, defense, or military-intelligence: conducting any business involving military, defense, or military-intelligence products, applications, customers, or end users?",
+    "label": "8.",
+    "questionKey": "s1.q8",
+    "type": "cs",
+    "validation": {
+     "rq": true
+    }
+   },
+   "24": {
+    "choices": [],
+    "description": "The Subject Item will be evaluated/purchased for incorporation into, use with, or development or production of, the following item, assembly, module, or system:",
+    "label": "8.",
+    "questionKey": "s2.q8",
+    "type": "ts",
+    "validation": {
+     "rq": true
+    }
+   },
+   "16": {
+    "choices": [],
+    "description": "",
+    "label": "Country",
+    "questionKey": "s2.q3f",
+    "type": "cd",
+    "validation": {
+     "rq": true
+    }
+   },
+   "6": {
+    "choices": [],
+    "description": "Describe in detail the nature of your company's business, including the types of customers your business supports.",
+    "label": "1",
+    "questionKey": "s2.q1",
+    "type": "tl",
+    "validation": {
+     "rq": true
+    }
+   },
+   "1": {
+    "choices": [
+     {
+      "id": "1",
+      "label": "Yes",
+      "other": false
+     },
+     {
+      "id": "2",
+      "label": "No",
+      "other": false
+     }
+    ],
+    "description": "Nuclear weapons: designing, developing, fabrication or testing nuclear weapons or nuclear explosive devices.",
+    "label": "1.",
+    "questionKey": "s1.q1",
+    "type": "cs",
+    "validation": {
+     "rq": true
+    }
+   },
+   "25": {
+    "choices": [],
+    "description": "Please explain.",
+    "label": "7a.",
+    "questionKey": "s2.q7a",
+    "type": "tl",
+    "validation": {
+     "rq": false
+    }
+   },
+   "14": {
+    "choices": [],
+    "description": "",
+    "label": "ZIP / postal code",
+    "questionKey": "s2.q3e",
+    "type": "ts",
+    "validation": {
+     "rq": false
+    }
+   }
+  },
+  "sections": {
+   "4": {
+    "sectionType": "b",
+    "name": "S2 Question #6 Condition",
+    "conditions": []
+   },
+   "5": {
+    "sectionType": "b",
+    "name": "S2 Question #8 Condition",
+    "conditions": [
+     "26"
+    ]
+   },
+   "2": {
+    "sectionType": "b",
+    "name": "S1 Question #8 Condition",
+    "conditions": [
+     "5"
+    ]
+   },
+   "3": {
+    "sectionType": "b",
+    "name": "Section II – Business & End Use",
+    "conditions": []
+   },
+   "6": {
+    "sectionType": "b",
+    "name": "S2 Question #8 Condition Ends",
+    "conditions": []
+   },
+   "1": {
+    "sectionType": "b",
+    "name": "Section I – Restricted Activities",
+    "conditions": []
+   }
+  },
+  "settings": {
+   "name": "Eval License – Full EPCI Questionnaire v4.0",
+   "submit": {
+    "lock": false,
+    "pdf": false
+   },
+   "primaryLocale": "en-US",
+   "translatedLocale": "en-US"
+  }
+ },
+ "publish": {}
+}

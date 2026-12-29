@@ -90,7 +90,8 @@ async def test_get_current_user_cookie_and_bearer_auth():
     # Bearer auth success
     mock_bearer = MagicMock()
     mock_bearer.credentials = "bearer_jwt"
-    with patch("configurator.deps.verify_access_token", return_value={"sub": "123"}):
+    with patch("configurator.deps.verify_access_token", return_value={"sub": "123"}), \
+         patch("configurator.deps.require_token_owns_email", new_callable=AsyncMock, return_value={"id": "123"}):
         with patch("configurator.deps.extract_user_info", return_value={"mail": "bearer@mips.com", "displayName": "Bearer User"}):
             with patch("configurator.deps._resolve_logo_entitlements", AsyncMock(return_value=({"L2": frozenset(["IP2"])}, frozenset(["IP2"]), frozenset()))):
                 user = await get_current_user(user_session=None, bearer=mock_bearer)

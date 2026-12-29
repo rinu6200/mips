@@ -73,7 +73,7 @@ export default function CreateTicketClient() {
     const [selectedSupportRequestType, setSelectedSupportRequestType] = useState("");
     const [priorityOptions, setPriorityOptions] = useState<{ value: string; label: string }[]>([]);
     const [supportRequestTypeOptions, setSupportRequestTypeOptions] = useState<{ value: string; label: string }[]>([]);
-    const [productParentOptions, setProductParentOptions] = useState<{ value: string; label: string }[]>([]);
+    const [productParentOptions, setProductParentOptions] = useState<{ value: string; label: string; disabled?: boolean }[]>([]);
     const [productChildOptions, setProductChildOptions] = useState<Record<string, { value: string; label: string }[]>>({});
     const [internalPriorityOptions, setInternalPriorityOptions] = useState<{ value: string; label: string }[]>([]);
     const [userOptions, setUserOptions] = useState<{ value: string; label: string }[]>([]);
@@ -112,17 +112,17 @@ export default function CreateTicketClient() {
             const loadOptions = async () => {
                 setIsDataFetching(true);
                 try {
-                    const [bulkData, type, globalOrgs] = await Promise.all([
+                    const [bulkData, type, globalOrgs, hOptions] = await Promise.all([
                         fetchBulkOptions(selectedTicketType),
                         fetchAccountType(currentUser.username),
-                        fetchAllOrganizations()
+                        fetchAllOrganizations(),
+                        fetchFieldOptions(selectedTicketType, "product-hierarchy"),
                     ]);
                     // Temporarily bypass heavy all-users fetch to resolve backend slowness/socket hang up
                     const allUsers: any[] = [];
 
                     const pOptions = bulkData["priority"] || [];
                     const sOptions = bulkData["support-request-type"] || [];
-                    const hOptions = bulkData["product-hierarchy"] || [];
                     const iOptions = bulkData["internal-priority"] || [];
 
                     setResolvedJiraId(type.accountId || "");
@@ -233,7 +233,7 @@ export default function CreateTicketClient() {
                     }
 
                     // Process cascading product-hierarchy
-                    const parents = hOptions.map((h: any) => ({ value: h.value, label: h.label }));
+                    const parents = hOptions.map((h: any) => ({ value: h.value, label: h.label, disabled: h.disabled === true }));
                     const childrenMap: Record<string, { value: string; label: string }[]> = {};
                     hOptions.forEach((h: any) => {
                         if (h.children && Array.isArray(h.children)) {

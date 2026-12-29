@@ -3,6 +3,7 @@ import { TicketData, TicketMessage, ActivityItem } from "@/components/tickets/ty
 import { getS3Key } from './fileUtils';
 import { parseEmailListFromJira } from './emailValidator';
 import { classifyAttachment } from './attachmentValidation';
+import { escapeHtmlTagsAndQuotes, escapeUrlAttribute, sanitizeCssColor, sanitizeHref, sanitizeRichHtml } from './htmlSanitizer';
 
 /**
  * Robustly strips file size metadata (e.g. " (10.00 MB)" or " (500 KB)") from strings.
@@ -60,8 +61,56 @@ function buildJiraAttachmentUrl(
   filename?: string,
   ticketKey?: string
 ): string {
-  const base = `/api/jira/attachments/${attachmentId}?filename=${encodeURIComponent(filename || 'attachment')}`;
+  const base = `/api/jira/attachments/${encodeURIComponent(String(attachmentId))}?filename=${encodeURIComponent(filename || 'attachment')}`;
   return ticketKey ? `${base}&ticketKey=${encodeURIComponent(ticketKey)}` : base;
+}
+
+function buildInlineWikitextImageHtml(attachment: any, name: string, ticketKey?: string): string {
+  const proxyUrl = buildJiraAttachmentUrl(attachment.id, name, ticketKey);
+  return `<img src="${escapeUrlAttribute(proxyUrl)}" alt="${escapeHtmlTagsAndQuotes(name)}" data-attachment-id="${escapeHtmlTagsAndQuotes(String(attachment.id ?? ''))}" style="max-width: 100%; max-height: 80vh; height: auto; object-fit: contain;" class="rounded-lg my-2 border border-neutral-200 shadow-sm block" />`;
+}
+
+function renderTextWithWikitextImages(rawText: string, attachments: any[], ticketKey?: string): string {
+  if (!rawText) return "";
+  if (!rawText.includes('!') || !attachments || attachments.length === 0) {
+    return escapeHtmlTagsAndQuotes(rawText);
+  }
+
+  let parts: Array<{ raw: boolean; value: string }> = [{ raw: false, value: rawText }];
+  attachments.forEach((a) => {
+    const name = a.filename || a.name || a.fileName;
+    if (!name) return;
+    const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const wikiRegex = new RegExp(`!(inline-)?${escapedName}(\\|[^!]*)?!`, 'g');
+    const imgHtml = buildInlineWikitextImageHtml(a, name, ticketKey);
+
+    const nextParts: Array<{ raw: boolean; value: string }> = [];
+    for (const part of parts) {
+      if (part.raw) {
+        nextParts.push(part);
+        continue;
+      }
+      let lastIndex = 0;
+      let matched = false;
+      for (const match of part.value.matchAll(wikiRegex)) {
+        matched = true;
+        const idx = match.index ?? 0;
+        if (idx > lastIndex) {
+          nextParts.push({ raw: false, value: part.value.slice(lastIndex, idx) });
+        }
+        nextParts.push({ raw: true, value: imgHtml });
+        lastIndex = idx + match[0].length;
+      }
+      if (!matched) {
+        nextParts.push(part);
+      } else if (lastIndex < part.value.length) {
+        nextParts.push({ raw: false, value: part.value.slice(lastIndex) });
+      }
+    }
+    parts = nextParts;
+  });
+
+  return parts.map((p) => (p.raw ? p.value : escapeHtmlTagsAndQuotes(p.value))).join("");
 }
 
 /**
@@ -141,8 +190,7 @@ export function adfToHtml(node: ADFNode | any, attachments: any[] = [], ticketKe
         // Handle standard !name.png! and !name.png|thumb! and also !inline-name.png!
         const wikiRegex = new RegExp(`!(inline-)?${escapedName}(\\|[^!]*)?!`, 'g');
         if (wikiRegex.test(html)) {
-          const proxyUrl = buildJiraAttachmentUrl(a.id, name, ticketKey);
-          html = html.replace(wikiRegex, `<img src="${proxyUrl}" alt="${name}" data-attachment-id="${a.id}" style="max-width: 100%; max-height: 80vh; height: auto; object-fit: contain;" class="rounded-lg my-2 border border-neutral-200 shadow-sm block" />`);
+          html = html.replace(wikiRegex, buildInlineWikitextImageHtml(a, name, ticketKey));
           changed = true;
         }
       });
@@ -159,8 +207,7 @@ export function adfToHtml(node: ADFNode | any, attachments: any[] = [], ticketKe
             const tsRegex = new RegExp(`!inline-${ts}(\\.[^!|]+)?(\\|[^!]*)?!`, 'g');
             if (tsRegex.test(html)) {
               console.log(`[jiraAdapter] Resolved Wikitext via Timestamp for: ${name}`);
-              const proxyUrl = buildJiraAttachmentUrl(a.id, name, ticketKey);
-              html = html.replace(tsRegex, `<img src="${proxyUrl}" alt="${name}" data-attachment-id="${a.id}" style="max-width: 100%; max-height: 80vh; height: auto; object-fit: contain;" class="rounded-lg my-2 border border-neutral-200 shadow-sm block" />`);
+              html = html.replace(tsRegex, buildInlineWikitextImageHtml(a, name, ticketKey));
               changed = true;
             }
           }
@@ -168,8 +215,7 @@ export function adfToHtml(node: ADFNode | any, attachments: any[] = [], ticketKe
       }
     }
 
-    if (changed) return html;
-    return node;
+    return sanitizeRichHtml(html);
   }
 
   if (node.type === "text") {
@@ -196,20 +242,6 @@ export function adfToHtml(node: ADFNode | any, attachments: any[] = [], ticketKe
 
     text = sanitizedText;
 
-    // Resolve Wikitext images !image.png! within text nodes
-    if (text.includes('!') && attachments && attachments.length > 0) {
-      attachments.forEach(a => {
-        const name = a.filename || a.name || a.fileName;
-        if (!name) return;
-        const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const wikiRegex = new RegExp(`!(inline-)?${escapedName}(\\|[^!]*)?!`, 'g');
-        if (wikiRegex.test(text)) {
-          const proxyUrl = buildJiraAttachmentUrl(a.id, name, ticketKey);
-          text = text.replace(wikiRegex, `<img src="${proxyUrl}" alt="${name}" data-attachment-id="${a.id}" style="max-width: 100%; max-height: 80vh; height: auto; object-fit: contain;" class="rounded-lg my-2 border border-neutral-200 shadow-sm block" />`);
-        }
-      });
-    }
-
     if (node.marks) {
       // Check if this text node is actually a link to an attachment
       const linkMark = node.marks.find((m: any) => m.type === "link");
@@ -228,15 +260,20 @@ export function adfToHtml(node: ADFNode | any, attachments: any[] = [], ticketKe
           return `<div class="my-2 bg-card border border-neutral-200 rounded-xl px-4 py-2 w-fit shadow-sm flex items-center gap-3 hover:bg-neutral-50 transition-colors">
             <svg xmlns="http://www.w3.org/2001/X_atlassian_token" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-neutral-400"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="8" y2="9"></line></svg>
             <span class="text-xs font-bold text-neutral-600 max-w-[200px] truncate">
-                ${attachment.filename || 'Download'}
+                ${escapeHtmlTagsAndQuotes(String(attachment.filename || 'Download'))}
             </span>
-            <a href="${proxyUrl}" target="_blank" rel="noopener noreferrer" class="p-1 text-neutral-400 hover:text-neutral-600 transition-colors" title="Download">
+            <a href="${escapeUrlAttribute(proxyUrl)}" target="_blank" rel="noopener noreferrer" class="p-1 text-neutral-400 hover:text-neutral-600 transition-colors" title="Download">
                 <svg xmlns="http://www.w3.org/2001/X_atlassian_token" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
             </a>
           </div>`;
         }
       }
+    }
 
+    // Resolve Wikitext images !image.png! within text nodes and escape all non-image text
+    text = renderTextWithWikitextImages(text, attachments, ticketKey);
+
+    if (node.marks) {
       // Sort marks so that textColor is applied first (becoming the innermost tag)
       const sortedMarks = [...node.marks].sort((a: any, b: any) =>
         a.type === "textColor" ? -1 : b.type === "textColor" ? 1 : 0
@@ -250,8 +287,18 @@ export function adfToHtml(node: ADFNode | any, attachments: any[] = [], ticketKe
         if (mark.type === "underline") text = `<u class="underline">${text}</u>`;
         if (mark.type === "strike") text = `<del class="line-through">${text}</del>`;
         if (mark.type === "code") text = `<code class="bg-muted rounded px-1 py-0.5 text-neutral-600 dark:text-neutral-500">${text}</code>`;
-        if (mark.type === "link") text = `<a href="${mark.attrs?.href}" target="_blank" rel="noopener noreferrer" class="text-brand-primary hover:underline">${text}</a>`;
-        if (mark.type === "textColor" && mark.attrs?.color) text = `<span style="color: ${mark.attrs.color}">${text}</span>`;
+        if (mark.type === "link") {
+          const safeHref = sanitizeHref(mark.attrs?.href);
+          if (safeHref) {
+            text = `<a href="${escapeUrlAttribute(safeHref)}" target="_blank" rel="noopener noreferrer" class="text-brand-primary hover:underline">${text}</a>`;
+          }
+        }
+        if (mark.type === "textColor") {
+          const safeColor = sanitizeCssColor(mark.attrs?.color);
+          if (safeColor) {
+            text = `<span style="color: ${escapeHtmlTagsAndQuotes(safeColor)}">${text}</span>`;
+          }
+        }
       });
     }
     return text;
@@ -263,8 +310,9 @@ export function adfToHtml(node: ADFNode | any, attachments: any[] = [], ticketKe
     case "doc": return contentHtml;
     case "paragraph": return contentHtml.trim() ? `<p class="mb-2">${contentHtml}</p>` : "";
     case "heading": {
-      const level = node.attrs?.level || 1;
-      return contentHtml.trim() ? `<h${level} class="font-bold mb-2 text-neutral-600 dark:text-neutral-400">${contentHtml}</h${level}>` : "";
+      const rawLevel = Number(node.attrs?.level);
+      const level = Number.isInteger(rawLevel) && rawLevel >= 1 && rawLevel <= 6 ? rawLevel : 1;
+      return contentHtml.trim() ? `<h${level} class="font-medium m-0 text-sm md:text-base mb-2 mt-6 text-neutral-900 dark:text-neutral-800">${contentHtml}</h${level}>` : "";
     }
     case "bulletList": return contentHtml.trim() ? `<ul class="list-disc pl-5 mb-2">${contentHtml}</ul>` : "";
     case "orderedList": return contentHtml.trim() ? `<ol class="list-decimal pl-5 mb-2">${contentHtml}</ol>` : "";
@@ -272,17 +320,17 @@ export function adfToHtml(node: ADFNode | any, attachments: any[] = [], ticketKe
     case "blockquote": return `<blockquote class="text-neutral-600 dark:text-neutral-400 border-l-4 border-gray-300 pl-4 italic my-2">${contentHtml}</blockquote>`;
     case "codeBlock": return `<pre class="bg-gray-800 dark:bg-gray-200 p-2 rounded my-2 overflow-x-auto"><code class="text-neutral-200 dark:text-neutral-800">${contentHtml}</code></pre>`;
     case "rule": return `<hr class="my-4 border-gray-200" />`;
-    case "hardBreak": return `<br />`;
+    case "hardBreak": return `<br /><br />`;
     case "inlineCard": {
-      const url = node.attrs?.url || "";
+      const url = String(node.attrs?.url || "");
       const match = url.match(/\/browse\/([A-Za-z0-9\-]+)/);
-      return match ? match[1] : url;
+      return escapeHtmlTagsAndQuotes(match ? match[1] : url);
     }
     case "mention": {
-      const id = node.attrs?.id || "";
-      const text = node.attrs?.text || "@user";
+      const id = String(node.attrs?.id || "");
+      const text = String(node.attrs?.text || "@user");
       const mentionName = text.startsWith("@") ? text.substring(1) : text;
-      return `<span class="mention-pill" data-user-id="${id}" data-mention="${mentionName}" data-user-name="${mentionName}">${text}</span>`;
+      return `<span class="mention-pill" data-user-id="${escapeHtmlTagsAndQuotes(id)}" data-mention="${escapeHtmlTagsAndQuotes(mentionName)}" data-user-name="${escapeHtmlTagsAndQuotes(mentionName)}">${escapeHtmlTagsAndQuotes(text)}</span>`;
     }
     case "media": {
       const id = node.attrs?.id;
@@ -347,20 +395,22 @@ export function adfToHtml(node: ADFNode | any, attachments: any[] = [], ticketKe
           /\.(png|jpe?g|gif|webp|svg|bmp|heic|heif)$/i.test(filename);
 
         if (isImage) {
-          const width = embeddedWidth || node.attrs?.width;
-          const height = embeddedHeight || node.attrs?.height;
+          const rawWidth = embeddedWidth || node.attrs?.width;
+          const rawHeight = embeddedHeight || node.attrs?.height;
+          const numWidth = rawWidth !== undefined && rawWidth !== null && rawWidth !== '' ? Number(rawWidth) : NaN;
+          const numHeight = rawHeight !== undefined && rawHeight !== null && rawHeight !== '' ? Number(rawHeight) : NaN;
 
-          const style = (width && !isNaN(Number(width)))
-            ? `width: ${width}px; height: ${height ? `${height}px` : 'auto'}; max-width: 100%; max-height: 80vh; object-fit: contain;`
+          const style = Number.isFinite(numWidth) && numWidth > 0
+            ? `width: ${numWidth}px; height: ${Number.isFinite(numHeight) && numHeight > 0 ? `${numHeight}px` : 'auto'}; max-width: 100%; max-height: 80vh; object-fit: contain;`
             : 'max-width: 100%; max-height: 80vh; height: auto; object-fit: contain;';
 
           // Inject data-media-id to preserve Jira's UUID for updates
-          return `<img src="${proxyUrl}" alt="${alt || 'image'}" data-attachment-id="${attachment.id}" data-media-id="${node.attrs?.id || ''}" style="${style}" class="rounded-lg my-2 border border-neutral-200 shadow-sm block cursor-pointer hover:opacity-90 transition-opacity" />`;
+          return `<img src="${escapeUrlAttribute(proxyUrl)}" alt="${escapeHtmlTagsAndQuotes(alt || 'image')}" data-attachment-id="${escapeHtmlTagsAndQuotes(String(attachment.id))}" data-media-id="${escapeHtmlTagsAndQuotes(String(node.attrs?.id || ''))}" style="${style}" class="rounded-lg my-2 border border-neutral-200 shadow-sm block cursor-pointer hover:opacity-90 transition-opacity" />`;
         } else {
-          return `<div class="my-2 border-t-2" /><a href="${proxyUrl}" target="_blank" rel="noopener noreferrer" download="${attachment.filename || ''}" class="my-2 bg-card border border-neutral-200 rounded-xl px-4 py-2 w-fit shadow-sm flex items-center gap-3 hover:bg-neutral-50 transition-colors group block cursor-pointer no-underline">
+          return `<div class="my-2 border-t-2" /><a href="${escapeUrlAttribute(proxyUrl)}" target="_blank" rel="noopener noreferrer" download="${escapeHtmlTagsAndQuotes(String(attachment.filename || ''))}" class="my-2 bg-card border border-neutral-200 rounded-xl px-4 py-2 w-fit shadow-sm flex items-center gap-3 hover:bg-neutral-50 transition-colors group block cursor-pointer no-underline">
                     <svg xmlns="http://www.w3.org/2001/X_atlassian_token" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-neutral-400 group-hover:text-blue-600 transition-colors"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="8" y2="9"></line></svg>
                     <span class="text-xs font-bold text-neutral-600 max-w-[200px] truncate group-hover:text-blue-700 transition-colors pointer-events-none">
-                        ${stripSize(attachment.filename || 'Download Document')}
+                        ${escapeHtmlTagsAndQuotes(stripSize(String(attachment.filename || 'Download Document')))}
                     </span>
                     <div class="p-1 text-neutral-400 group-hover:text-blue-600 transition-colors pointer-events-none">
                         <svg xmlns="http://www.w3.org/2001/X_atlassian_token" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
@@ -408,6 +458,63 @@ export function normalizeS3DownloadUrl(rawUrl: string): string {
     }
   }
   return rawUrl;
+}
+
+/**
+ * Prepares rendered description HTML (from adfToHtml) for the rich-text editor.
+ * Attachment cards nest block elements inside links, which ProseMirror splits into several
+ * empty links, so each card is collapsed into a plain filename link. Newlines in text become
+ * <br> so they survive the editor's whitespace collapsing (code blocks keep theirs).
+ */
+export function toEditableDescriptionHtml(html: string): string {
+  if (!html || typeof DOMParser === 'undefined') return html || '';
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+
+  const cardFilename = (card: Element, fallback: string) =>
+    (card.querySelector('span')?.textContent || fallback).trim() || 'Download';
+
+  const createLink = (href: string, filename: string) => {
+    const link = doc.createElement('a');
+    link.setAttribute('href', href);
+    link.setAttribute('target', '_blank');
+    link.setAttribute('rel', 'noopener noreferrer');
+    link.textContent = filename;
+    return link;
+  };
+
+  // The self-closing divider before file cards parses as an open <div> that swallows its following siblings.
+  doc.querySelectorAll('div.my-2.border-t-2').forEach(divider => {
+    divider.replaceWith(...Array.from(divider.childNodes));
+  });
+
+  // Non-image media card: <a class="bg-card ..." href="..."><svg/><span>name</span><div><svg/></div></a>
+  doc.querySelectorAll('a.bg-card.rounded-xl[href]').forEach(card => {
+    const paragraph = doc.createElement('p');
+    paragraph.appendChild(createLink(card.getAttribute('href') || '', cardFilename(card, card.getAttribute('download') || '')));
+    card.replaceWith(paragraph);
+  });
+
+  // Linked attachment card: <div class="bg-card ..."><svg/><span>name</span><a href="..." title="Download"><svg/></a></div>
+  doc.querySelectorAll('div.bg-card.rounded-xl').forEach(card => {
+    const download = card.querySelector('a[href]');
+    if (!download) return;
+    card.replaceWith(createLink(download.getAttribute('href') || '', cardFilename(card, '')));
+  });
+
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+  const textNodes: Text[] = [];
+  while (walker.nextNode()) textNodes.push(walker.currentNode as Text);
+  textNodes.forEach(textNode => {
+    if (!textNode.data.includes('\n') || textNode.parentElement?.closest('pre')) return;
+    const fragment = doc.createDocumentFragment();
+    textNode.data.split('\n').forEach((part, index) => {
+      if (index > 0) fragment.appendChild(doc.createElement('br'));
+      if (part) fragment.appendChild(doc.createTextNode(part));
+    });
+    textNode.replaceWith(fragment);
+  });
+
+  return doc.body.innerHTML;
 }
 
 function getInitials(name: string): string {

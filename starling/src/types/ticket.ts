@@ -203,6 +203,7 @@ export interface JiraConfig {
   can_approve_online_training?: boolean;
   eval_license_requester_group_id?: string;
   access_request_users_group_id?: string;
+  training_video_access_group_id?: string | null;
   custom_fields: {
     organizations: string;
     product_hierarchy: string;

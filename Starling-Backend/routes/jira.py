@@ -85,7 +85,11 @@ from features.jira.services.eval_service import (
 )
 from typing import Union, Optional, List, Dict, Any
 import asyncio
+from datetime import date, timedelta
 from urllib.parse import quote
+from services.product_repo import ProductMasterRepo
+from utils.fno_client import get_fno_client, extract_part_ids_from_entitlement_orders
+from utils.token_verification import get_account_ids_from_groups
 
 router = APIRouter()
 
@@ -192,6 +196,7 @@ async def get_jira_config(user_session: Optional[str] = Cookie(None)):
         "eval_license_requester_group_id": settings.EVAL_LICENSE_REQUESTER_GROUP_ID,
 
         "access_request_users_group_id": settings.ACCESS_REQUEST_USERS_GROUP_ID,
+        "training_video_access_group_id": settings.ACCESS_ONLINE_ASIP_DESIGNER_TRAINING_GROUP_ID,
         "custom_fields": {
             "organizations": settings.JIRA_ORGANIZATIONS_CUSTOM_FIELD,
             "product_hierarchy": settings.JIRA_PRODUCT_HIERARCHY_CUSTOM_FIELD,
@@ -1306,16 +1311,77 @@ async def get_internal_priority_options(
         return JSONResponse(status_code=500, content={"error": "Internal server error"})
 
 
+def _is_agent(session_data: dict) -> bool:
+    if not session_data:
+        return False
+    account_type = (session_data.get("accountType") or "").strip().lower()
+    if account_type in ("atlassian", "readonlyagent"):
+        return True
+    return (session_data.get("email") or "").strip().lower().endswith("@mips.com")
+
+
+def _categorize_fno_items(data: dict) -> dict:
+    items = data.get("activatableItem", [])
+    if not isinstance(items, list):
+        return {"active": [], "disabled": []}
+    today = date.today()
+    cutoff = today - timedelta(days=30)
+    today_str = today.isoformat()
+    cutoff_str = cutoff.isoformat()
+    active, disabled = [], []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        data_obj = item.get("activatableItemData") if isinstance(item.get("activatableItemData"), dict) else {}
+        exp = data_obj.get("expirationDate") or item.get("expirationDate")
+        if not exp:
+            active.append(item)
+        else:
+            exp_str = str(exp).split("T")[0].strip()
+            if exp_str >= today_str:
+                active.append(item)
+            elif exp_str >= cutoff_str:
+                disabled.append(item)
+    return {"active": active, "disabled": disabled}
+
+
+async def _get_product_lines_for_site(site_id: str) -> dict:
+    empty: dict[str, list] = {"active": [], "disabled": []}
+    try:
+        fno_client = get_fno_client()
+        if not fno_client:
+            return empty
+        raw_data = await fno_client.fetch_entitlement_orders(site_id)
+        categorized = _categorize_fno_items(raw_data)
+        master_repo = ProductMasterRepo()
+        result: dict[str, list] = {"active": [], "disabled": []}
+        for bucket in ("active", "disabled"):
+            bucket_data = {**raw_data, "activatableItem": categorized[bucket]}
+            part_ids = extract_part_ids_from_entitlement_orders(bucket_data)
+            if not part_ids:
+                continue
+            keys = [{"ProductId": pid} for pid in part_ids]
+            products = master_repo.batch_get_items(keys)
+            result[bucket] = [p.get("Support_Product L1") for p in products if p and p.get("Support_Product L1")]
+        return result
+    except Exception as err:
+        logger.warning(f"[product-hierarchy] Failed to fetch product lines for site {site_id}: {err}")
+        return empty
+
+
 @router.get("/jira/requesttype/{request_type_id}/field/product-hierarchy/options")
 async def get_product_hierarchy_options(
     request_type_id: str,
     user_session: Optional[str] = Cookie(None)
 ):
     """
-    Fetch Jira Service Desk request field metadata for Product Hierarchy 
-    and transform it WITHOUT sequence numbering.
+    Fetch Jira Service Desk request field metadata for Product Hierarchy.
+    Users see only their FNO-entitled L1 options; recently expired entitlements (≤30 days)
+    are returned with disabled=True. Users with no resolved site IDs see only always-included labels.
     """
-    validate_user_session(user_session)  # reject missing/invalid session (401) before touching JSM
+    session_data = validate_user_session(user_session)
+
+    # Build full Jira L1 option list
     try:
         service_desk_id = settings.JIRA_SERVICE_DESK_ID or "100"
         jira_client = get_jira_client()
@@ -1323,44 +1389,90 @@ async def get_product_hierarchy_options(
             return JSONResponse(status_code=500, content={"error": "JIRA client not available"})
 
         fields_resp = await jira_client.get_service_desk_request_type_fields(service_desk_id, request_type_id)
-        
         if "error" in fields_resp:
             return JSONResponse(status_code=500, content={"error": fields_resp["error"]})
 
         fields = fields_resp.get("requestTypeFields", [])
-        # {PRODUCT_L1_CUSTOM_FIELD} is the ID for "Product Hierarchy"
         target_field = next((f for f in fields if f.get("fieldId") == PRODUCT_L1_CUSTOM_FIELD), None)
-        
         if not target_field:
             return []
 
-        # Transform WITHOUT sequence: label: "DesignWare Cores"
         valid_values = target_field.get("validValues", [])
         transformed = []
         for val in valid_values:
             children = []
             if val.get("children"):
                 children = [
-                    {
-                        "value": str(child.get("value") or child.get("id")),
-                        "label": child.get("label") or child.get("name")
-                    }
+                    {"value": str(child.get("value") or child.get("id")), "label": child.get("label") or child.get("name")}
                     for child in val.get("children", [])
                 ]
                 children.sort(key=lambda x: (x.get("label") or "").lower())
-            
             transformed.append({
                 "value": str(val.get("value") or val.get("id")),
                 "label": val.get("label") or val.get("name"),
-                "children": children
+                "children": children,
             })
-            
         transformed.sort(key=lambda x: (x.get("label") or "").lower())
-        return transformed
-
     except Exception as e:
-        logger.error(f"Error fetching product hierarchy options: {str(e)}")
+        logger.error(f"[product-hierarchy] Error fetching Jira options: {str(e)}")
         return JSONResponse(status_code=500, content={"error": "Internal server error"})
+
+    # # Agents get the full unfiltered list
+    # if _is_agent(session_data):
+    #     logger.info(f"[product-hierarchy] Agent {session_data.get('email')} — returning all {len(transformed)} L1 options")
+    #     return transformed
+
+    # Fetch FNO entitlements per site in parallel
+    try:
+        site_ids = await get_account_ids_from_groups(session_data)
+    except Exception as err:
+        logger.warning(f"[product-hierarchy] Could not fetch site IDs for {session_data.get('email')}: {err}")
+        site_ids = []
+
+    always_included = {"atlas portal", "mips atlas explorer", "mips ip"}
+
+    if not site_ids:
+        return [opt for opt in transformed if (opt.get("label") or "").strip().lower() in always_included]
+
+    try:
+        results = await asyncio.gather(
+            *[_get_product_lines_for_site(sid) for sid in site_ids],
+            return_exceptions=True,
+        )
+        active_lines: set = set()
+        disabled_lines: set = set()
+        for r in results:
+            if isinstance(r, dict):
+                for pl in r.get("active", []):
+                    if pl:
+                        active_lines.add(pl.strip().lower())
+                for pl in r.get("disabled", []):
+                    if pl:
+                        disabled_lines.add(pl.strip().lower())
+        disabled_lines -= active_lines
+    except Exception as err:
+        logger.error(f"[product-hierarchy] Parallel site fetch failed: {err}\n{traceback.format_exc()}")
+        return [opt for opt in transformed if (opt.get("label") or "").strip().lower() in always_included]
+
+    if not active_lines and not disabled_lines:
+        return [opt for opt in transformed if (opt.get("label") or "").strip().lower() in always_included]
+
+    filtered = []
+    for opt in transformed:
+        label_lower = (opt.get("label") or "").strip().lower()
+        if label_lower in always_included:
+            filtered.append(opt)
+        elif label_lower in active_lines:
+            filtered.append(opt)
+        elif label_lower in disabled_lines:
+            filtered.append({**opt, "disabled": True})
+
+    logger.info(
+        f"[product-hierarchy] User {session_data.get('email')}: "
+        f"{len(filtered)}/{len(transformed)} L1 options after entitlement filter "
+        f"(active={len(active_lines)}, disabled={len(disabled_lines)})"
+    )
+    return filtered
 
 
 @router.get("/jira/requesttype/{request_type_id}/field/{field_id}/options")

@@ -59,6 +59,18 @@ describe('navAccess utility', () => {
             expect(getNavAccessType(['other-group'], config)).toBe('NORMAL');
             expect(getNavAccessType(['access-group-id', 'eval-group-id', 'other-group'], config)).toBe('NORMAL');
         });
+
+        it('preserves ACCESS_ONLY and EVAL_USER when training_video_access_group_id is also present', () => {
+            const configWithTraining = {
+                ...config,
+                training_video_access_group_id: 'training-group-id',
+            };
+            expect(getNavAccessType(['access-group-id', 'training-group-id'], configWithTraining)).toBe('ACCESS_ONLY');
+            expect(getNavAccessType(['eval-group-id', 'training-group-id'], configWithTraining)).toBe('EVAL_USER');
+            expect(
+                getNavAccessType(['access-group-id', 'eval-group-id', 'training-group-id'], configWithTraining)
+            ).toBe('EVAL_USER');
+        });
     });
 
     describe('shouldHideLimitedNavItem & shouldHideNavItemForEvalOnlyUser', () => {

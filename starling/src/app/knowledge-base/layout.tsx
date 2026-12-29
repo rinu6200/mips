@@ -27,8 +27,9 @@ export default async function Layout({ children, params }: { children: React.Rea
         config,
     );
     if (
-        navAccessType === "ACCESS_ONLY" ||
-        navAccessType === "EVAL_USER"
+        (navAccessType === "ACCESS_ONLY" ||
+            navAccessType === "EVAL_USER") &&
+        !session.canViewTrainingVideos
     ) {
         redirect("/unauthorized?reason=knowledge_base");
     }

@@ -17,10 +17,18 @@ jest.mock('dompurify', () => ({
   },
 }));
 
+const mockUsePathname = jest.fn(() => '/configurator/studio/123/M8500');
+
 jest.mock('next/navigation', () => ({
-  usePathname: () => '/configurator/studio/123/M8500',
+  usePathname: () => mockUsePathname(),
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+}));
+
+jest.mock('@/utils/configurator/embedAuth', () => ({
+  ATLAS_GET_FORM_CONTEXT_MESSAGE: 'atlasExplorer:get-form-context',
+  isAllowedEmbedParentOrigin: (origin: string) => origin === window.location.origin,
+  postStarling: jest.fn(),
 }));
 
 let capturedChatBotProps: any = null;
@@ -49,6 +57,8 @@ import {
   ConfiguratorHeaderProvider,
   useConfiguratorHeader,
 } from '@/components/configurator/header/ConfiguratorHeaderContext';
+import { postStarling } from '@/utils/configurator/embedAuth';
+import type { ConfigurationRead } from '@/types/configurator/configuratorApiSchemas';
 
 function renderFormRenderer(props: React.ComponentProps<typeof FormRenderer>) {
   return render(
@@ -66,6 +76,7 @@ describe('FormRenderer Component', () => {
     jest.clearAllMocks();
     capturedChatBotProps = null;
     capturedHeaderContext = null;
+    mockUsePathname.mockReturnValue('/configurator/studio/123/M8500');
     window.scrollTo = jest.fn();
     // Default desktop width
     Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 1200 });
@@ -309,5 +320,181 @@ describe('FormRenderer Component', () => {
     if (panel) {
       fireEvent.focus(panel);
     }
+  });
+
+  it('does not post a live config from the studio editor', () => {
+    jest.useFakeTimers();
+    try {
+      renderFormRenderer({
+        formId: 'M8500',
+        isPersistedDataLoading: false,
+      });
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(postStarling).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('posts a debounced live config to the embed parent when fields change', () => {
+    const studioConfiguration = {
+      configurationId: 'cfg-live',
+      logoId: 'logo',
+      projectId: 'project',
+      projectNameSnapshot: 'Project',
+      name: 'Live',
+      ipId: 'M8500',
+      status: 'draft',
+      authorUserId: 'user',
+      authorEmail: 'user@example.com',
+      authorDisplayName: 'User',
+      createdAt: '2020-01-01T00:00:00.000Z',
+      updatedAt: '2020-01-01T00:00:00.000Z',
+      updatedByUserId: 'user',
+    } satisfies ConfigurationRead;
+
+    mockUsePathname.mockReturnValue('/embed/configurator/cfg-live');
+    jest.useFakeTimers();
+    try {
+      renderFormRenderer({
+        formId: 'M8500',
+        configuratorSession: { isNewUnsaved: false },
+        isPersistedDataLoading: false,
+        studioConfiguration,
+      });
+
+      act(() => {
+        jest.advanceTimersByTime(299);
+      });
+      expect(
+        (postStarling as jest.Mock).mock.calls.filter((call) => call[0] === 'config')
+      ).toHaveLength(0);
+
+      act(() => {
+        jest.advanceTimersByTime(1);
+      });
+
+      const posted = () =>
+        (postStarling as jest.Mock).mock.calls.filter((call) => call[0] === 'config');
+
+      expect(posted()).toHaveLength(1);
+      expect(posted()[0][1]).toEqual(
+        expect.objectContaining({
+          configId: 'cfg-live',
+          configData: expect.objectContaining({ num_harts: 4 }),
+        })
+      );
+
+      const label = screen.getByText('Harts per Core').closest('label');
+      const select = label?.parentElement?.querySelector('select');
+      expect(select).toBeTruthy();
+      fireEvent.change(select as HTMLSelectElement, { target: { value: '1' } });
+      fireEvent.change(select as HTMLSelectElement, { target: { value: '2' } });
+
+      act(() => {
+        jest.advanceTimersByTime(299);
+      });
+      expect(posted()).toHaveLength(1);
+
+      act(() => {
+        jest.advanceTimersByTime(1);
+      });
+      expect(posted()).toHaveLength(2);
+      expect(posted()[1][1].configData.num_harts).toBe(2);
+
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(posted()).toHaveLength(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('replies with form context when the embed parent asks', () => {
+    mockUsePathname.mockReturnValue('/embed/configurator/cfg-live');
+    const studioConfiguration = {
+      configurationId: 'cfg-live',
+      logoId: 'logo',
+      projectId: 'project',
+      projectNameSnapshot: 'Project',
+      name: 'Live',
+      ipId: 'M8500',
+      status: 'draft',
+      authorUserId: 'user',
+      authorEmail: 'user@example.com',
+      authorDisplayName: 'User',
+      createdAt: '2020-01-01T00:00:00.000Z',
+      updatedAt: '2020-01-01T00:00:00.000Z',
+      updatedByUserId: 'user',
+    } satisfies ConfigurationRead;
+
+    const formContextPosts = () =>
+      (postStarling as jest.Mock).mock.calls.filter((call) => call[0] === 'form-context');
+
+    const loading = renderFormRenderer({
+      formId: 'M8500',
+      isPersistedDataLoading: true,
+      studioConfiguration,
+    });
+    expect(formContextPosts()).toHaveLength(0);
+    loading.unmount();
+
+    const view = renderFormRenderer({
+      formId: 'M8500',
+      isPersistedDataLoading: false,
+      persistedFormValues: { num_harts: 1 },
+      studioConfiguration,
+    });
+
+    expect(formContextPosts()).toHaveLength(1);
+    expect(formContextPosts()[0][1].formData.num_harts).toBe(1);
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'https://evil.example',
+          data: { type: 'atlasExplorer:get-form-context' },
+        })
+      );
+    });
+    expect(formContextPosts()).toHaveLength(1);
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: window.location.origin,
+          data: { type: 'atlasExplorer:get-form-context' },
+        })
+      );
+    });
+
+    expect(formContextPosts()).toHaveLength(2);
+    expect(formContextPosts()[0][1]).toEqual(
+      expect.objectContaining({
+        configId: 'cfg-live',
+        formContext: expect.objectContaining({
+          formId: 'M8500',
+          sections: expect.any(Array),
+        }),
+        formData: expect.any(Object),
+      })
+    );
+
+    view.unmount();
+    (postStarling as jest.Mock).mockClear();
+    mockUsePathname.mockReturnValue('/embed/configurator/new');
+    renderFormRenderer({
+      formId: 'M8500',
+      configuratorSession: { isNewUnsaved: true },
+      isPersistedDataLoading: false,
+    });
+
+    expect(formContextPosts()).toHaveLength(1);
+    expect(formContextPosts()[0][1].configId).toBeUndefined();
+    expect(formContextPosts()[0][1].formContext.formId).toBe('M8500');
+    expect(formContextPosts()[0][1].formData.num_harts).toBe('4');
   });
 });

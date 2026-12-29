@@ -20,6 +20,8 @@ export interface SessionUser {
     impersonatedUserId?: string | null;
     // New field: email of impersonated user (when impersonating)
     impersonatedUserEmail?: string | null;
+    canViewTrainingVideos?: boolean;
+    canAccessTropos?: boolean;
 }
 
 // Module-level cache variables to persist session data across hook unmounts/re-mounts
@@ -107,6 +109,8 @@ export function useUserSession() {
         accountType?: string;
         isImpersonating?: boolean;
         impersonatedUserId?: string | null;
+        canViewTrainingVideos?: boolean;
+        canAccessTropos?: boolean;
     } | null>(cachedBackendUser);
     const [sessionToken, setSessionToken] = useState<string | null>(cachedSessionToken);
     const [loading, setLoading] = useState(!isFetchCompleted);
@@ -203,6 +207,8 @@ export function useUserSession() {
                 isImpersonating,
                 impersonatedUserId: backendUser.impersonatedUserId || null,
                 impersonatedUserEmail: isImpersonating ? backendUser.email || null : null,
+                canViewTrainingVideos: Boolean(backendUser.canViewTrainingVideos),
+                canAccessTropos: Boolean(backendUser.canAccessTropos),
             };
         }
 

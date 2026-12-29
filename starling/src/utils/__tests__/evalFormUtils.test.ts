@@ -73,6 +73,15 @@ describe('evalFormUtils', () => {
       expect(plainTextFromHtml('<p>Hello <strong>World</strong></p>')).toBe('Hello World');
     });
 
+    it('extracts text using inert parsing without executing inline event handlers', () => {
+      const createElementSpy = jest.spyOn(document, 'createElement');
+      const result = plainTextFromHtml('<img src="x" onerror="window.__evalXss=1" /><p>Safe Text</p>');
+      expect(result).toBe('Safe Text');
+      expect((window as any).__evalXss).toBeUndefined();
+      expect(createElementSpy).not.toHaveBeenCalledWith('div');
+      createElementSpy.mockRestore();
+    });
+
     it('works when document is undefined (SSR)', () => {
       const origDoc = global.document;
       // @ts-ignore

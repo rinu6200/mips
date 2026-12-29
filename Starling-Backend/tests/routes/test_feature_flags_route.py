@@ -14,10 +14,18 @@ import pytest
 from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
 from application import app
+from routes.feature_flags import _ADMIN_GROUP_ID
 
 client = TestClient(app, raise_server_exceptions=False)
 
-VALID_SESSION = {"email": "admin@mips.com", "name": "Admin User"}
+ADMIN_SESSION = {"email": "admin@mips.com", "name": "Admin User", "groups": [_ADMIN_GROUP_ID]}
+NON_ADMIN_SESSION = {"email": "user@mips.com", "name": "Standard User", "groups": ["non-admin-group"]}
+IMPERSONATING_ADMIN_SESSION = {
+    "email": "admin@mips.com",
+    "name": "Admin User",
+    "groups": [_ADMIN_GROUP_ID],
+    "isImpersonating": True,
+}
 ALL_FLAGS_RESPONSE = [
     {"feature": "dark_mode", "env": "dev", "status": 1},
     {"feature": "new_ui", "env": "prod", "status": 0},
@@ -29,7 +37,7 @@ SINGLE_FLAG_RESPONSE = {"feature": "dark_mode", "env": "dev", "status": 1}
 def mock_feature_flag_deps():
     """Patch session, user repo, and service for every test."""
     with (
-        patch("routes.feature_flags.get_user_session_data", return_value=VALID_SESSION) as mock_session,
+        patch("routes.feature_flags.get_user_session_data", return_value=ADMIN_SESSION) as mock_session,
         patch("routes.feature_flags.app_user_repo") as mock_repo,
         patch("routes.feature_flags.service") as mock_svc,
     ):
@@ -105,13 +113,22 @@ class TestGetSingleFlag:
         assert resp.status_code == 401
 
     def test_unauthorized_user_returns_403(self, mock_feature_flag_deps):
-        """User absent from AppUsersRepo must receive 500 due to main code reversion."""
+        """User absent from AppUsersRepo must receive 403 (HTTPException must not become 500)."""
         mock_feature_flag_deps["repo"].get_by_email.return_value = None
         resp = client.get(
             "/api/feature-flags/dark_mode/dev",
             cookies={"user_session": "valid"},
         )
-        assert resp.status_code == 500
+        assert resp.status_code == 403
+
+    def test_non_admin_user_can_read_single_flag(self, mock_feature_flag_deps):
+        """Authenticated non-admin user can still check a feature flag value."""
+        mock_feature_flag_deps["session"].return_value = NON_ADMIN_SESSION
+        resp = client.get(
+            "/api/feature-flags/dark_mode/dev",
+            cookies={"user_session": "valid"},
+        )
+        assert resp.status_code == 200
 
     def test_service_called_with_correct_params(self, mock_feature_flag_deps):
         """get_flag must be invoked with the feature name and env from the URL."""
@@ -145,14 +162,36 @@ class TestCreateFlag:
         assert resp.status_code == 401
 
     def test_unauthorized_user_returns_403(self, mock_feature_flag_deps):
-        """User absent from AppUsersRepo must receive 500 due to main code reversion."""
+        """User absent from AppUsersRepo must receive 403 (HTTPException must not become 500)."""
         mock_feature_flag_deps["repo"].get_by_email.return_value = None
         resp = client.post(
             "/api/feature-flags",
             json=self.FLAG_PAYLOAD,
             cookies={"user_session": "valid"},
         )
-        assert resp.status_code == 500
+        assert resp.status_code == 403
+
+    def test_non_admin_user_returns_403(self, mock_feature_flag_deps):
+        """Non-admin users must not create feature flags."""
+        mock_feature_flag_deps["session"].return_value = NON_ADMIN_SESSION
+        resp = client.post(
+            "/api/feature-flags",
+            json=self.FLAG_PAYLOAD,
+            cookies={"user_session": "valid"},
+        )
+        assert resp.status_code == 403
+        mock_feature_flag_deps["service"].create_flag.assert_not_called()
+
+    def test_impersonating_admin_returns_403(self, mock_feature_flag_deps):
+        """Impersonated sessions must not create feature flags."""
+        mock_feature_flag_deps["session"].return_value = IMPERSONATING_ADMIN_SESSION
+        resp = client.post(
+            "/api/feature-flags",
+            json=self.FLAG_PAYLOAD,
+            cookies={"user_session": "valid"},
+        )
+        assert resp.status_code == 403
+        mock_feature_flag_deps["service"].create_flag.assert_not_called()
 
     def test_service_create_flag_called_with_correct_args(self, mock_feature_flag_deps):
         """create_flag must be called with feature, env, and status from payload."""
@@ -198,14 +237,46 @@ class TestUpdateFlag:
         assert resp.status_code == 401
 
     def test_unauthorized_user_returns_403(self, mock_feature_flag_deps):
-        """User absent from AppUsersRepo must receive 500 due to main code reversion."""
+        """User absent from AppUsersRepo must receive 403 (HTTPException must not become 500)."""
         mock_feature_flag_deps["repo"].get_by_email.return_value = None
         resp = client.put(
             "/api/feature-flags",
             json=self.FLAG_PAYLOAD,
             cookies={"user_session": "valid"},
         )
-        assert resp.status_code == 500
+        assert resp.status_code == 403
+
+    def test_non_admin_user_returns_403(self, mock_feature_flag_deps):
+        """Non-admin users must not update feature flags."""
+        mock_feature_flag_deps["session"].return_value = NON_ADMIN_SESSION
+        resp = client.put(
+            "/api/feature-flags",
+            json=self.FLAG_PAYLOAD,
+            cookies={"user_session": "valid"},
+        )
+        assert resp.status_code == 403
+        mock_feature_flag_deps["service"].update_flag.assert_not_called()
+
+    def test_impersonating_admin_returns_403(self, mock_feature_flag_deps):
+        """Impersonated sessions must not update feature flags."""
+        mock_feature_flag_deps["session"].return_value = IMPERSONATING_ADMIN_SESSION
+        resp = client.put(
+            "/api/feature-flags",
+            json=self.FLAG_PAYLOAD,
+            cookies={"user_session": "valid"},
+        )
+        assert resp.status_code == 403
+        mock_feature_flag_deps["service"].update_flag.assert_not_called()
+
+    def test_missing_flag_value_error_returns_404(self, mock_feature_flag_deps):
+        """Missing flag ValueError from update_flag maps cleanly to 404."""
+        mock_feature_flag_deps["service"].update_flag.side_effect = ValueError("Feature flag not found")
+        resp = client.put(
+            "/api/feature-flags",
+            json=self.FLAG_PAYLOAD,
+            cookies={"user_session": "valid"},
+        )
+        assert resp.status_code == 404
 
     def test_service_update_flag_called_with_correct_args(self, mock_feature_flag_deps):
         """update_flag must be called with feature, env, and status from payload."""

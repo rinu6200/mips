@@ -157,29 +157,59 @@ async def _assign_artifactory_permission_to_part_id(part_ids:list, group_id:str,
             json=permission_payload,
         )
 
-        if not isinstance(apply_permission_response, dict) or apply_permission_response.get("status_code") not in (200, 201):
+        # Check if the permission application was successful
+        # If the response is not a dict or the status code is not 200 or 201, log an error and return a failure response
+        # 
+        error_detail = apply_permission_response
+        status_code = None
+        error_detail = None
+        if (
+            not isinstance(apply_permission_response, dict)
+            or apply_permission_response.get("status_code") not in (200, 201, 204)
+        ):
             logger.error(f"Failed to apply permission: {apply_permission_response}")
             error_message = "Failed to apply permission"
-            error_detail = apply_permission_response.get("data").get("errors")[0].get("message") if isinstance(apply_permission_response.get("data"), dict) else None
+            error_detail = apply_permission_response
+            status_code = None
+
+            if isinstance(apply_permission_response, dict):
+                status_code = apply_permission_response.get("status_code")
+                data = apply_permission_response.get("data")
+
+                if isinstance(data, dict):
+                    errors = data.get("errors")
+                    if isinstance(errors, list) and errors and isinstance(errors[0], dict):
+                        message = errors[0].get("message")
+                        if isinstance(message, str) and message:
+                            error_detail = message
+
+            detail_text = (
+                json.dumps(error_detail)
+                if isinstance(error_detail, dict)
+                else str(error_detail)
+            )
+
             log_item = {
-                            "permission_name": permission_name,
-                            "includesPattern": permission_payload.get("includesPattern") if permission_payload else None,
-                            "excludesPattern": permission_payload.get("excludesPattern") if permission_payload else None,
-                            "repositories": permission_payload.get("repositories") if permission_payload else None,
-                            "principals": permission_payload.get("principals") if permission_payload else None,
-                            "createdAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-                            "id": str(uuid.uuid4()),
-                            "action": "CREATED",
-                            "createdBy": user_email,
-                            "previous_permission_data": prev_includes_pattern,
-                            "success": False,
-                            "error_details": {f"{error_message}: {error_detail}"},
-                        }
+                "permission_name": permission_name,
+                "includesPattern": permission_payload.get("includesPattern") if permission_payload else None,
+                "excludesPattern": permission_payload.get("excludesPattern") if permission_payload else None,
+                "repositories": permission_payload.get("repositories") if permission_payload else None,
+                "principals": permission_payload.get("principals") if permission_payload else None,
+                "createdAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                "id": str(uuid.uuid4()),
+                "action": "CREATED",
+                "createdBy": user_email,
+                "previous_permission_data": prev_includes_pattern,
+                "success": False,
+                "error_details": {f"{error_message}: {detail_text} Status code: {status_code}"}
+            }
+
             await dynamo_db_service.log_permission_history_admin_activity_async(log_item, group_id=group_id, group_name=group_name)
+
             return {
                 "payload": None,
                 "response": apply_permission_response,
-                "message": "Failed to apply permission",
+                 "message": error_detail if isinstance(error_detail, str) and error_detail else "Failed to apply permission",
             }
         
         gettting_existing_permission = await client.get(f"/api/security/permissions/{permission_name}")
@@ -189,7 +219,7 @@ async def _assign_artifactory_permission_to_part_id(part_ids:list, group_id:str,
 
         logger.info(f"artifactory get existing permission response gettting_existing_permission: {gettting_existing_permission}")
 
-        if (isinstance(gettting_existing_permission, dict)and gettting_existing_permission.get("name")):
+        if (isinstance(gettting_existing_permission, dict) and gettting_existing_permission.get("name")):
             log_item = {
                 "permission_name": permission_name,
                 "includesPattern": permission_payload.get("includesPattern"),

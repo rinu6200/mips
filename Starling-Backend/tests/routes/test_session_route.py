@@ -50,6 +50,7 @@ class TestCreateSession:
 
         with (
             patch("routes.session.verify_id_token", return_value={"sub": "uid", "aud": "ext-client"}) as mock_verify,
+            patch("routes.session.require_token_owns_email", new_callable=AsyncMock, return_value={"id": "uid"}),
             patch("routes.session.extract_user_info", return_value={
                 "mail": "user@mips.com",
                 "displayName": "Portal User",
@@ -819,6 +820,7 @@ async def test_session_creation_primary_extraction_failure_and_fallback():
          patch("routes.session.extract_user_info", side_effect=ValueError("No email in claims")), \
          patch("routes.session.external_graph_client", mock_ext), \
          patch("routes.session._extract_email_from_graph_user", return_value="alice@partner.com"), \
+         patch("routes.session.require_token_owns_email", new_callable=AsyncMock, return_value={"id": "oid-1"}), \
          patch("routes.session.ensure_user_in_entra_id", new_callable=AsyncMock, return_value={"is_new_user": False, "groups": ["grp-ext"]}), \
          patch("routes.session.get_app_users_repo") as mock_repo, \
          patch("routes.session._determine_user_account_info", new_callable=AsyncMock, return_value=("customer", "jira-1")):
@@ -838,6 +840,7 @@ def test_session_creation_resilience_and_errors():
     with patch("jwt.decode", return_value={"aud": "client-id"}), \
          patch("routes.session.verify_id_token", return_value={"oid": "oid-1"}), \
          patch("routes.session.extract_user_info", return_value={"mail": "resilient@partner.com", "displayName": "Resilient"}), \
+         patch("routes.session.require_token_owns_email", new_callable=AsyncMock, return_value={"id": "oid-1"}), \
          patch("routes.session.external_graph_client", mock_ext), \
          patch("routes.session.ensure_user_in_entra_id", side_effect=RuntimeError("Ensure failed")), \
          patch("routes.session.get_app_users_repo", side_effect=RuntimeError("Dynamo failed")), \
@@ -850,6 +853,7 @@ def test_session_creation_resilience_and_errors():
     with patch("jwt.decode", return_value={"aud": "client-id"}), \
          patch("routes.session.verify_id_token", return_value={"oid": "oid-1"}), \
          patch("routes.session.extract_user_info", return_value={"mail": "err@partner.com", "displayName": "Err"}), \
+         patch("routes.session.require_token_owns_email", new_callable=AsyncMock, return_value={"id": "oid-1"}), \
          patch("routes.session.external_graph_client", AsyncMock()), \
          patch("routes.session.create_session_token", side_effect=RuntimeError("JWT sign failed")):
         res = client.post("/api/auth/session", json={"idToken": "token-1"})

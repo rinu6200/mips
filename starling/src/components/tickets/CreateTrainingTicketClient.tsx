@@ -26,6 +26,7 @@ import { RUM_ACTION_EVENTS } from "@/config/constants";
 import { PhoneNumberInput } from "./PhoneNumberInput";
 import { TrainingNDAModal } from "./TrainingNDAModal";
 import { http } from "@/lib/http";
+import { requesterTimeZone } from "@/lib/timeZone";
 import {
     COMPANY_ADDRESS_LABELS,
     LEGACY_COMPANY_ADDRESS_LABEL,
@@ -353,6 +354,7 @@ export default function CreateTrainingTicketClient() {
             },
             ...(jiraAccountId ? { raiseOnBehalfOf: jiraAccountId } : {}),
             agreementVersion: agreementVersion,
+            agreementTimeZone: requesterTimeZone(),
         };
 
         const result = await createTrainingRequest(trainingPayload);
@@ -360,7 +362,8 @@ export default function CreateTrainingTicketClient() {
         if (result && result.success !== false) {
             const issueKey = result.issueKey || result.data?.issueKey || result.issue_key || result.key || result.ticket?.key;
 
-            if (issueKey) {
+            // The backend writes the agreement comment; only an older backend leaves it to the browser.
+            if (issueKey && !("agreementCommentPosted" in result)) {
                 const userEmail = user?.email || user?.username || "";
                 let commentTimestamp = agreementTimestamp;
                 if (result.ticketCreatedAt) {
@@ -532,11 +535,10 @@ export default function CreateTrainingTicketClient() {
                     <div className="flex justify-between items-center gap-2">
                         <Label required={isRequired}>{displayLabel}</Label>
                         <span
-                            className={`text-xs ${
-                                valueLength > characterLimit
-                                    ? "text-red-500 font-medium"
-                                    : "text-neutral-500 dark:text-neutral-400"
-                            }`}
+                            className={`text-xs ${valueLength > characterLimit
+                                ? "text-red-500 font-medium"
+                                : "text-neutral-500 dark:text-neutral-400"
+                                }`}
                         >
                             {valueLength}/{characterLimit}
                         </span>
@@ -553,8 +555,8 @@ export default function CreateTrainingTicketClient() {
                         questionValidation.hasError
                             ? questionValidation.message
                             : characterLimit && valueLength > characterLimit
-                            ? `${displayLabel} can't exceed ${characterLimit} characters.`
-                            : undefined
+                                ? `${displayLabel} can't exceed ${characterLimit} characters.`
+                                : undefined
                     }
                 />
             </div>
@@ -599,7 +601,7 @@ export default function CreateTrainingTicketClient() {
             const q = formDesign.questions[qId];
             if (!q || shouldSkipLegacyAddress(q)) return [];
 
-            const isComments = qId === "3" || normalizeQuestionLabel(q).toLowerCase() === "comments";
+            const isComments = normalizeQuestionLabel(q).toLowerCase() === "comments";
             const fragments: React.ReactNode[] = [];
 
             if (isComments && !agreementRendered) {
@@ -732,11 +734,10 @@ export default function CreateTrainingTicketClient() {
                                 <div className="flex justify-between items-center">
                                     <Label required>Summary</Label>
                                     <span
-                                        className={`text-xs ${
-                                            summary.length > 255
-                                                ? "text-red-500 font-medium"
-                                                : "text-neutral-500 dark:text-neutral-400"
-                                        }`}
+                                        className={`text-xs ${summary.length > 255
+                                            ? "text-red-500 font-medium"
+                                            : "text-neutral-500 dark:text-neutral-400"
+                                            }`}
                                     >
                                         {summary.length}/255
                                     </span>

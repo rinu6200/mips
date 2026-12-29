@@ -46,6 +46,7 @@ const allNavItems: NavItem[] = [
   { name: "Knowledge Base", path: "/knowledge-base" },
   { name: "Download Hub", path: "/download-hub" },
   { name: "Config Studio", path: "/configurator" },
+  { name: "Tropos", path: "/tropos" },
   {
     name: "Licenses",
     path:
@@ -87,7 +88,8 @@ export function Header({
   const isMipsEmployee = !!user &&
     (user.groups.includes(MIPS_EMPLOYEE_GROUP_ID) ||
     user.groups.includes(EXTERNAL_MIPS_GROUP_ID) ||
-      user.email.toLowerCase().endsWith("@mips.com"));
+    user.email.toLowerCase().endsWith("@globalfoundries.com") ||
+    user.email.toLowerCase().endsWith("@mips.com"));
 
 
   const [isImpersonating, setIsImpersonating] = useState(() => {
@@ -121,13 +123,14 @@ export function Header({
   const canApproveAccess = isAccessApprover && !isImpersonating;
   // Filter nav items based on feature flags / employee group
   const { enabled: kbEnabled } = useFeatureFlag('KNOWLEDGE_BASE');
+  const { enabled: troposEnabled } = useFeatureFlag('TROPOS');
   const navItems = isNavLoading ? [] : allNavItems.filter(item => {
     if (isRestrictedView) {
       return false; // Handle restricted nav separately or hide all
     }
     if (navAccessType === "ACCESS_ONLY") {
       if (
-        item.path === "/knowledge-base" ||
+        (item.path === "/knowledge-base" && !user?.canViewTrainingVideos) ||
         item.path === "/download-hub" ||
         item.name === "Licenses"
       ) {
@@ -136,11 +139,13 @@ export function Header({
     }
 
     if (navAccessType === "EVAL_USER") {
-      if (item.path === "/knowledge-base") {
+      if (item.path === "/knowledge-base" && !user?.canViewTrainingVideos) {
         return false;
       }
     }
     if (item.path === '/knowledge-base') return kbEnabled;
+    // Tropos: feature flag on and in the tropos-internal Entra group.
+    if (item.path === '/tropos') return troposEnabled && Boolean(user?.canAccessTropos) && !isImpersonating;
     if (item.path === '/configurator') return isMipsEmployee;
     if (item.path === '/admin') return canAccessAdminPanel || canApproveAccess;
     return true;
@@ -327,6 +332,7 @@ export function Header({
         hasTicketAccess={hasAccess}
         isRestrictedView={isRestrictedView}
         kbEnabled={kbEnabled}
+        troposEnabled={troposEnabled}
         isMipsEmployee={isMipsEmployee}
         onOpenReleaseNotes={() => setIsReleaseNotesOpen(true)}
       />

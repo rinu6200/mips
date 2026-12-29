@@ -15,6 +15,7 @@ import uuid
 import re
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
+from utils.account_binding import require_token_owns_email
 from utils.token_verification import verify_id_token, extract_user_info
 from utils.security import rate_limit, get_client_ip, is_valid_email
 from utils.graph_client import GraphRequestError, external_extension_attribute, external_graph_client
@@ -1477,6 +1478,7 @@ async def get_admin_context(request: Request, idToken: Optional[str] = None) -> 
 
     token_payload = verify_id_token(idToken)
     user_info = extract_user_info(token_payload)
+    await require_token_owns_email(token_payload, user_info["mail"])
 
     # Get user's groups from external Entra ID
     user_groups = await external_graph_client.get_user_groups(user_info["mail"])
@@ -3324,11 +3326,9 @@ async def save_evaluation_agreement_upload(
     """
     try:
         # Resolve admin context
-        # admin_ctx = await get_admin_context(req_raw, idToken)
-        # if admin_ctx.get("role") != "super_admin":
-        #     # DEV BYPASS: Comment the next line to bypass permission checks for local testing
-        #     raise HTTPException(status_code=403, detail="Only super admins can upload the evaluation agreement")
-        pass
+        admin_ctx = await get_admin_context(req_raw, idToken)
+        if admin_ctx.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Only super admins can upload the evaluation agreement")
 
         filename = file.filename or ""
         if not filename.lower().endswith(".docx"):

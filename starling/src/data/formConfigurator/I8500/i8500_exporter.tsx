@@ -1,7 +1,14 @@
-import { BaseConfigExporter } from "@/utils/formConfigurator/exporter";
+import { BaseConfigExporter, optionForExportCode } from "@/utils/formConfigurator/exporter";
 import { ExportContext } from "@/types/configurator/formConfigurator/exporterSchemas";
 // define a tighter type later
 export type I8500FormData = any;
+
+const truMemMap: Record<string, number> = {
+  "0": 0,
+  "16": 6,
+  "32": 7,
+  "64": 8,
+};
 
 function exportDspramAddress(formData: I8500FormData): string {
   const high = String(formData.dspram_address ?? formData.dspram_base ?? "0")
@@ -11,6 +18,11 @@ function exportDspramAddress(formData: I8500FormData): string {
 }
 
 export class I8500Exporter extends BaseConfigExporter<I8500FormData> {
+  decodePersistedValue(questionId: string, value: unknown): unknown {
+    if (questionId !== "tru_mem") return value;
+    return optionForExportCode(truMemMap, value);
+  }
+
   protected sectionKeyMap = {
     core_options: ["I8500Configuration.CoreOptions"],
     iocu_options: ["I8500Configuration.IOCUOptions"],
@@ -24,15 +36,6 @@ export class I8500Exporter extends BaseConfigExporter<I8500FormData> {
       'L': {num_reads: 16, num_writes: 12, sdb_ids: 16},
       'XL': {num_reads: 32, num_writes: 24, sdb_ids: 32},
     };
-
-    const truMemMap: Record<string, Number> = {
-      "0": 0,
-      "16": 6,
-      "32": 7,
-      "64": 8,
-    };
-
-    // -------------------
 
     const result = {
       num_clusters: 2,
@@ -98,13 +101,6 @@ export class I8500Exporter extends BaseConfigExporter<I8500FormData> {
       'M': {num_reads: 8, num_writes: 8, sdb_ids: 8},
       'L': {num_reads: 16, num_writes: 12, sdb_ids: 16},
       'XL': {num_reads: 32, num_writes: 24, sdb_ids: 32},
-    };
-
-    const truMemMap: Record<string, Number> = {
-      "0": 0,
-      "16": 6,
-      "32": 7,
-      "64": 8,
     };
 
     return {
